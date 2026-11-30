@@ -141,9 +141,9 @@ export function UpdateSheet() {
                 </Text>
               </View>
             ) : null}
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Button label="بعداً" variant="surface" onPress={dismiss} style={{ flex: 1 }} />
-              <Button label="رد شدن از این نسخه" variant="ghost" onPress={skipThisVersion} style={{ flex: 1 }} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              <Button label="بعداً" variant="surface" onPress={dismiss} style={{ flexGrow: 1 }} />
+              <Button label="رد شدن از این نسخه" variant="ghost" onPress={skipThisVersion} style={{ flexGrow: 1 }} />
             </View>
           </View>
         </View>

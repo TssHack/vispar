@@ -184,8 +184,9 @@ export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
     </View>
   ) : null;
 
+  // Wraps instead of squeezing: a long play label moves to its own row on narrow phones rather than being cut to a few letters.
   const actionRow = (
-    <View style={{ flexDirection: 'row', gap: 10, maxWidth: big ? 640 : undefined }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, maxWidth: big ? 640 : undefined }}>
       {actions}
       <SecondaryActions poster={poster} />
     </View>

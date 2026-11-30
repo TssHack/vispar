@@ -98,14 +98,14 @@ export default function SeriesScreen() {
               icon="play"
               size="lg"
               hasTVPreferredFocus={isTV}
-              style={{ flex: 1 }}
+              style={{ flexGrow: 1 }}
               onPress={() => {
                 setSeasonIdx(target!.s);
                 playEpisode(target!.s, target!.e);
               }}
             />
           ) : seasons.isLoading ? (
-            <Button label="در حال بارگذاری قسمت‌ها" icon="play" size="lg" loading style={{ flex: 1 }} />
+            <Button label="در حال بارگذاری قسمت‌ها" icon="play" size="lg" loading style={{ flexGrow: 1 }} />
           ) : null
         }
       >

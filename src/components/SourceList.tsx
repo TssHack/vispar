@@ -13,7 +13,7 @@ import { Focusable } from './Focusable';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
-function SquareButton({ icon, label, onPress, primary }: { icon: IconName; label: string; onPress: () => void; primary?: boolean }) {
+function SquareButton({ icon, label, onPress, primary, size = 44 }: { icon: IconName; label: string; onPress: () => void; primary?: boolean; size?: number }) {
   const { colors } = useTheme();
   return (
     <Focusable
@@ -22,8 +22,8 @@ function SquareButton({ icon, label, onPress, primary }: { icon: IconName; label
       accessibilityLabel={label}
       ringRadius={12}
       style={{
-        width: 44,
-        height: 44,
+        width: size,
+        height: size,
         borderRadius: 12,
         alignItems: 'center',
         justifyContent: 'center',
@@ -40,7 +40,10 @@ function SquareButton({ icon, label, onPress, primary }: { icon: IconName; label
 /** One row per source: quality, label, play, "play with…" and (for files) download. */
 export function SourceList({ sources, ctx, onDone }: { sources: Source[]; ctx: PlayContext; onDone?: () => void }) {
   const { colors } = useTheme();
-  const { isTV } = useLayout();
+  const { isTV, width } = useLayout();
+  // On the narrowest phones three 44px buttons and the badge left the label column ~30px wide; tighten the row.
+  const tight = !isTV && width < 400;
+  const btn = tight ? 40 : 44;
   const sorted = sortSources(sources);
   const platform = appPlatform();
   // The recommended row is the one the app would actually pick here, not just the highest quality.
@@ -64,20 +67,20 @@ export function SourceList({ sources, ctx, onDone }: { sources: Source[]; ctx: P
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 10,
-              paddingHorizontal: 14,
+              gap: tight ? 6 : 10,
+              paddingHorizontal: tight ? 10 : 14,
               paddingVertical: 12,
               borderBottomWidth: i < sorted.length - 1 ? 1 : 0,
               borderBottomColor: colors.line,
             }}
           >
-            <View style={{ minWidth: 56, height: 32, paddingHorizontal: 8, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: best ? colors.accentSoft : colors.surface2 }}>
+            <View style={{ minWidth: tight ? 48 : 56, height: 32, paddingHorizontal: 8, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: best ? colors.accentSoft : colors.surface2 }}>
               <Text size={12} weight={800} color={best ? 'accentText' : 'text2'} line={1.3} style={{ writingDirection: 'ltr' }}>
                 {shortQuality(s.quality) || '—'}
               </Text>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text size={14} weight={700}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text size={14} weight={700} numberOfLines={1}>
                 {qualityLabel(s.quality)}
               </Text>
               <Text size={12} color="muted">
@@ -88,6 +91,7 @@ export function SourceList({ sources, ctx, onDone }: { sources: Source[]; ctx: P
               icon="play"
               label={`پخش ${s.quality}`}
               primary={best}
+              size={btn}
               onPress={() => {
                 onDone?.();
                 play(s, ctx);
@@ -96,6 +100,7 @@ export function SourceList({ sources, ctx, onDone }: { sources: Source[]; ctx: P
             <SquareButton
               icon="external"
               label={`پخش ${s.quality} با پلیر دیگر`}
+              size={btn}
               onPress={() => {
                 onDone?.();
                 play(s, ctx, { forceChooser: true });
@@ -105,13 +110,14 @@ export function SourceList({ sources, ctx, onDone }: { sources: Source[]; ctx: P
               <SquareButton
                 icon="download"
                 label={`دانلود ${s.quality}`}
+                size={btn}
                 onPress={() => {
                   onDone?.();
                   download(s, ctx.title);
                 }}
               />
             ) : !isTV ? (
-              <View style={{ width: 44 }} />
+              <View style={{ width: btn }} />
             ) : null}
           </View>
         );
