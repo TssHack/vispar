@@ -40,7 +40,7 @@
       "artifactName": "Vispar-${version}-win-${arch}.${ext}", "icon": "build/icon.png" },
     "portable": { "artifactName": "Vispar-${version}-win-portable.${ext}" },
     "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
-    "mac": { "target": ["dmg", "zip"], "icon": "build/icon.png", "category": "public.app-category.entertainment" },
+    "mac": { "target": ["dmg", "zip"], "icon": "build/icon-mac.png", "category": "public.app-category.entertainment" },
     "linux": {
       "target": ["AppImage", "deb", "rpm", "pacman"],
       "icon": "build/icons",

@@ -1,13 +1,16 @@
 // Builds the PWA / store icons in public/icons from assets/icon.png.
+// "any" icons and the favicon are shown as they are (desktop installs, tabs), so they are rounded;
+// maskable and apple-touch icons stay full squares because the system masks them.
 const sharp = require('sharp');
 const path = require('node:path');
+const { roundedIconSvg } = require('./lib/rounded-icon');
 
 const SRC = path.join(__dirname, '..', 'assets', 'icon.png');
 const OUT = path.join(__dirname, '..', 'public', 'icons');
 const BG = '#08080C';
 
-async function plain(size, name) {
-  await sharp(SRC).resize(size, size).png().toFile(path.join(OUT, name));
+async function rounded(size, name) {
+  await sharp(Buffer.from(roundedIconSvg(size))).png().toFile(path.join(OUT, name));
 }
 
 /** Maskable icons need the artwork inside the central 80% safe zone. */
@@ -21,10 +24,10 @@ async function maskable(size, name) {
 }
 
 (async () => {
-  await plain(192, 'icon-192.png');
-  await plain(512, 'icon-512.png');
+  await rounded(192, 'icon-192.png');
+  await rounded(512, 'icon-512.png');
   await maskable(512, 'maskable-512.png');
   await maskable(180, 'apple-touch-icon.png');
-  await plain(32, 'favicon-32.png');
+  await rounded(32, 'favicon-32.png');
   console.log('PWA icons written to public/icons');
 })();
