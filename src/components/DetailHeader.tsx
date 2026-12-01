@@ -42,6 +42,15 @@ function RoundButton({ icon, label, onPress }: { icon: 'back' | 'share'; label: 
   );
 }
 
+/**
+ * The desktop top bar for movie and series pages. Rendered by the page above its ScrollView, as the
+ * tab pages do, so the bar stays put and the page's scrollbar starts below it.
+ */
+export function DetailTopNav() {
+  const { isWeb, isWide } = useLayout();
+  return isWeb && isWide ? <TopNav /> : null;
+}
+
 export function sharePoster(p: Pick<Poster, 'type' | 'id' | 'title'>) {
   const path = p.type === 'serie' ? `/series/${p.id}` : `/movie/${p.id}`;
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
