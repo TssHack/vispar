@@ -30,6 +30,7 @@
     },
     "android": {
       "package": "com.fazli.vispar",
+      "icon": "./assets/android-icon.png",
       "adaptiveIcon": {
         "backgroundColor": "#08080C",
         "foregroundImage": "./assets/android-icon-foreground.png",

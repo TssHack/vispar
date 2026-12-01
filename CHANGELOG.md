@@ -4,6 +4,13 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Fixed
+
+- **The app icon has rounded corners wherever the system shows it as it is.** It was a sharp square on Windows, macOS, Linux, the window and taskbar, installed web apps, the browser tab and Android 7. It is now a rounded square (a squircle, drawn from the logo at every size):
+  - **macOS** gets its own icon on Apple's grid (824 px body on 1024, with a soft shadow), so macOS 26 no longer shrinks it into a grey box.
+  - **Android 7** gets a full-size rounded icon; launchers with a round frame cut a clean circle from it.
+  - **iOS, Android 8+ and maskable web icons stay square:** those systems round or mask the icon themselves, and iOS rejects transparent corners.
+
 ## [2.5.1] - 2026-11-26
 
 ### Fixed

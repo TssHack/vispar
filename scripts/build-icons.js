@@ -1,5 +1,27 @@
 const s = require('sharp'); const fs = require('fs');
+const { roundedIconSvg, macIconSvg } = require('./lib/rounded-icon');
 const P = require('path').join(__dirname, '..', 'assets');
+const D = require('path').join(__dirname, '..', 'desktop', 'build');
+
+/**
+ * Icons the operating system shows as they are, so they carry their own rounded corners: desktop
+ * (Windows .ico, Linux hicolor sizes, the window icon), macOS (Apple's grid), Android 7 and the
+ * favicon. assets/icon.png stays a full square: iOS rounds it, and rejects transparent corners.
+ */
+async function roundedIcons() {
+  const png = (svg, file) => s(Buffer.from(svg)).png().toFile(file);
+  await png(roundedIconSvg(1024), D + '/icon.png'); // Windows, and the window icon on Linux/Windows
+  await png(macIconSvg(1024), D + '/icon-mac.png');
+  fs.mkdirSync(D + '/icons', { recursive: true });
+  // Linux: one file per hicolor size (the theme has no 1024x1024 folder), each drawn at its size.
+  for (const n of [16, 24, 32, 48, 64, 128, 256, 512]) await png(roundedIconSvg(n), `${D}/icons/${n}x${n}.png`);
+  // Android 7 (android.icon); 8+ use the adaptive layers. No margin: the round launcher icon is cut from it.
+  await png(roundedIconSvg(1024, 0), P + '/android-icon.png');
+  await png(roundedIconSvg(48), P + '/favicon.png');
+}
+module.exports = { roundedIcons };
+if (require.main !== module) return;
+
 const icon = fs.readFileSync(P + '/brand/logo-icon.svg');
 const markSrc = fs.readFileSync(P + '/brand/logo-mark.svg', 'utf8');
 const markAt = (size, inner, mono) => {
@@ -10,22 +32,12 @@ const markAt = (size, inner, mono) => {
 };
 (async () => {
   await s(icon).resize(1024, 1024).png().toFile(P + '/icon.png');
-  // Desktop (Electron): the 1024 px icon for Windows/macOS and the window, and one PNG per size for
-  // Linux. Linux installs these into the hicolor theme, which has no 1024x1024 folder, so GNOME and
-  // KDE only find the app icon when the standard sizes exist.
-  const D = require('path').join(__dirname, '..', 'desktop', 'build');
-  await s(icon).resize(1024, 1024).png().toFile(D + '/icon.png');
-  fs.mkdirSync(D + '/icons', { recursive: true });
-  for (const n of [16, 24, 32, 48, 64, 128, 256, 512]) {
-    await s(icon).resize(n, n).png().toFile(`${D}/icons/${n}x${n}.png`);
-  }
+  await roundedIcons();
   // Android adaptive: safe zone is the inner 66%
   await s(markAt(1024, 600)).png().toFile(P + '/android-icon-foreground.png');
   await s(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><defs><radialGradient id="bg" cx=".32" cy=".18" r=".95"><stop offset="0" stop-color="#33231A"/><stop offset=".55" stop-color="#120E13"/><stop offset="1" stop-color="#08080C"/></radialGradient></defs><rect width="1024" height="1024" fill="url(#bg)"/></svg>')).png().toFile(P + '/android-icon-background.png');
   await s(markAt(1024, 600, true)).png().toFile(P + '/android-icon-monochrome.png');
   await s(markAt(1024, 760)).png().toFile(P + '/splash-icon.png');
-  const rounded = await s(icon).resize(192, 192).composite([{ input: Buffer.from('<svg width="192" height="192"><rect width="192" height="192" rx="44" fill="#fff"/></svg>'), blend: 'dest-in' }]).png().toBuffer();
-  await s(rounded).resize(48, 48).png().toFile(P + '/favicon.png');
   // Android TV banner 320x180 (xhdpi), mark + Persian wordmark in Arad
   const banner = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360">
     <defs><radialGradient id="bg" cx=".25" cy=".2" r="1"><stop offset="0" stop-color="#33231A"/><stop offset=".55" stop-color="#120E13"/><stop offset="1" stop-color="#08080C"/></radialGradient></defs>
