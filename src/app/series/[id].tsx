@@ -6,6 +6,7 @@ import { posterPageMeta, usePageMeta } from '@/lib/pageMeta';
 import { usePoster, useSeasons } from '@/api/hooks';
 import type { Episode } from '@/api/types';
 import { Art } from '@/components/Art';
+import { TopNav } from '@/components/AppNav';
 import { Button } from '@/components/Button';
 import { DetailHeader } from '@/components/DetailHeader';
 import { useStatusScrim } from '@/components/StatusScrim';
@@ -30,7 +31,7 @@ export default function SeriesScreen() {
   const { colors } = useTheme();
   // Text must not run under the status bar once the backdrop has scrolled away (#91).
   const scrim = useStatusScrim();
-  const { isTV, isWide, width, gutter } = useLayout();
+  const { isTV, isWeb, isWide, width, gutter } = useLayout();
   const seriesId = Number(id);
   const q = usePoster('serie', seriesId);
   // Before any early return: hooks must run in the same order on every render.
@@ -90,6 +91,8 @@ export default function SeriesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    {/* Outside the scroll view, as on the tab pages: the header stays put and the scrollbar starts below it. */}
+    {isWeb && isWide ? <TopNav /> : null}
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 48 }} onScroll={scrim.onScroll} scrollEventThrottle={32}>
       <DetailHeader
         poster={show}

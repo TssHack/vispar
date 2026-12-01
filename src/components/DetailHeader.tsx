@@ -194,7 +194,6 @@ export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
 
   return (
     <View>
-      {isWeb && isWide ? <TopNav /> : null}
       <Art uri={poster.cover || poster.image} seed={poster.id} radius={0} style={{ height: backdropH }}>
         <LinearGradient colors={['rgba(8,8,12,0.45)', 'rgba(8,8,12,0)', 'rgba(8,8,12,0.6)', colors.bg]} locations={[0, 0.3, 0.7, 1]} style={StyleSheet.absoluteFill} />
       </Art>

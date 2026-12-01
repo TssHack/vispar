@@ -3,6 +3,7 @@ import { ActivityIndicator, ScrollView, View } from 'react-native';
 
 import { posterPageMeta, usePageMeta } from '@/lib/pageMeta';
 import { usePoster } from '@/api/hooks';
+import { TopNav } from '@/components/AppNav';
 import { Button } from '@/components/Button';
 import { DetailHeader } from '@/components/DetailHeader';
 import { useStatusScrim } from '@/components/StatusScrim';
@@ -39,7 +40,7 @@ export default function MovieScreen() {
   const { colors } = useTheme();
   // Text must not run under the status bar once the backdrop has scrolled away (#91).
   const scrim = useStatusScrim();
-  const { isTV, width } = useLayout();
+  const { isTV, isWeb, isWide, width } = useLayout();
   // On narrow phones the quick download icon would squeeze the play label; every source row has its own download button.
   const compact = width < 400;
   const defaultQuality = useSetting('defaultQuality');
@@ -64,6 +65,8 @@ export default function MovieScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    {/* Outside the scroll view, as on the tab pages: the header stays put and the scrollbar starts below it. */}
+    {isWeb && isWide ? <TopNav /> : null}
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 48 }} onScroll={scrim.onScroll} scrollEventThrottle={32}>
       <DetailHeader
         poster={movie}
