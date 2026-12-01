@@ -18,6 +18,7 @@ import { useLayout } from '@/hooks/useLayout';
 import { continueWatching, useFavorites, useProgressMap } from '@/library/store';
 import { settingsStore } from '@/settings/store';
 import { useTheme } from '@/theme/ThemeProvider';
+import { isDesktopApp } from '@/update/target';
 
 function HeaderButton({ icon, label, onPress }: { icon: 'search' | 'settings'; label: string; onPress: () => void }) {
   const { colors } = useTheme();
@@ -115,7 +116,8 @@ export default function Home() {
         {sections.genres ? genreRails.map((r) => <Rail key={r.g} title={r.g} items={r.items} showType />) : null}
       </View>
 
-      {isWeb && isWide ? <Footer /> : null}
+      {/* The footer is the website's: download links and install prompts mean nothing inside the installed desktop app. */}
+      {isWeb && isWide && !isDesktopApp ? <Footer /> : null}
     </ScrollView>
   );
 }
