@@ -28,6 +28,12 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
 }
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+/** When the app started: the boot screen's minimum time counts from here, not from when fonts arrived. */
+const startedAt = Date.now();
+/** The boot screen shows for at least this long after launch (so it doesn't flash)… */
+const BOOT_MIN_MS = 2000;
+/** …and, once it can be drawn (fonts loaded), for at least this long. */
+const BOOT_MIN_VISIBLE_MS = 600;
 registerPwa();
 startPersistLifecycle();
 
@@ -45,12 +51,19 @@ function Shell() {
   const booted = useRef(false);
   if ((net === 'online' && minShown) || offlineOk) booted.current = true;
 
+  // The connection check doesn't need the fonts: start it right away, in parallel with them.
+  useEffect(() => {
+    startMonitor();
+    void checkConnection();
+  }, []);
+
   useEffect(() => {
     if (!done) return;
     SplashScreen.hideAsync().catch(() => {});
-    startMonitor();
-    void checkConnection();
-    const t = setTimeout(() => setMinShown(true), 2000);
+    // Previously a flat 2 s from this point, added on top of however long the fonts took. On a slow
+    // connection that was 2 s of extra waiting after everything was ready.
+    const wait = Math.max(BOOT_MIN_MS - (Date.now() - startedAt), BOOT_MIN_VISIBLE_MS);
+    const t = setTimeout(() => setMinShown(true), wait);
     return () => clearTimeout(t);
   }, [done]);
 
