@@ -47,9 +47,10 @@ describe('desktop packaging config', () => {
     expect(pkg.repository?.url).toMatch(/github\.com\/tsshack\/vispar/i);
   });
 
-  it('keeps Windows and macOS on the 1024 px icon', () => {
+  it('gives Windows the rounded icon and macOS its own grid icon', () => {
     expect(build.win.icon).toBe('build/icon.png');
-    expect(build.mac.icon).toBe('build/icon.png');
+    expect(build.mac.icon).toBe('build/icon-mac.png');
+    expect(pngSize(join(DESKTOP, 'build', 'icon-mac.png'))).toEqual([1024, 1024]);
     expect(existsSync(join(DESKTOP, 'build', 'icon.png'))).toBe(true);
   });
 });
