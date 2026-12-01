@@ -42,7 +42,7 @@ function Column({ title, items }: { title: string; items: LinkItem[] }) {
 /** Web footer: product links, ways to get the app on every platform, and the developer credit. */
 export function Footer() {
   const { colors } = useTheme();
-  const { gutter, isWide } = useLayout();
+  const { gutter, isWide, maxContent } = useLayout();
   const { currentVersion } = useUpdates();
   const installKind = useInstallKind();
   const open = (url: string) => () => void Linking.openURL(url);
@@ -61,7 +61,7 @@ export function Footer() {
   }
 
   return (
-    <View style={{ width: '100%', maxWidth: 1440, alignSelf: 'center', marginTop: 72, paddingHorizontal: gutter }}>
+    <View style={{ width: '100%', maxWidth: maxContent, alignSelf: 'center', marginTop: 72, paddingHorizontal: gutter }}>
       <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 36, flexDirection: 'row', flexWrap: 'wrap', gap: 36, justifyContent: 'space-between' }}>
         <View style={{ flexGrow: 2, flexBasis: isWide ? 320 : 260, gap: 12, maxWidth: 420 }}>
           <Logo size={32} />

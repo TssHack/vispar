@@ -19,11 +19,14 @@ export function useLayout() {
   /** Desktop/large-tablet layout: top navigation, wider content. */
   const isWide = bp === 'desktop';
   const isTablet = bp === 'tablet';
-  const gutter = isTV ? 48 : isWide ? Math.min(40, Math.max(20, width * 0.03)) : isTablet ? 24 : 16;
-  const base = isTV ? 150 : isWide ? 172 : isTablet ? 140 : 118;
+  // Desktop sizes grow past 1600px so a full-screen window on a large or 4K monitor fills with bigger
+  // cards instead of the same small ones spread thin (1440px and below keep their old sizes).
+  const gutter = isTV ? 48 : isWide ? Math.round(Math.min(64, Math.max(20, width * 0.03))) : isTablet ? 24 : 16;
+  const base = isTV ? 150 : isWide ? Math.round(Math.min(232, Math.max(172, width / 11))) : isTablet ? 140 : 118;
   const posterWidth = Math.round(base * DENSITY[density]);
   /** Width of wide "landscape" cards (continue watching, series rails). */
-  const cardWidth = Math.round((isTV ? 300 : isWide ? 300 : isTablet ? 260 : 232) * DENSITY[density]);
-  const maxContent = 1440;
+  const cardWidth = Math.round((isTV ? 300 : isWide ? Math.min(400, Math.max(300, width / 6.4)) : isTablet ? 260 : 232) * DENSITY[density]);
+  /** Pages use the whole window: no centered column with empty bands beside it on wide screens. */
+  const maxContent = width;
   return { width, height, bp, isTV, isWeb, isWide, isTablet, gutter, posterWidth, cardWidth, maxContent, landscape: width > height };
 }

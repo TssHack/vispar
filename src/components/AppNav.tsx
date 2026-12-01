@@ -74,7 +74,7 @@ export function BottomNav() {
 /** Desktop web: top header with links and a search box. */
 export function TopNav() {
   const { colors, name } = useTheme();
-  const { gutter } = useLayout();
+  const { gutter, maxContent } = useLayout();
   const isActive = useActive();
   const [q, setQ] = useState('');
   const main = NAV.filter((i) => i.path !== '/search');
@@ -90,7 +90,7 @@ export function TopNav() {
     <View
       style={{
         width: '100%',
-        maxWidth: 1440,
+        maxWidth: maxContent,
         alignSelf: 'center',
         paddingHorizontal: gutter,
         paddingVertical: 14,

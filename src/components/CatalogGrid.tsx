@@ -43,10 +43,10 @@ export function CatalogGrid({
   empty,
 }: Props) {
   const { colors } = useTheme();
-  const { width, gutter, isTV, isWide, posterWidth } = useLayout();
+  const { width, gutter, isTV, isWide, posterWidth, maxContent } = useLayout();
   const insets = useSafeAreaInsets();
   const railWidth = isTV ? SIDE_RAIL_WIDTH : 0;
-  const usable = Math.min(width - railWidth, isWide ? 1440 : width) - gutter * 2;
+  const usable = Math.min(width - railWidth, isWide ? maxContent : width) - gutter * 2;
   const gap = isTV ? 22 : isWide ? 18 : 10;
   const minCell = isWide || isTV ? posterWidth : Math.round(posterWidth * 0.88);
   const columns = Math.max(3, Math.floor((usable + gap) / (minCell + gap)));
@@ -85,7 +85,7 @@ export function CatalogGrid({
         paddingBottom: 32,
         gap: gap + 8,
         width: '100%',
-        maxWidth: isWide ? 1440 : undefined,
+        maxWidth: isWide ? maxContent : undefined,
         alignSelf: 'center',
       }}
       ListHeaderComponent={Header}
