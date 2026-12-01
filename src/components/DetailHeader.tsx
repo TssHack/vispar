@@ -99,12 +99,12 @@ type Props = {
 /** Shared layout for movie and series pages: backdrop, poster, info, actions, sections, similar. */
 export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
   const { colors } = useTheme();
-  const { isWide, isTV, isWeb, gutter, maxContent } = useLayout();
+  const { isWide, isTV, isWeb, gutter, maxContent, width } = useLayout();
   const insets = useSafeAreaInsets();
   const [expanded, setExpanded] = useState(false);
   const similar = useSimilar(poster);
   const big = isWide || isTV;
-  const backdropH = big ? 460 : 340;
+  const backdropH = big && !isTV ? Math.round(Math.min(640, Math.max(460, width * 0.24))) : big ? 460 : 340;
   const posterW = big ? 220 : 108;
 
   const meta = joinMeta(
@@ -204,7 +204,7 @@ export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
         </View>
       ) : null}
 
-      <View style={{ marginTop: -(big ? 260 : 110), paddingHorizontal: gutter, gap: big ? 28 : 18, width: '100%', maxWidth: big ? maxContent : undefined, alignSelf: 'center' }}>
+      <View style={{ marginTop: -(big ? backdropH - 200 : 110), paddingHorizontal: gutter, gap: big ? 28 : 18, width: '100%', maxWidth: big ? maxContent : undefined, alignSelf: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: big ? 'flex-start' : 'flex-end', gap: big ? 32 : 16 }}>
           <Art
             uri={poster.image}

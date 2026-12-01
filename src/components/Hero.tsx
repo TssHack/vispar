@@ -83,7 +83,7 @@ export function HeroCarousel({ items, loading, preferredFocus }: { items: Poster
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const fade = useRef(new Animated.Value(1)).current;
-  const height = isTV ? tvHeroHeight(winH) : isWide ? Math.min(620, Math.max(460, width * 0.38)) : Math.min(width >= 600 ? 440 : 400, Math.max(300, Math.round(winH * 0.82)));
+  const height = isTV ? tvHeroHeight(winH) : isWide ? Math.min(Math.max(620, winH * 0.56), Math.max(460, width * 0.38)) : Math.min(width >= 600 ? 440 : 400, Math.max(300, Math.round(winH * 0.82)));
   const count = items.length;
   const indexRef = useRef(index);
   indexRef.current = index;

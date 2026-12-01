@@ -83,7 +83,10 @@ export default function SeriesScreen() {
   if (!target && list[0]?.episodes.length) target = { s: 0, e: 0, label: `پخش ${seasonLabel(0)} · قسمت ${faNum(1)}` };
 
   const twoCols = isWide || isTV || width >= 700;
-  const epWidth = twoCols ? Math.min(560, (Math.min(width, 1440) - gutter * 2 - 16) / 2) : undefined;
+  // Episodes fill the width: two columns on tablets and TV, more on wide desktop windows.
+  const epAvail = width - gutter * 2;
+  const epCols = !twoCols ? 1 : isTV ? 2 : Math.max(2, Math.floor((epAvail + 14) / (440 + 14)));
+  const epWidth = twoCols ? (isTV ? Math.min(560, (epAvail - 16) / 2) : Math.floor((epAvail - 14 * (epCols - 1)) / epCols)) : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
