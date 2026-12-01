@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Focusable } from '@/components/Focusable';
 import { Icon, type IconName } from '@/components/Icon';
+import { Switch } from '@/components/Switch';
 import { Text } from '@/components/Text';
 import { useLayout } from '@/hooks/useLayout';
 import { setSetting } from '@/settings/store';
@@ -204,8 +205,6 @@ export function ExternalSheetHost() {
               value={remember}
               onValueChange={setRemember}
               accessibilityLabel="انتخابم را به خاطر بسپار"
-              trackColor={{ true: colors.accent, false: colors.surface2 }}
-              thumbColor="#FFFFFF"
             />
           </View>
         </View>

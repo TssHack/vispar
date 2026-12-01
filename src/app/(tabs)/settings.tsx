@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { Fragment, useEffect, useState } from 'react';
-import { Linking, Platform, ScrollView, Switch, View } from 'react-native';
+import { Linking, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
@@ -8,6 +8,7 @@ import { Chip } from '@/components/Chip';
 import { Focusable } from '@/components/Focusable';
 import { Icon, type IconName } from '@/components/Icon';
 import { LogoMark } from '@/components/Logo';
+import { Switch } from '@/components/Switch';
 import { Text } from '@/components/Text';
 import { toast } from '@/components/Toast';
 import { config, repoUrl } from '@/config';
@@ -139,7 +140,6 @@ function SubtitlePreview({ size, background }: { size: SubtitleSize; background:
 }
 
 function Toggle({ label, hint, value, onChange }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void }) {
-  const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: 12 }}>
       <View style={{ flex: 1 }}>
@@ -152,7 +152,7 @@ function Toggle({ label, hint, value, onChange }: { label: string; hint?: string
           </Text>
         ) : null}
       </View>
-      <Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: colors.accent, false: colors.surface2 }} thumbColor="#FFFFFF" />
+      <Switch value={value} onValueChange={onChange} accessibilityLabel={label} />
     </View>
   );
 }
