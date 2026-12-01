@@ -3,7 +3,7 @@ import { memo } from 'react';
 import { View } from 'react-native';
 
 import type { Poster } from '@/api/types';
-import { progressKey, useIsFavorite, useProgressMap } from '@/library/store';
+import { progressKey, useIsFavorite, useProgressOf } from '@/library/store';
 import { faYear, joinMeta } from '@/lib/format';
 import { useSetting } from '@/settings/store';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -32,8 +32,8 @@ export const PosterCard = memo(function PosterCard({ poster, width, showType, ha
   const { colors } = useTheme(); // also re-renders when the digit style changes
   const showRatings = useSetting('showRatings');
   const fav = useIsFavorite(poster.type, poster.id);
-  const progressMap = useProgressMap();
-  const prog = poster.type === 'movie' ? progressMap[progressKey('movie', poster.id)] : undefined;
+  // Series cards show no progress bar; their key never matches a saved entry, so they never re-render on a save.
+  const prog = useProgressOf(poster.type === 'movie' ? progressKey('movie', poster.id) : '');
   const pct = prog && prog.duration ? Math.min(1, prog.position / prog.duration) : 0;
   const meta = joinMeta(faYear(poster.year), poster.genres[0]?.title);
   // On narrow cards the series tag already fills the corner; skip the bookmark mark there.
