@@ -33,12 +33,12 @@ function timeAgo(ts: number) {
   return `${faNum(d)} روز پیش`;
 }
 
-function HistoryRow({ p }: { p: Progress }) {
+function HistoryRow({ p, width }: { p: Progress; width?: number }) {
   const { colors } = useTheme();
   const done = isFinished(p);
   const pct = p.duration ? Math.min(1, p.position / p.duration) : 0;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <View style={{ width, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8, borderRadius: 14, backgroundColor: colors.surface }}>
       <Focusable onPress={() => (done ? openPoster(p.poster) : resume(p))} accessibilityRole="button" accessibilityLabel={p.poster.title} ringRadius={12} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Art uri={p.poster.cover || p.poster.image} seed={p.poster.id} radius={10} style={{ width: 112, height: 64 }}>
           <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, backgroundColor: 'rgba(255,255,255,0.25)', direction: 'ltr' }}>
@@ -81,6 +81,9 @@ export default function Library() {
   const posterCell = Math.floor((usable - gap * (posterCols - 1)) / posterCols);
   const cardCols = cols(cardWidth);
   const cardCell = Math.floor((usable - gap * (cardCols - 1)) / cardCols);
+  // History rows sit in columns of about 400px on wide screens instead of one narrow centred list.
+  const histCols = Math.max(1, Math.floor((usable + gap) / (400 + gap)));
+  const histCell = Math.floor((usable - gap * (histCols - 1)) / histCols);
 
   const header = (
     <View style={{ gap: 14, paddingBottom: 16 }}>
@@ -145,14 +148,18 @@ export default function Library() {
     );
   }
   return (
+    // Same container as the other tabs, so the title and tabs don't jump when this one is picked.
     <FlatList
+      key={`hist-${histCols}`}
       style={{ flex: 1, backgroundColor: colors.bg }}
       data={hist}
+      numColumns={histCols}
+      columnWrapperStyle={histCols > 1 ? { gap } : undefined}
       keyExtractor={(p) => p.key}
-      contentContainerStyle={{ ...container, gap: 12, maxWidth: 820 }}
+      contentContainerStyle={{ ...container, gap }}
       ListHeaderComponent={header}
       ListEmptyComponent={<EmptyState title="تاریخچه خالی است" />}
-      renderItem={({ item }) => <HistoryRow p={item} />}
+      renderItem={({ item }) => <HistoryRow p={item} width={histCell} />}
     />
   );
 }
