@@ -59,8 +59,8 @@ function HeroSlide({ poster, preferredFocus }: { poster: Poster; preferredFocus?
           </Text>
         ) : null}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
-          <Button label="پخش" icon="play" size="lg" hasTVPreferredFocus={preferredFocus} onPress={onPlay} style={big ? { paddingHorizontal: 30 } : { flex: 1 }} />
-          <Button label="جزئیات" variant="onImage" size="lg" onPress={() => openPoster(poster)} style={big ? undefined : { flex: 1 }} />
+          <Button label="پخش" icon="play" size="lg" hasTVPreferredFocus={preferredFocus} onPress={onPlay} style={big ? { paddingHorizontal: 30 } : { flexGrow: 1 }} />
+          <Button label="جزئیات" variant="onImage" size="lg" onPress={() => openPoster(poster)} style={big ? undefined : { flexGrow: 1 }} />
           <Button
             icon={fav ? 'bookmarkFilled' : 'bookmark'}
             variant="onImage"

@@ -76,7 +76,7 @@ export default function MovieScreen() {
               disabled={!src}
               hasTVPreferredFocus={isTV}
               onPress={() => src && play(src, ctx)}
-              style={{ flex: 1 }}
+              style={{ flexGrow: 1 }}
             />
             {src && !isStreamOnly(src) && !isTV && !compact ? <Button icon="download" variant="surface" size="lg" accessibilityLabel="دانلود" onPress={() => download(src, movie.title)} /> : null}
           </>
