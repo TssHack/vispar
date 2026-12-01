@@ -1,3 +1,4 @@
+import { isSubtitleLift, type SubtitleLift } from '@/lib/subtitlePosition';
 import { createPersistedStore } from '@/lib/persist';
 
 export type AccentName = 'amber' | 'coral' | 'teal' | 'violet' | 'rose';
@@ -50,6 +51,8 @@ export type Settings = {
   subtitleLanguage: SubtitleLanguage;
   subtitleSize: SubtitleSize;
   subtitleBackground: SubtitleBackground;
+  /** Raises the subtitle above its usual place, in percent of the player's height (0 = usual place). */
+  subtitleLift: SubtitleLift;
   /** Look for `<same-name>.srt` next to the video when the file has no embedded track. */
   subtitleAutoProbe: boolean;
   home: HomeSections;
@@ -75,6 +78,7 @@ export const DEFAULT_SETTINGS: Settings = {
   subtitleLanguage: 'fa',
   subtitleSize: 'md',
   subtitleBackground: 'soft',
+  subtitleLift: 0,
   subtitleAutoProbe: true,
   home: { continueWatching: true, myList: true, topRated: true, movies: true, series: true, genres: true },
 };
@@ -92,6 +96,7 @@ export function migrateSettings(saved: unknown): Settings {
   if (!['auto', 'fa', 'en'].includes(out.subtitleLanguage)) out.subtitleLanguage = DEFAULT_SETTINGS.subtitleLanguage;
   if (!['sm', 'md', 'lg'].includes(out.subtitleSize)) out.subtitleSize = DEFAULT_SETTINGS.subtitleSize;
   if (!['none', 'soft', 'solid'].includes(out.subtitleBackground)) out.subtitleBackground = DEFAULT_SETTINGS.subtitleBackground;
+  if (!isSubtitleLift(out.subtitleLift)) out.subtitleLift = DEFAULT_SETTINGS.subtitleLift;
   if (typeof out.subtitleAutoProbe !== 'boolean') out.subtitleAutoProbe = DEFAULT_SETTINGS.subtitleAutoProbe;
   return out;
 }
