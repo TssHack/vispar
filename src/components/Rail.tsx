@@ -2,6 +2,7 @@ import { Link, type Href } from 'expo-router';
 import { FlatList, View } from 'react-native';
 
 import type { Poster } from '@/api/types';
+import { useDragScroll } from '@/hooks/useDragScroll';
 import { useLayout } from '@/hooks/useLayout';
 import { useFocusClaim } from '@/lib/focusClaim';
 import type { Progress } from '@/library/store';
@@ -59,6 +60,7 @@ export function Rail({ title, subtitle, items, loading, error, onRetry, seeAll, 
   const { gutter, posterWidth, isTV } = useLayout();
   const gap = isTV ? 22 : 12;
   const focus = useFocusClaim(!!firstFocused);
+  const drag = useDragScroll();
   if (!loading && !error && items.length === 0) return null;
   return (
     <FadeIn style={{ marginTop: 24 }}>
@@ -73,6 +75,7 @@ export function Rail({ title, subtitle, items, loading, error, onRetry, seeAll, 
         </View>
       ) : (
         <FlatList
+          ref={drag}
           horizontal
           data={items}
           keyExtractor={(p) => `${p.type}-${p.id}`}
@@ -92,11 +95,13 @@ export function Rail({ title, subtitle, items, loading, error, onRetry, seeAll, 
 /** "Continue watching" row of landscape cards with progress. */
 export function ContinueRail({ title, items, seeAll }: { title: string; items: Progress[]; seeAll?: Href }) {
   const { gutter, cardWidth, isTV } = useLayout();
+  const drag = useDragScroll();
   if (!items.length) return null;
   return (
     <View style={{ marginTop: 24 }}>
       <SectionHeader title={title} seeAll={seeAll} />
       <FlatList
+        ref={drag}
         horizontal
         data={items}
         keyExtractor={(p) => p.key}
