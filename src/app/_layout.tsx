@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BootScreen, OfflineBanner } from '@/components/BootScreen';
 import { CrashScreen } from '@/components/CrashScreen';
 import { toast, ToastHost } from '@/components/Toast';
+import { useBackShortcuts } from '@/hooks/useBackShortcuts';
 import { startPersistLifecycle } from '@/lib/persistLifecycle';
 import { onNotificationTap } from '@/notifications';
 import { startContentWatcher } from '@/notifications/watcher';
@@ -60,6 +61,7 @@ function Shell() {
   }, [net]);
 
   useEffect(() => onNotificationTap((url) => router.push(url as never)), []);
+  useBackShortcuts();
 
   useEffect(() => {
     if (net === 'online' && wasDown.current) {

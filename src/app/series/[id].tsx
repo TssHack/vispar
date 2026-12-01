@@ -1,13 +1,13 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { posterPageMeta, usePageMeta } from '@/lib/pageMeta';
 import { usePoster, useSeasons } from '@/api/hooks';
 import type { Episode } from '@/api/types';
 import { Art } from '@/components/Art';
 import { Button } from '@/components/Button';
-import { DetailHeader } from '@/components/DetailHeader';
+import { DetailHeader, DetailLoading } from '@/components/DetailHeader';
 import { useStatusScrim } from '@/components/StatusScrim';
 import { Focusable } from '@/components/Focusable';
 import { Icon } from '@/components/Icon';
@@ -44,13 +44,7 @@ export default function SeriesScreen() {
   // Open on the season the user was last watching.
   useEffect(() => setSeasonIdx(last?.episode?.seasonIndex ?? 0), [seriesId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (q.isLoading) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={colors.accent} />
-      </View>
-    );
-  }
+  if (q.isLoading) return <DetailLoading />;
   const show = q.data;
   if (!show) return <NotFound />;
 
