@@ -64,7 +64,7 @@ function HistoryRow({ p }: { p: Progress }) {
 export default function Library() {
   const { colors } = useTheme();
   usePageMeta({ title: 'کتابخانه', path: null });
-  const { gutter, isTV, isWide, width, posterWidth, cardWidth, maxContent } = useLayout();
+  const { gutter, isTV, isWide, width, contentWidth, posterWidth, cardWidth, maxContent } = useLayout();
   const insets = useSafeAreaInsets();
   const favorites = useFavorites();
   const progress = useProgressMap();
@@ -74,7 +74,7 @@ export default function Library() {
   const phone = !isTV && !isWide;
   const focus = useFocusClaim(isTV);
 
-  const usable = Math.min(width - (isTV ? SIDE_RAIL_WIDTH : 0), isWide ? maxContent : width) - gutter * 2;
+  const usable = Math.min(contentWidth - (isTV ? SIDE_RAIL_WIDTH : 0), isWide ? maxContent : width) - gutter * 2;
   const gap = isTV ? 22 : isWide ? 18 : 10;
   const cols = (min: number) => Math.max(2, Math.floor((usable + gap) / (min + gap)));
   const posterCols = Math.max(3, cols(isWide || isTV ? posterWidth : posterWidth * 0.88));

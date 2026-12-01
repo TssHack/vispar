@@ -10,6 +10,23 @@ export type Breakpoint = 'phone' | 'tablet' | 'desktop' | 'tv';
 
 const DENSITY = { compact: 0.84, normal: 1, large: 1.2 } as const;
 
+let scrollbarCache: number | null = null;
+/**
+ * Width of a classic vertical scrollbar in this browser: about 15px with a mouse on Windows,
+ * Linux and the desktop app, 0 where scrollbars overlay the content (phones, macOS by default)
+ * and on native.
+ */
+export function scrollbarWidth(): number {
+  if (Platform.OS !== 'web' || typeof document === 'undefined' || !document.body) return 0;
+  if (scrollbarCache !== null) return scrollbarCache;
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;top:-9999px;width:100px;height:100px;overflow:scroll';
+  document.body.appendChild(probe);
+  scrollbarCache = probe.offsetWidth - probe.clientWidth;
+  probe.remove();
+  return scrollbarCache;
+}
+
 export function useLayout() {
   const { width, height } = useWindowDimensions();
   const density = useSetting('density');
@@ -28,5 +45,12 @@ export function useLayout() {
   const cardWidth = Math.round((isTV ? 300 : isWide ? Math.min(400, Math.max(300, width / 6.4)) : isTablet ? 260 : 232) * DENSITY[density]);
   /** Pages use the whole window: no centered column with empty bands beside it on wide screens. */
   const maxContent = width;
-  return { width, height, bp, isTV, isWeb, isWide, isTablet, gutter, posterWidth, cardWidth, maxContent, landscape: width > height };
+  /**
+   * Width available inside a page's vertical scroll view. The window width includes the space the
+   * page's scrollbar takes, so grids that size their columns from `width` came out ~15px too wide
+   * on the web and wrapped: one column fewer than computed, with an empty gap (#episodes at 1024 and
+   * 1440px). Use this, not `width`, for anything laid out inside a scrolling page.
+   */
+  const contentWidth = width - scrollbarWidth();
+  return { width, height, bp, isTV, isWeb, isWide, isTablet, gutter, posterWidth, cardWidth, maxContent, contentWidth, landscape: width > height };
 }

@@ -30,7 +30,7 @@ export default function SeriesScreen() {
   const { colors } = useTheme();
   // Text must not run under the status bar once the backdrop has scrolled away (#91).
   const scrim = useStatusScrim();
-  const { isTV, isWide, width, gutter } = useLayout();
+  const { isTV, isWide, width, contentWidth, gutter } = useLayout();
   const seriesId = Number(id);
   const q = usePoster('serie', seriesId);
   // Before any early return: hooks must run in the same order on every render.
@@ -84,7 +84,9 @@ export default function SeriesScreen() {
 
   const twoCols = isWide || isTV || width >= 700;
   // Episodes fill the width: two columns on tablets and TV, more on wide desktop windows.
-  const epAvail = width - gutter * 2;
+  const epAvail = contentWidth - gutter * 2;
+  // Smaller thumbnails on narrow phones, so the title keeps room next to them.
+  const epArtW = width < 400 ? 112 : 136;
   const epCols = !twoCols ? 1 : isTV ? 2 : Math.max(2, Math.floor((epAvail + 14) / (440 + 14)));
   const epWidth = twoCols ? (isTV ? Math.min(560, (epAvail - 16) / 2) : Math.floor((epAvail - 14 * (epCols - 1)) / epCols)) : undefined;
 
@@ -165,7 +167,9 @@ export default function SeriesScreen() {
                 const done = p ? isFinished(p) : false;
                 const current = last?.episode?.seasonIndex === seasonIdx && last.episode.episodeIndex === i;
                 return (
-                  <View key={ep.id || i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, width: epWidth ?? '100%' }}>
+                  // A card per episode, so in several columns each row's play area and its qualities/download
+                  // button read as one item.
+                  <View key={ep.id || i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, width: epWidth ?? '100%', padding: 8, borderRadius: 16, backgroundColor: colors.surface }}>
                     <Focusable
                       onPress={() => playEpisode(seasonIdx, i)}
                       accessibilityRole="button"
@@ -173,7 +177,7 @@ export default function SeriesScreen() {
                       ringRadius={12}
                       style={{ flex: 1, flexDirection: 'row', gap: 12 }}
                     >
-                      <Art uri={ep.image || show.cover} seed={show.id + i} radius={12} style={{ width: 136, height: 78, alignItems: 'center', justifyContent: 'center' }}>
+                      <Art uri={ep.image || show.cover} seed={show.id + i} radius={12} style={{ width: epArtW, height: Math.round(epArtW * 0.5735), alignItems: 'center', justifyContent: 'center' }}>
                         <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(8,8,12,0.65)', alignItems: 'center', justifyContent: 'center' }}>
                           <Icon name={done ? 'check' : 'play'} size={done ? 16 : 13} color="#F4F1EA" />
                         </View>
