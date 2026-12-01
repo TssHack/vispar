@@ -30,7 +30,9 @@ export default function SeriesScreen() {
   const { colors } = useTheme();
   // Text must not run under the status bar once the backdrop has scrolled away (#91).
   const scrim = useStatusScrim();
-  const { isTV, isWide, width, contentWidth, gutter } = useLayout();
+  // Room inside the page's scroll view (the window width minus its scrollbar), for the episode columns.
+  const { contentWidth } = useLayout();
+  const { isTV, isWide, width, gutter } = useLayout();
   const seriesId = Number(id);
   const q = usePoster('serie', seriesId);
   // Before any early return: hooks must run in the same order on every render.
