@@ -1,12 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SystemUI from 'expo-system-ui';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 
 import { setDigitStyle } from '@/lib/format';
 import { settingsStore } from '@/settings/store';
 
 import { accents, palettes, withAccent, type Palette, type ThemeName, type ThemePreference } from './tokens';
+import { applyWebScrollbars } from './scrollbar';
 
 const STORAGE_KEY = 'vispar.theme';
 
@@ -58,6 +59,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});
   }, [colors.bg]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') applyWebScrollbars(name);
+  }, [name]);
 
   const value = useMemo(
     () => ({ preference, setPreference, name, colors, ready, digits }),
