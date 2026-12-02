@@ -204,7 +204,8 @@ export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
     .filter((f) => f.value);
 
   const description = parsed.synopsis || people.length ? (
-    <View style={{ gap: 6, maxWidth: 820 }}>
+    // Phones keep a readable 820px cap; on wide screens it runs the full width of the page, under the poster.
+    <View style={{ gap: 6, maxWidth: big ? undefined : 820 }}>
       {parsed.synopsis ? (
         <>
           <Text size={16} weight={800} accessibilityRole="header">
@@ -262,7 +263,6 @@ export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
             <View style={{ flex: 1, gap: 20, paddingTop: 80 }}>
               {info}
               {actionRow}
-              {description}
             </View>
           ) : (
             info
@@ -271,7 +271,9 @@ export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
 
         {!big && genres.length ? <GenreChips genres={genres.map((g) => g.title)} /> : null}
         {!big ? actionRow : null}
-        {!big ? description : null}
+        {/* On wide screens too the story starts under the poster and uses the page's full width,
+            instead of being squeezed into the column beside the poster. */}
+        {description}
         {children}
       </View>
 
