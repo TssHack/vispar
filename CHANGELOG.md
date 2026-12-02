@@ -4,12 +4,38 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [2.5.5] - 2026-12-02
+
+### Added
+
+- **Subtitles can sit higher in the picture** ([#112](https://github.com/TssHack/vispar/pull/112)). A new setting raises the subtitle above its usual place (just above the seek bar) by 0, 10, 20, 30 or 40 percent of the player's height, to move it off text burnt into the picture or a TV's overscan. Settings → Subtitles has «ارتفاع زیرنویس» chips with a preview, and the player subtitle menu steps the same setting up and down («زیرنویس بالاتر / پایین‌تر») while staying open. It applies to subtitles the app draws itself (.srt/.vtt files and MKV tracks it reads); embedded tracks drawn by the native Android/iOS player keep the platform's position.
+- **Back button on movie and series pages everywhere** ([#111](https://github.com/TssHack/vispar/pull/111)). It was only shown on phones and tablets; on a desktop-width window the page had no way back except the browser. It now shows on every non-TV layout — a round icon under the status bar on phones and tablets, and a labelled «بازگشت» button below the top bar on desktop widths — and the loading state shows it too. In the desktop app, Alt+Left and the mouse Back side button go back, as in a browser.
+- **Mouse drag for horizontal lists and the home slider** ([#110](https://github.com/TssHack/vispar/pull/110)). On the website, PWA and desktop app a mouse could not move a poster rail: there is no swipe, and most mice have no horizontal wheel. Every horizontal list (home rails, continue watching, similar titles, home genre chips, the filter bar, series seasons) now scrolls when dragged with the mouse, with a short glide after a quick drag, and the home slider changes slide on a mouse drag the way it does on a touch swipe. A press that moves less than 6px is still a click.
+- **Scrollbars follow the theme** ([#119](https://github.com/TssHack/vispar/pull/119)). Page scrollbars on the website, PWA and desktop app were the browser's light grey ones in both themes: a white bar along the edge of the dark theme. They now take the theme's colours, and switch with the theme. `color-scheme` is set on the document too, so native form controls match.
+
+### Changed
+
+- **On wide screens the story starts under the poster, full width** ([#121](https://github.com/TssHack/vispar/pull/121)). On desktop widths the synopsis and credits sat in the column beside the poster, under the play and bookmark buttons, so they were only as wide as that column (and capped at 820px). They now come right after the poster row and run across the page's full width, starting under the poster. Phones are unchanged: there the story already follows the actions, with the 820px cap kept for readable lines.
+- **Large and full-screen desktop windows use the full window width** ([#102](https://github.com/TssHack/vispar/pull/102)). The 1440px cap is dropped: the top bar, home rails, catalog grid, library, detail pages and footer now span the window instead of sitting in a centered column. Above 1600px, posters, wide cards and gutters grow with the window (1440px and below unchanged). Series episodes flow into as many ~440px columns as fit, and Settings has three columns from 1800px.
+- **Responsive layout for settings, hero and detail actions** ([#100](https://github.com/TssHack/vispar/pull/100)). Settings has two centered columns on desktop widths instead of a 760px strip pinned to one side. Hero and detail buttons grow from their content size and the action row wraps, so play labels are no longer cut to a letter on narrow phones. Text starting with a Latin letter is laid out LTR on the web, so the ellipsis lands at the end of the title.
+
 ### Fixed
 
 - **The app icon has rounded corners wherever the system shows it as it is.** It was a sharp square on Windows, macOS, Linux, the window and taskbar, installed web apps, the browser tab and Android 7. It is now a rounded square (a squircle, drawn from the logo at every size):
   - **macOS** gets its own icon on Apple's grid (824 px body on 1024, with a soft shadow), so macOS 26 no longer shrinks it into a grey box.
   - **Android 7** gets a full-size rounded icon; launchers with a round frame cut a clean circle from it.
   - **iOS, Android 8+ and maskable web icons stay square:** those systems round or mask the icon themselves, and iOS rejects transparent corners.
+
+- **The top bar stays at the top on movie and series pages** ([#118](https://github.com/TssHack/vispar/pull/118)). On desktop widths it was rendered inside the scroll view, so it scrolled away with the page and the scrollbar ran over it. It now sits above the scroll view, like the tab pages.
+- **The History tab keeps the layout** ([#120](https://github.com/TssHack/vispar/pull/120)). It used a different container from the other two (max 820px, centred), so on desktop widths picking it moved the title, the tabs and the clear button into a narrow column in the middle, and the remove (×) buttons ended up far from their rows. It now uses the same container as the other tabs; on wide screens the rows sit in columns of about 400px, each row a card with its remove button.
+- **Grids are sized from the width inside the page, not the window** ([#122](https://github.com/TssHack/vispar/pull/122)). On the web the window width includes the ~15px the page's scrollbar takes, so grids were that much too wide: series episodes wrapped to one column fewer than computed, leaving an empty column, and the movie/series grids and the library overflowed their left padding. They now use the content width (window width minus the measured scrollbar width). Episodes fill the row at every width, and episode rows are cards now.
+- **The switch thumb stays white when a switch is on** ([#108](https://github.com/TssHack/vispar/pull/108)). react-native-web painted the thumb of an on switch with its own default blue-green (#009688); a shared Switch component now sets the white thumb on the web, and both switches in the app use it.
+- **The website footer is left out of the desktop app** ([#109](https://github.com/TssHack/vispar/pull/109)). The home page footer lists download links for every platform and other website material; inside the installed desktop app it was noise at the bottom of the home page, so it is only rendered on the website now.
+
+### Faster
+
+- **The boot screen's minimum time counts from launch** ([#126](https://github.com/TssHack/vispar/pull/126)). It stayed up for a flat 2 s after the fonts had loaded, on top of however long loading took. It now counts from launch (still at least 0.6 s once it can be drawn, so it doesn't flash), and the connection check starts at launch instead of after the fonts. Desktop app, time to the home page: 2.51–2.57 s before, 2.17–2.21 s after.
+- **A progress save no longer re-renders every poster card** ([#125](https://github.com/TssHack/vispar/pull/125)). The player saves the playback position every 5 seconds, and every PosterCard subscribed to the whole progress map, so each save re-rendered every card mounted anywhere. A card now subscribes to its own entry only, and rails are memoised. Measured in the desktop app with a seeded library, one progress change with the home page mounted: about 5,300 component renders before, about 950 after.
 
 ## [2.5.1] - 2026-11-26
 
