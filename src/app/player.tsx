@@ -1,7 +1,7 @@
 import { useEvent, useEventListener } from 'expo';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -27,7 +27,7 @@ import { useLayout } from '@/hooks/useLayout';
 import { useRemote } from '@/hooks/useRemote';
 import { canResume, getProgress, progressKey, saveProgress, snapshot } from '@/library/store';
 import { faClock, faNum, shortQuality, isStreamOnly, qualityLabel } from '@/lib/format';
-import { liftLabel, liftPx, stepLift } from '@/lib/subtitlePosition';
+import { liftLabel, liftPx, SUBTITLE_LIFTS } from '@/lib/subtitlePosition';
 import { canPlayInApp, containerLabel, containerOf, likelyUnsupportedOn } from '@/lib/containers';
 import { appPlatform } from '@/lib/platform';
 import { pickSource, sortSources } from '@/lib/sources';
@@ -38,7 +38,7 @@ import { useSubtitles } from '@/hooks/useSubtitles';
 import { subtitleHint } from '@/lib/subtitles/parse';
 import { subtitleKey } from '@/lib/subtitles/store';
 import { isPersianTrack, subtitleLinkFrom } from '@/lib/subtitles/tracks';
-import { getSettings, setSetting, useSetting } from '@/settings/store';
+import { getSettings, setSetting, useSetting, type SubtitleBackground, type SubtitleSize } from '@/settings/store';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /** A player crash returns to the previous screen instead of replacing the whole app. */
@@ -49,7 +49,18 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const FIT_NEXT = { contain: 'cover', cover: 'fill', fill: 'contain' } as const;
 const FIT_LABEL = { contain: 'اصلی', cover: 'پر کردن', fill: 'کشیده' } as const;
-type Menu = null | 'quality' | 'speed' | 'more' | 'subtitles';
+type Menu = null | 'quality' | 'speed' | 'more' | 'subtitles' | 'subStyle';
+
+const SUB_SIZES: [SubtitleSize, string][] = [
+  ['sm', 'کوچک'],
+  ['md', 'معمولی'],
+  ['lg', 'بزرگ'],
+];
+const SUB_BACKGROUNDS: [SubtitleBackground, string][] = [
+  ['none', 'بدون'],
+  ['soft', 'نیمه‌شفاف'],
+  ['solid', 'تیره'],
+];
 
 function CtrlButton({ icon, label, onPress, size = 48, iconSize = 24, filled }: { icon: IconName; label: string; onPress: () => void; size?: number; iconSize?: number; filled?: boolean }) {
   return (
@@ -73,6 +84,15 @@ function PillButton({ icon, text, label, onPress }: { icon: IconName; text: stri
         {text}
       </Text>
     </Focusable>
+  );
+}
+
+/** Section title inside a player menu (not focusable). */
+function MenuHeading({ text }: { text: string }) {
+  return (
+    <Text size={12} weight={700} color="#A7A3B3" style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 4 }}>
+      {text}
+    </Text>
   );
 }
 
@@ -143,6 +163,21 @@ export default function PlayerScreen() {
     p.timeUpdateEventInterval = 0.5;
     p.play();
   });
+
+  // Whatever takes the user away from the player (a link, a notification, the back stack), the
+  // video must not keep playing unseen behind the new screen.
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        try {
+          player.pause();
+        } catch {
+          // Already released on unmount.
+        }
+      },
+      [player],
+    ),
+  );
 
   // Load `current` into the player whenever it changes (first resolve, or a quality switch).
   const loadedUrl = useRef<string | null>(fallbackSource && !isBlockedByBrowser(fallbackSource.url) && canPlayInApp(fallbackSource, appPlatform()) ? fallbackSource.url : null);
@@ -664,24 +699,31 @@ export default function PlayerScreen() {
                       onPress={() => subs.setOffset(subs.offsetMs - 500)}
                     />,
                     <MenuRow key="offset-up" label="زیرنویس دیرتر · ۰٫۵ ثانیه" onPress={() => subs.setOffset(subs.offsetMs + 500)} />,
-                    // Same setting as «ارتفاع زیرنویس» in Settings; the menu stays open to see the effect.
-                    <MenuRow
-                      key="lift-up"
-                      label="زیرنویس بالاتر"
-                      sub={`ارتفاع فعلی: ${liftLabel(subtitleLift)}`}
-                      onPress={() => setSetting('subtitleLift', stepLift(subtitleLift, 1))}
-                    />,
-                    <MenuRow key="lift-down" label="زیرنویس پایین‌تر" onPress={() => setSetting('subtitleLift', stepLift(subtitleLift, -1))} />,
+                    // Changed here, inside the player: going to Settings left the video playing behind it
+                    // with no way back to it.
                     <MenuRow
                       key="style"
-                      label="اندازه، پس‌زمینه و ارتفاع"
-                      sub="از تنظیمات قابل تغییر است"
-                      onPress={() => {
-                        setMenu(null);
-                        router.push('/settings');
-                      }}
+                      label="ظاهر زیرنویس"
+                      sub={`${SUB_SIZES.find(([v]) => v === subtitleStyle)?.[1]} · ${SUB_BACKGROUNDS.find(([v]) => v === subtitleBackground)?.[1]} · ارتفاع ${liftLabel(subtitleLift)}`}
+                      onPress={() => setMenu('subStyle')}
                     />,
                   ].filter(Boolean)
+              : menu === 'subStyle'
+                ? [
+                    <MenuRow key="back" label="بازگشت به زیرنویس" onPress={() => setMenu('subtitles')} />,
+                    <MenuHeading key="h-size" text="اندازه" />,
+                    ...SUB_SIZES.map(([v, label]) => (
+                      <MenuRow key={`size-${v}`} label={label} selected={subtitleStyle === v} preferred={isTV && subtitleStyle === v} onPress={() => setSetting('subtitleSize', v)} />
+                    )),
+                    <MenuHeading key="h-bg" text="پس‌زمینه" />,
+                    ...SUB_BACKGROUNDS.map(([v, label]) => (
+                      <MenuRow key={`bg-${v}`} label={label} selected={subtitleBackground === v} onPress={() => setSetting('subtitleBackground', v)} />
+                    )),
+                    <MenuHeading key="h-lift" text="ارتفاع" />,
+                    ...SUBTITLE_LIFTS.map((v) => (
+                      <MenuRow key={`lift-${v}`} label={liftLabel(v)} selected={subtitleLift === v} onPress={() => setSetting('subtitleLift', v)} />
+                    )),
+                  ]
                 : menu === 'quality'
                 ? sources.map((s) => (
                     <MenuRow
