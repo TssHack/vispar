@@ -344,6 +344,8 @@ export default function PlayerScreen() {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const onKey = (ev: KeyboardEvent) => {
       if ((ev.target as HTMLElement)?.tagName === 'INPUT') return;
+      // Alt+← is "back" in the desktop app (useBackShortcuts), not a seek.
+      if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
       const k = ev.key.toLowerCase();
       if (k === ' ' || k === 'k') toggle();
       else if (k === 'arrowright' || k === 'l') seekBy(skip);

@@ -2,7 +2,7 @@ import { parseDescription } from '@/lib/description';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useMemo, useState } from 'react';
-import { Platform, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { knownPosters } from '@/api/hooks';
@@ -28,17 +28,60 @@ export function goBack() {
   else router.replace('/');
 }
 
-function RoundButton({ icon, label, onPress }: { icon: 'back' | 'share'; label: string; onPress: () => void }) {
+/**
+ * Back to the previous screen, over the top of a movie or series page (and its loading state).
+ * Phones and tablets get a round icon button under the status bar; on a desktop-width web page,
+ * below the top bar, it also says «بازگشت». Not on TV, where the remote's Back key does this.
+ */
+export function BackButton() {
+  const { isTV, isWeb, isWide, gutter } = useLayout();
+  const insets = useSafeAreaInsets();
+  if (isTV) return null;
+  const labelled = isWeb && isWide;
   return (
-    <Focusable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      ringRadius={14}
-      style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(8,8,12,0.55)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}
-    >
-      <Icon name={icon} size={20} color="#F4F1EA" />
-    </Focusable>
+    <View pointerEvents="box-none" style={{ position: 'absolute', top: labelled ? 16 : insets.top + 12, right: gutter, left: gutter, flexDirection: 'row' }}>
+      <Focusable
+        onPress={goBack}
+        accessibilityRole="button"
+        accessibilityLabel="بازگشت"
+        ringRadius={14}
+        style={{
+          height: 44,
+          minWidth: 44,
+          paddingHorizontal: labelled ? 14 : 0,
+          gap: 6,
+          flexDirection: 'row',
+          borderRadius: 14,
+          backgroundColor: 'rgba(8,8,12,0.55)',
+          borderWidth: 1,
+          borderColor: 'rgba(255,255,255,0.12)',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Icon name="back" size={20} color="#F4F1EA" />
+        {labelled ? (
+          <Text size={14} weight={700} color="#F4F1EA">
+            بازگشت
+          </Text>
+        ) : null}
+      </Focusable>
+    </View>
+  );
+}
+
+/** Loading state of a movie or series page: a spinner, with the top bar and back button already in place. */
+export function DetailLoading() {
+  const { colors } = useTheme();
+  const { isWeb, isWide } = useLayout();
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {isWeb && isWide ? <TopNav /> : null}
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color={colors.accent} />
+        <BackButton />
+      </View>
+    </View>
   );
 }
 
@@ -100,7 +143,6 @@ type Props = {
 export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
   const { colors } = useTheme();
   const { isWide, isTV, isWeb, gutter, maxContent, width } = useLayout();
-  const insets = useSafeAreaInsets();
   const [expanded, setExpanded] = useState(false);
   const similar = useSimilar(poster);
   const big = isWide || isTV;
@@ -197,12 +239,8 @@ export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
       {isWeb && isWide ? <TopNav /> : null}
       <Art uri={poster.cover || poster.image} seed={poster.id} radius={0} style={{ height: backdropH }}>
         <LinearGradient colors={['rgba(8,8,12,0.45)', 'rgba(8,8,12,0)', 'rgba(8,8,12,0.6)', colors.bg]} locations={[0, 0.3, 0.7, 1]} style={StyleSheet.absoluteFill} />
+        <BackButton />
       </Art>
-      {!isTV && !(isWeb && isWide) ? (
-        <View style={{ position: 'absolute', top: insets.top + 12, right: gutter, left: gutter, flexDirection: 'row', justifyContent: 'space-between' }}>
-          <RoundButton icon="back" label="بازگشت" onPress={goBack} />
-        </View>
-      ) : null}
 
       <View style={{ marginTop: -(big ? backdropH - 200 : 110), paddingHorizontal: gutter, gap: big ? 28 : 18, width: '100%', maxWidth: big ? maxContent : undefined, alignSelf: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: big ? 'flex-start' : 'flex-end', gap: big ? 32 : 16 }}>

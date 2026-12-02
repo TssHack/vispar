@@ -1,10 +1,10 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { posterPageMeta, usePageMeta } from '@/lib/pageMeta';
 import { usePoster } from '@/api/hooks';
 import { Button } from '@/components/Button';
-import { DetailHeader } from '@/components/DetailHeader';
+import { DetailHeader, DetailLoading } from '@/components/DetailHeader';
 import { useStatusScrim } from '@/components/StatusScrim';
 import { NotFound } from '@/components/NotFound';
 import { SourceList } from '@/components/SourceList';
@@ -48,13 +48,7 @@ export default function MovieScreen() {
   const movie = q.data;
   usePageMeta(posterPageMeta(movie, 'movie'));
 
-  if (q.isLoading) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={colors.accent} />
-      </View>
-    );
-  }
+  if (q.isLoading) return <DetailLoading />;
   if (!movie) return <NotFound />;
 
   const ctx: PlayContext = { type: 'movie', id: movie.id, title: movie.title };
