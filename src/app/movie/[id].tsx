@@ -6,6 +6,7 @@ import { usePoster } from '@/api/hooks';
 import { Button } from '@/components/Button';
 import { DetailHeader, DetailLoading } from '@/components/DetailHeader';
 import { useStatusScrim } from '@/components/StatusScrim';
+import { DetailTopNav } from '@/components/DetailHeader';
 import { NotFound } from '@/components/NotFound';
 import { SourceList } from '@/components/SourceList';
 import { Text } from '@/components/Text';
@@ -58,6 +59,7 @@ export default function MovieScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <DetailTopNav />
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 48 }} onScroll={scrim.onScroll} scrollEventThrottle={32}>
       <DetailHeader
         poster={movie}

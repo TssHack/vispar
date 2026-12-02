@@ -9,6 +9,7 @@ import { Art } from '@/components/Art';
 import { Button } from '@/components/Button';
 import { DetailHeader, DetailLoading } from '@/components/DetailHeader';
 import { useStatusScrim } from '@/components/StatusScrim';
+import { DetailTopNav } from '@/components/DetailHeader';
 import { Focusable } from '@/components/Focusable';
 import { Icon } from '@/components/Icon';
 import { NotFound } from '@/components/NotFound';
@@ -86,6 +87,7 @@ export default function SeriesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <DetailTopNav />
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 48 }} onScroll={scrim.onScroll} scrollEventThrottle={32}>
       <DetailHeader
         poster={show}

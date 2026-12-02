@@ -85,6 +85,15 @@ export function DetailLoading() {
   );
 }
 
+/**
+ * The desktop top bar for movie and series pages. Rendered by the page above its ScrollView, as the
+ * tab pages do, so the bar stays put and the page's scrollbar starts below it.
+ */
+export function DetailTopNav() {
+  const { isWeb, isWide } = useLayout();
+  return isWeb && isWide ? <TopNav /> : null;
+}
+
 export function sharePoster(p: Pick<Poster, 'type' | 'id' | 'title'>) {
   const path = p.type === 'serie' ? `/series/${p.id}` : `/movie/${p.id}`;
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -236,7 +245,6 @@ export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
 
   return (
     <View>
-      {isWeb && isWide ? <TopNav /> : null}
       <Art uri={poster.cover || poster.image} seed={poster.id} radius={0} style={{ height: backdropH }}>
         <LinearGradient colors={['rgba(8,8,12,0.45)', 'rgba(8,8,12,0)', 'rgba(8,8,12,0.6)', colors.bg]} locations={[0, 0.3, 0.7, 1]} style={StyleSheet.absoluteFill} />
         <BackButton />
