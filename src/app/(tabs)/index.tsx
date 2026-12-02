@@ -15,6 +15,7 @@ import { Logo } from '@/components/Logo';
 import { ContinueRail, Rail } from '@/components/Rail';
 import { optionsFrom } from '@/filters/filters';
 import { useLayout } from '@/hooks/useLayout';
+import { useDragScroll } from '@/hooks/useDragScroll';
 import { continueWatching, useFavorites, useProgressMap } from '@/library/store';
 import { settingsStore } from '@/settings/store';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -39,6 +40,7 @@ export default function Home() {
   const { colors } = useTheme();
   usePageMeta({ title: 'تماشای فیلم و سریال با زیرنویس فارسی', description: 'ویسپار؛ تماشای فیلم و سریال با زیرنویس فارسی و دوبله روی موبایل، تلویزیون و کامپیوتر.', path: '/' });
   const { isTV, isWide, isWeb, gutter, bp, maxContent } = useLayout();
+  const genreDrag = useDragScroll();
   const insets = useSafeAreaInsets();
   const sections = settingsStore.use((s) => s.home);
   const movies = useMovies();
@@ -79,7 +81,7 @@ export default function Home() {
         <HeroCarousel items={featured} loading={movies.isLoading} preferredFocus={isTV} />
 
         {genres.length > 0 && !isTV ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: gutter, paddingTop: 18 }} accessibilityLabel="ژانرها">
+          <ScrollView ref={genreDrag} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: gutter, paddingTop: 18 }} accessibilityLabel="ژانرها">
             {genres.slice(0, 12).map((g) => (
               <Chip key={g} label={g} onPress={() => router.navigate({ pathname: '/movies', params: { genre: g } })} />
             ))}

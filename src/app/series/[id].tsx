@@ -17,6 +17,7 @@ import { ErrorState, Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
 import { toast } from '@/components/Toast';
 import { play, type PlayContext } from '@/external/actions';
+import { useDragScroll } from '@/hooks/useDragScroll';
 import { useLayout } from '@/hooks/useLayout';
 import { isFinished, lastEpisodeOf, progressKey, useProgressMap } from '@/library/store';
 import { faNum } from '@/lib/format';
@@ -31,6 +32,7 @@ export default function SeriesScreen() {
   // Text must not run under the status bar once the backdrop has scrolled away (#91).
   const scrim = useStatusScrim();
   const { isTV, isWide, width, gutter } = useLayout();
+  const seasonDrag = useDragScroll();
   const seriesId = Number(id);
   const q = usePoster('serie', seriesId);
   // Before any early return: hooks must run in the same order on every render.
@@ -127,7 +129,7 @@ export default function SeriesScreen() {
           </Text>
         ) : (
           <View style={{ gap: 14 }}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <ScrollView ref={seasonDrag} horizontal showsHorizontalScrollIndicator={false}>
               <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 6, padding: 5, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
                 {list.map((s, i) => {
                   const active = i === seasonIdx;

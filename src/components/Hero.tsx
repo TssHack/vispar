@@ -4,6 +4,7 @@ import { Animated, PanResponder, StyleSheet, View } from 'react-native';
 
 import type { Poster } from '@/api/types';
 import { play } from '@/external/actions';
+import { useDragSwipe } from '@/hooks/useDragScroll';
 import { useLayout } from '@/hooks/useLayout';
 import { toggleFavorite, useIsFavorite } from '@/library/store';
 import { parseDescription } from '@/lib/description';
@@ -119,6 +120,8 @@ export function HeroCarousel({ items, loading, preferredFocus }: { items: Poster
       },
     }),
   ).current;
+  // A mouse can't trigger the touch swipe above; on the web a mouse drag does the same.
+  const mouseSwipe = useDragSwipe((dir) => goRef.current(indexRef.current + (dir === 'next' ? 1 : -1)));
 
   if (!count) {
     return loading ? (
@@ -130,7 +133,7 @@ export function HeroCarousel({ items, loading, preferredFocus }: { items: Poster
   const poster = items[Math.min(index, count - 1)];
 
   return (
-    <View style={{ paddingHorizontal: isTV ? 0 : gutter }} {...swipe.panHandlers}>
+    <View ref={mouseSwipe} style={{ paddingHorizontal: isTV ? 0 : gutter }} {...swipe.panHandlers}>
       <Animated.View style={{ opacity: fade }} onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)}>
         <Art uri={poster.cover || poster.image} seed={poster.id} radius={isTV ? 0 : radius.hero} style={{ height, justifyContent: 'flex-end' }}>
           <HeroSlide poster={poster} preferredFocus={preferredFocus} />

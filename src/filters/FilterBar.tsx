@@ -4,6 +4,7 @@ import { Chip } from '@/components/Chip';
 import { Focusable } from '@/components/Focusable';
 import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
+import { useDragScroll } from '@/hooks/useDragScroll';
 import { faNum } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -21,10 +22,11 @@ type Props = {
 /** One row: "Filters" button, current sort, then quick genre chips. */
 export function FilterBar({ value, onChange, onOpen, options, resultCount, searchingMore }: Props) {
   const { colors } = useTheme();
+  const drag = useDragScroll();
   const n = activeCount(value);
   return (
     <View style={{ gap: 10 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
+      <ScrollView ref={drag} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
         <Focusable
           onPress={onOpen}
           accessibilityRole="button"
