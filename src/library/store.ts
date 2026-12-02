@@ -104,6 +104,11 @@ export function saveProgress(entry: Omit<Progress, 'key' | 'updatedAt'>) {
 
 export const getProgress = (key: string) => libraryStore.get().progress[key] ?? null;
 export const useProgressMap = () => libraryStore.use((l) => l.progress);
+/**
+ * One title's saved position. Subscribes to that entry only: the player saves progress every few
+ * seconds, and a card that read the whole map re-rendered on every save, for every card on screen.
+ */
+export const useProgressOf = (key: string) => libraryStore.use((l) => l.progress[key] ?? null);
 
 export function removeProgress(key: string) {
   libraryStore.set((l) => {

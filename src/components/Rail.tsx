@@ -1,4 +1,5 @@
 import { Link, type Href } from 'expo-router';
+import { memo } from 'react';
 import { FlatList, View } from 'react-native';
 
 import type { Poster } from '@/api/types';
@@ -55,8 +56,11 @@ type RailProps = {
   showType?: boolean;
 };
 
-/** Horizontal row of posters. */
-export function Rail({ title, subtitle, items, loading, error, onRetry, seeAll, onEndReached, firstFocused, showType }: RailProps) {
+/**
+ * Horizontal row of posters. Memoised: the home page re-renders whenever the library changes (a
+ * progress save every few seconds during playback), and rails whose items didn't change skip it.
+ */
+export const Rail = memo(function Rail({ title, subtitle, items, loading, error, onRetry, seeAll, onEndReached, firstFocused, showType }: RailProps) {
   const { gutter, posterWidth, isTV } = useLayout();
   const gap = isTV ? 22 : 12;
   const focus = useFocusClaim(!!firstFocused);
@@ -90,7 +94,7 @@ export function Rail({ title, subtitle, items, loading, error, onRetry, seeAll, 
       )}
     </FadeIn>
   );
-}
+});
 
 /** "Continue watching" row of landscape cards with progress. */
 export function ContinueRail({ title, items, seeAll }: { title: string; items: Progress[]; seeAll?: Href }) {
