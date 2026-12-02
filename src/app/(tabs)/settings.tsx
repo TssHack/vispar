@@ -22,6 +22,7 @@ import { clearFavorites, clearHistory, libraryStore } from '@/library/store';
 import { buildBackup, mergeLibrary, parseBackup } from '@/lib/backup';
 import { confirm } from '@/lib/confirm';
 import { faNum, faVersion } from '@/lib/format';
+import { liftPx, SUBTITLE_LIFTS, type SubtitleLift } from '@/lib/subtitlePosition';
 import { setHomeSection, setSetting, settingsStore, type AccentName, type HomeSections, type SubtitleBackground, type SubtitleSize } from '@/settings/store';
 import { useTheme } from '@/theme/ThemeProvider';
 import { accents, type ThemePreference } from '@/theme/tokens';
@@ -116,7 +117,9 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 /** Live sample of the subtitle styling, so the choice is made by eye rather than by name. */
-function SubtitlePreview({ size, background }: { size: SubtitleSize; background: SubtitleBackground }) {
+const PREVIEW_H = 150;
+
+function SubtitlePreview({ size, background, lift }: { size: SubtitleSize; background: SubtitleBackground; lift: SubtitleLift }) {
   const { colors } = useTheme();
   const fontSize = { sm: 14, md: 18, lg: 24 }[size];
   const bg = { none: 'transparent', soft: 'rgba(8,8,12,0.55)', solid: 'rgba(8,8,12,0.86)' }[background];
@@ -127,7 +130,8 @@ function SubtitlePreview({ size, background }: { size: SubtitleSize; background:
       </Text>
       <View style={{ borderRadius: 14, overflow: 'hidden', backgroundColor: '#1A1A24', borderWidth: 1, borderColor: colors.line }}>
         {/* A stand-in for the picture behind the text: mid-grey, so contrast is judged honestly. */}
-        <View style={{ height: 96, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 12, backgroundColor: '#2A2A33' }}>
+        {/* 16:9-ish frame, so the lift reads the way it will on the player. */}
+        <View style={{ height: PREVIEW_H, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 12 + liftPx(lift, PREVIEW_H), backgroundColor: '#2A2A33' }}>
           <View style={{ backgroundColor: bg, borderRadius: background === 'none' ? 0 : 10, paddingHorizontal: background === 'none' ? 0 : 12, paddingVertical: background === 'none' ? 0 : 4 }}>
             <Text size={fontSize} weight={600} color="#FFFFFF" align="center" style={{ writingDirection: 'rtl' }}>
               نمونه‌ی متن زیرنویس
@@ -414,13 +418,18 @@ export default function Settings() {
         <Chip label="نیمه‌شفاف" selected={s.subtitleBackground === 'soft'} onPress={() => setSetting('subtitleBackground', 'soft')} />
         <Chip label="تیره" selected={s.subtitleBackground === 'solid'} onPress={() => setSetting('subtitleBackground', 'solid')} />
       </Field>
+      <Field label="ارتفاع زیرنویس" hint="متن را بالاتر از جای معمولش نشان می‌دهد؛ برای وقتی که روی نوشته‌های خود فیلم یا لبه‌ی تلویزیون می‌افتد">
+        {SUBTITLE_LIFTS.map((v) => (
+          <Chip key={v} label={v === 0 ? 'پیش‌فرض' : `${faNum(v)}٪`} selected={s.subtitleLift === v} onPress={() => setSetting('subtitleLift', v)} />
+        ))}
+      </Field>
       <Toggle
         label="جستجوی خودکار فایل زیرنویس"
         hint="کنار ویدیو دنبال هم‌نام .srt یا .vtt می‌گردد"
         value={s.subtitleAutoProbe}
         onChange={(v) => setSetting('subtitleAutoProbe', v)}
       />
-      <SubtitlePreview size={s.subtitleSize} background={s.subtitleBackground} />
+      <SubtitlePreview size={s.subtitleSize} background={s.subtitleBackground} lift={s.subtitleLift} />
     </Section>
   );
 

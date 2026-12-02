@@ -27,6 +27,7 @@ import { useLayout } from '@/hooks/useLayout';
 import { useRemote } from '@/hooks/useRemote';
 import { canResume, getProgress, progressKey, saveProgress, snapshot } from '@/library/store';
 import { faClock, faNum, shortQuality, isStreamOnly, qualityLabel } from '@/lib/format';
+import { liftLabel, liftPx, stepLift } from '@/lib/subtitlePosition';
 import { canPlayInApp, containerLabel, containerOf, likelyUnsupportedOn } from '@/lib/containers';
 import { appPlatform } from '@/lib/platform';
 import { pickSource, sortSources } from '@/lib/sources';
@@ -37,7 +38,7 @@ import { useSubtitles } from '@/hooks/useSubtitles';
 import { subtitleHint } from '@/lib/subtitles/parse';
 import { subtitleKey } from '@/lib/subtitles/store';
 import { isPersianTrack, subtitleLinkFrom } from '@/lib/subtitles/tracks';
-import { getSettings, useSetting } from '@/settings/store';
+import { getSettings, setSetting, useSetting } from '@/settings/store';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /** A player crash returns to the previous screen instead of replacing the whole app. */
@@ -116,7 +117,7 @@ export default function PlayerScreen() {
   const params = useLocalSearchParams<{ url?: string; q?: string; title?: string; type?: string; id?: string; s?: string; e?: string }>();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { isTV, isWeb, isWide, width } = useLayout();
+  const { isTV, isWeb, isWide, width, height: screenH } = useLayout();
   const skip = useSetting('skipSeconds');
   const autoplayNext = useSetting('autoplayNext');
   const [fit, setFit] = useState(getSettings().videoFit);
@@ -182,6 +183,7 @@ export default function PlayerScreen() {
   // ---------- subtitles ----------
   const subtitleStyle = useSetting('subtitleSize');
   const subtitleBackground = useSetting('subtitleBackground');
+  const subtitleLift = useSetting('subtitleLift');
   const subs = useSubtitles({
     key: type ? subtitleKey(type, id, ctx.episode?.episodeId) : null,
     source: current,
@@ -457,7 +459,7 @@ export default function PlayerScreen() {
           time={currentTime}
           offsetMs={subs.offsetMs}
           style={{ size: subtitleStyle, background: subtitleBackground }}
-          bottomInset={bottom + 96}
+          bottomInset={bottom + 96 + liftPx(subtitleLift, screenH)}
           scale={isTV ? 1.35 : 1}
           playing={isPlaying}
           rate={playbackRate}
@@ -664,9 +666,17 @@ export default function PlayerScreen() {
                       onPress={() => subs.setOffset(subs.offsetMs - 500)}
                     />,
                     <MenuRow key="offset-up" label="زیرنویس دیرتر · ۰٫۵ ثانیه" onPress={() => subs.setOffset(subs.offsetMs + 500)} />,
+                    // Same setting as «ارتفاع زیرنویس» in Settings; the menu stays open to see the effect.
+                    <MenuRow
+                      key="lift-up"
+                      label="زیرنویس بالاتر"
+                      sub={`ارتفاع فعلی: ${liftLabel(subtitleLift)}`}
+                      onPress={() => setSetting('subtitleLift', stepLift(subtitleLift, 1))}
+                    />,
+                    <MenuRow key="lift-down" label="زیرنویس پایین‌تر" onPress={() => setSetting('subtitleLift', stepLift(subtitleLift, -1))} />,
                     <MenuRow
                       key="style"
-                      label="اندازه و پس‌زمینه"
+                      label="اندازه، پس‌زمینه و ارتفاع"
                       sub="از تنظیمات قابل تغییر است"
                       onPress={() => {
                         setMenu(null);
