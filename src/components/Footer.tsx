@@ -6,7 +6,6 @@ import { useLayout } from '@/hooks/useLayout';
 import { faNum, faVersion } from '@/lib/format';
 import { detectIOS, openInstallGuide, promptInstall, useInstallKind } from '@/pwa/install';
 import { useTheme } from '@/theme/ThemeProvider';
-import { isDesktopApp } from '@/update/target';
 import { useUpdates } from '@/update/UpdateProvider';
 
 import { Focusable } from './Focusable';
@@ -39,7 +38,7 @@ function Column({ title, items }: { title: string; items: LinkItem[] }) {
   );
 }
 
-/** Web footer: product links, ways to get the app on every platform, and the developer credit. */
+/** Website footer (not shown in the desktop app): product links, ways to get the app on every platform, and the developer credit. */
 export function Footer() {
   const { colors } = useTheme();
   const { gutter, isWide, maxContent } = useLayout();
@@ -55,7 +54,8 @@ export function Footer() {
     { label: 'مک', icon: 'desktop', onPress: open(releases), hint: 'dmg' },
     { label: 'لینوکس', icon: 'desktop', onPress: open(releases), hint: 'AppImage' },
   ];
-  if (Platform.OS === 'web' && !isDesktopApp) {
+  // Only rendered on the website (never inside the desktop app), so the install entries always apply.
+  if (Platform.OS === 'web') {
     if (detectIOS() || installKind === 'ios') getApp.push({ label: 'آیفون و آیپد', icon: 'plus', onPress: openInstallGuide, hint: 'صفحه‌ی اصلی' });
     else if (installKind === 'prompt') getApp.push({ label: 'نصب وب‌اپ', icon: 'plus', onPress: () => void promptInstall() });
   }
