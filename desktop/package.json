@@ -1,6 +1,6 @@
 {
   "name": "vispar-desktop",
-  "version": "2.5.5",
+  "version": "2.5.6",
   "private": true,
   "description": "Vispar desktop app (Windows, macOS, Linux)",
   "desktopName": "vispar-desktop.desktop",

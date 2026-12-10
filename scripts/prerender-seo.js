@@ -10,7 +10,7 @@ const { renderPage, titleMeta, titleBody, listBody, sitemapXml, SITE_NAME } = re
 
 const DIST = path.join(__dirname, '..', 'dist');
 const SITE = (process.env.SITE_URL || SITE_URL_DEFAULT).replace(/\/+$/, '');
-const DEFAULT_API = 'https://cdnd.ehsanfazli.ir/api';
+const DEFAULT_API = 'https://cdnd.ehsanjs.ir/api';
 /**
  * Where to read the catalogue from, in order. The app's own base can be unreachable from the build
  * machine (on Vercel the prerender found no catalogue while GitHub's runners read 18,000 titles through

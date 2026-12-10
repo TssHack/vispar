@@ -11,7 +11,7 @@ export { posterPageMeta, documentTitle, type PageMeta } from '@/lib/pageMetaText
  * The prerendered pages already carry these for a first visit; this keeps them right while the user
  * navigates inside the app, and for screens that are not prerendered. Web only; a no-op elsewhere.
  */
-const ORIGIN = 'https://vispar.ehsanfazli.ir';
+const ORIGIN = 'https://vispar.ehsanjs.ir';
 
 function setMeta(selector: string, attr: 'content' | 'href', value: string | null, create: () => HTMLElement) {
   let el = document.head.querySelector(selector);

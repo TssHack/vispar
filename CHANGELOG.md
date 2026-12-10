@@ -4,6 +4,12 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [2.5.6] - 2026-12-10
+
+### Changed
+
+- **Switched default API and web domains to `ehsanjs.ir`.** The default API proxy base URL is now `https://cdnd.ehsanjs.ir/api`, and the web app canonical/SEO URLs now point to `https://vispar.ehsanjs.ir`.
+
 ## [2.5.5] - 2026-12-02
 
 ### Added

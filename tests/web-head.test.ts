@@ -26,11 +26,11 @@ describe('injectHead', () => {
   });
 
   it('adds Open Graph, Twitter and canonical tags with absolute URLs', () => {
-    expect(out).toContain('<meta property="og:image" content="https://vispar.ehsanfazli.ir/og.png" />');
-    expect(out).toContain('<meta property="og:url" content="https://vispar.ehsanfazli.ir/" />');
-    expect(out).toContain('<link rel="canonical" href="https://vispar.ehsanfazli.ir/" />');
+    expect(out).toContain('<meta property="og:image" content="https://vispar.ehsanjs.ir/og.png" />');
+    expect(out).toContain('<meta property="og:url" content="https://vispar.ehsanjs.ir/" />');
+    expect(out).toContain('<link rel="canonical" href="https://vispar.ehsanjs.ir/" />');
     expect(out).toContain('<meta name="twitter:card" content="summary_large_image" />');
-    expect(out).toContain('<meta name="twitter:image" content="https://vispar.ehsanfazli.ir/og.png" />');
+    expect(out).toContain('<meta name="twitter:image" content="https://vispar.ehsanjs.ir/og.png" />');
   });
 
   it('keeps the PWA tags and fixes the viewport for the iOS notch', () => {
@@ -50,7 +50,7 @@ describe('injectHead', () => {
   it('uses another site origin when given one (trailing slash tolerated)', () => {
     const other = injectHead(EXPORTED, { site: 'https://example.test/' });
     expect(other).toContain('content="https://example.test/og.png"');
-    expect(other).not.toContain('vispar.ehsanfazli.ir');
+    expect(other).not.toContain('vispar.ehsanjs.ir');
   });
 
   it('adds dir to an html tag that has no lang either', () => {

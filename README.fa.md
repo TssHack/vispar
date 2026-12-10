@@ -1,4 +1,4 @@
-[English](README.md) · [نسخه‌ی وب](https://vispar.ehsanfazli.ir)
+[English](README.md) · [نسخه‌ی وب](https://vispar.ehsanjs.ir)
 
 <p align="center"><img src="assets/brand/logo-lockup.png" alt="ویسپار" width="480"></p>
 
@@ -56,7 +56,7 @@ npm run android             # اندروید (نیاز به development build د
 
 ## دسترسی به API
 
-اپ به‌طور پیش‌فرض به پراکسی میزبانی‌شده روی Vercel وصل است (`https://cdnd.ehsanfazli.ir/api`) و فایل `.env` اختیاری است. سورس بک‌اند خصوصی است. برای پراکسی خودتان `EXPO_PUBLIC_API_BASE` را بگذارید.
+اپ به‌طور پیش‌فرض به پراکسی میزبانی‌شده (`https://cdnd.ehsanjs.ir/api`) وصل است و فایل `.env` اختیاری است. سورس بک‌اند خصوصی است. برای پراکسی خودتان `EXPO_PUBLIC_API_BASE` را بگذارید.
 
 ```bash
 cp .env.example .env

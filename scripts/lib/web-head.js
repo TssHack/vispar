@@ -1,6 +1,6 @@
 // Pure helpers for the head of dist/index.html (used by scripts/pwa-postbuild.js and unit tested).
 
-const SITE_URL_DEFAULT = 'https://vispar.ehsanfazli.ir';
+const SITE_URL_DEFAULT = 'https://vispar.ehsanjs.ir';
 
 const TITLE = 'ویسپار';
 const DESCRIPTION = 'ویسپار؛ تماشای فیلم و سریال روی موبایل، تلویزیون و کامپیوتر';

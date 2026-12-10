@@ -10,7 +10,7 @@ const { injectHead, verificationTags } = require('../scripts/lib/web-head.js');
 
 // A real catalogue item (trimmed), as the API returns it.
 const movie = JSON.parse(readFileSync('tests/fixtures/seo-movie.json', 'utf8'));
-const SITE = 'https://vispar.ehsanfazli.ir';
+const SITE = 'https://vispar.ehsanjs.ir';
 const BASE = `<!DOCTYPE html><html><head><title>ویسپار</title><meta name="description" content="x" /><link rel="canonical" href="${SITE}/" /><meta property="og:url" content="${SITE}/" /><meta property="og:image" content="${SITE}/og.png" /></head><body><div id="root"></div></body></html>`;
 
 describe('title page metadata from a real catalogue card', () => {
@@ -77,7 +77,7 @@ describe('sitemap', () => {
 
 describe('search engine verification', () => {
   it('adds the Google and Bing tags only when the tokens are set', () => {
-    // The Google and Bing tokens for vispar.ehsanfazli.ir are built in.
+    // The Google and Bing tokens for vispar.ehsanjs.ir are built in.
     expect(verificationTags({}).map((t: { tag: string }) => t.tag)).toEqual([
       '<meta name="google-site-verification" content="qMovZ5uUbjXKycz0mfGVuukURhrH3A9CzAp0o_sDlxc" />',
       '<meta name="msvalidate.01" content="9F2D8169EEB70210324B146CC40F78B7" />',

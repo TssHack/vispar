@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://vispar.ehsanfazli.ir"><b>Open the web app</b></a> · <a href="README.fa.md">فارسی</a> · <a href="https://github.com/TssHack/vispar/releases/latest">Download</a> · <a href="https://ehsanfazli.ir">Developer</a>
+  <a href="https://vispar.ehsanjs.ir"><b>Open the web app</b></a> · <a href="README.fa.md">فارسی</a> · <a href="https://github.com/TssHack/vispar/releases/latest">Download</a> · <a href="https://ehsanfazli.ir">Developer</a>
 </p>
 
 <p align="center">
@@ -98,7 +98,7 @@ Preview the TV layout in any browser with `?tv=1`, the iOS install guide with `?
 | Android | `Vispar-*-android.apk` from [Releases](https://github.com/TssHack/vispar/releases/latest), or `npm run android` |
 | Android TV | `Vispar-*-android-tv.apk` from Releases (leanback launcher, banner and D-pad focus). Built with the `react-native-tvos` fork |
 | iOS | **Simulator:** `Vispar-*-ios-simulator.zip`. **iPhone / iPad:** `Vispar-*-ios-unsigned.ipa` (unsigned, see below). Or open the web app in Safari and follow the in-app *Add to Home Screen* guide |
-| Web / PWA | [vispar.ehsanfazli.ir](https://vispar.ehsanfazli.ir), or `npm run build:web` and host the `dist/` folder (`vercel.json` is included) |
+| Web / PWA | [vispar.ehsanjs.ir](https://vispar.ehsanjs.ir), or `npm run build:web` and host the `dist/` folder (`vercel.json` is included) |
 | Windows | `Vispar-*-win-*.exe` (installer) or the portable build |
 | macOS | `Vispar-*-mac-*.dmg` |
 | Linux | `Vispar-*-linux-*.AppImage` (any distro), `.deb` (Debian, Ubuntu), `.rpm` (Fedora: `sudo dnf install ./Vispar-*.rpm`) or `.pacman` (Arch: `sudo pacman -U Vispar-*.pacman`) |
@@ -144,7 +144,7 @@ npm run web              # or: npm run android
 
 ### Backend
 
-Out of the box the app uses the hosted proxy at `https://cdnd.ehsanfazli.ir/api`. It keeps the upstream API key on the server, adds CORS for the web build, and only forwards the four read-only routes the app needs. Its source is private. To use your own, set `EXPO_PUBLIC_API_BASE` in `.env`. Direct mode (`EXPO_PUBLIC_API_KEY`) works on native builds but embeds the key in the app, so avoid it for public releases.
+Out of the box the app uses the hosted proxy at `https://cdnd.ehsanjs.ir/api`. It keeps the upstream API key on the server, adds CORS for the web build, and only forwards the four read-only routes the app needs. Its source is private. To use your own, set `EXPO_PUBLIC_API_BASE` in `.env`. Direct mode (`EXPO_PUBLIC_API_KEY`) works on native builds but embeds the key in the app, so avoid it for public releases.
 
 ### Desktop and web
 
@@ -174,7 +174,7 @@ Preview the TV layout in any browser with `?tv=1`, the iOS install guide with `?
 | Android | `Vispar-*-android.apk` from [Releases](https://github.com/TssHack/vispar/releases/latest), or `npm run android` |
 | Android TV | `Vispar-*-android-tv.apk` from Releases (leanback launcher, banner and D-pad focus). Built with the `react-native-tvos` fork |
 | iOS | **Simulator:** `Vispar-*-ios-simulator.zip`. **iPhone / iPad:** `Vispar-*-ios-unsigned.ipa` (unsigned, see below). Or open the web app in Safari and follow the in-app *Add to Home Screen* guide |
-| Web / PWA | [vispar.ehsanfazli.ir](https://vispar.ehsanfazli.ir), or `npm run build:web` and host the `dist/` folder (`vercel.json` is included) |
+| Web / PWA | [vispar.ehsanjs.ir](https://vispar.ehsanjs.ir), or `npm run build:web` and host the `dist/` folder (`vercel.json` is included) |
 | Windows | `Vispar-*-win-*.exe` (installer) or the portable build |
 | macOS | `Vispar-*-mac-*.dmg` |
 | Linux | `Vispar-*-linux-*.AppImage` (any distro), `.deb` (Debian, Ubuntu), `.rpm` (Fedora: `sudo dnf install ./Vispar-*.rpm`) or `.pacman` (Arch: `sudo pacman -U Vispar-*.pacman`) |

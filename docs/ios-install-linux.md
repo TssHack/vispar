@@ -82,7 +82,7 @@ If iOS says **Untrusted Developer**: **Settings → General → VPN & Device Man
 
 - **AltStore / Sideloadly** on a Mac or Windows computer (free Apple ID, same 7-day limit).
 - **Your own certificate and provisioning profile** with a signing tool such as [zsign](https://github.com/zhlynn/zsign), if you have a paid account.
-- The **web app** (`vispar.ehsanfazli.ir`) installs from Safari with *Add to Home Screen*, no signing needed.
+- The **web app** (`vispar.ehsanjs.ir`) installs from Safari with *Add to Home Screen*, no signing needed.
 
 ## Known limits of the iOS build
 

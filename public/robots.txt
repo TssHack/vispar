@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /player
 
-Sitemap: https://vispar.ehsanfazli.ir/sitemap.xml
+Sitemap: https://vispar.ehsanjs.ir/sitemap.xml

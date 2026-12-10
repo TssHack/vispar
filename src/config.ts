@@ -7,8 +7,8 @@ type Extra = {
 
 const extra = (Constants.expoConfig?.extra ?? {}) as Extra;
 
-/** Public proxy (Vercel). It holds the upstream key and answers CORS, so no key ships in the app. */
-export const DEFAULT_API_BASE = 'https://cdnd.ehsanfazli.ir/api';
+/** Public proxy. It holds the upstream key and answers CORS, so no key ships in the app. */
+export const DEFAULT_API_BASE = 'https://cdnd.ehsanjs.ir/api';
 
 /**
  * API access has two modes:
