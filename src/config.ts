@@ -17,13 +17,18 @@ export const DEFAULT_API_BASE = 'https://cdnd.ehsanjs.ir/api';
  * - Direct: also set EXPO_PUBLIC_API_KEY and the base to the upstream API. The key is then
  *   embedded in the bundle, the same as the current Android app.
  */
+/** Public HTTPS media relay for plain-HTTP video streams on the web. */
+export const DEFAULT_MEDIA_BASE = 'https://cdnd.ehsanjs.ir';
+
 /**
- * HTTPS relay for plain-HTTP media on the web (see media-relay in the backend repo). Empty means
- * "none": the web player then explains that browsers block HTTP media. `?mediaBase=` can point at a
- * relay on localhost for testing; any other value in the URL is ignored.
+ * HTTPS relay for plain-HTTP media on the web (see media-relay in the backend repo). Empty
+ * (`EXPO_PUBLIC_MEDIA_BASE=""`) disables it so the web player explains that browsers block HTTP
+ * media. `?mediaBase=` can point at a relay on localhost for testing; any other value in the URL
+ * is ignored.
  */
 function resolveMediaBase(): string {
-  const fromEnv = (process.env.EXPO_PUBLIC_MEDIA_BASE ?? '').replace(/\/+$/, '');
+  const raw = process.env.EXPO_PUBLIC_MEDIA_BASE;
+  const fromEnv = (raw === undefined ? DEFAULT_MEDIA_BASE : raw).replace(/\/+$/, '');
   if (typeof window === 'undefined' || !window.location) return fromEnv;
   const q = new URLSearchParams(window.location.search).get('mediaBase');
   return q && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(q) ? q.replace(/\/+$/, '') : fromEnv;
