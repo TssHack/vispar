@@ -4,11 +4,8 @@ import { AppState, Platform } from 'react-native';
 import { setNetworkFailureHandler } from '@/api/client';
 import { config } from '@/config';
 
-import { shouldProbe, type NetStatus } from './connectivity-rules';
-export type { NetStatus } from './connectivity-rules';
-
-/** Which step of the probe is running (shown on the splash). */
-export type NetPhase = 'internet' | 'server' | 'done';
+import { shouldProbe, type NetPhase, type NetStatus } from './connectivity-rules';
+export type { NetPhase, NetStatus } from './connectivity-rules';
 
 type State = { status: NetStatus; checkedAt: number; phase: NetPhase };
 

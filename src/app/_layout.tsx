@@ -10,17 +10,24 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BootScreen, OfflineBanner } from '@/components/BootScreen';
 import { CrashScreen } from '@/components/CrashScreen';
 import { toast, ToastHost } from '@/components/Toast';
+import { ExternalSheetHost } from '@/external/ExternalSheet';
 import { useBackShortcuts } from '@/hooks/useBackShortcuts';
 import { startPersistLifecycle } from '@/lib/persistLifecycle';
+import { checkConnection, startMonitor, useNetStatus, usePhase } from '@/net/connectivity';
 import { onNotificationTap } from '@/notifications';
 import { startContentWatcher } from '@/notifications/watcher';
 import { InstallPrompt } from '@/pwa/InstallPrompt';
 import { registerPwa } from '@/pwa/register';
-import { checkConnection, startMonitor, useNetStatus } from '@/net/connectivity';
-import { ExternalSheetHost } from '@/external/ExternalSheet';
 import { fontFiles } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
-import { UpdateProvider } from '@/update/UpdateProvider';
+import {
+  autoOpenKeyForBootUpdate,
+  BOOT_UPDATE_FETCH_TIMEOUT_MS,
+  BOOT_UPDATE_WAIT_MS,
+  isBootWaitingForUpdate,
+  shouldTriggerBootUpdateCheck,
+} from '@/update/boot';
+import { UpdateProvider, useUpdates } from '@/update/UpdateProvider';
 import { OtaBanner, UpdateSheet } from '@/update/UpdateSheet';
 
 /** Replaces the app when any route throws while rendering, instead of leaving a blank screen. */
@@ -43,14 +50,34 @@ function Shell() {
   const [fontsLoaded, fontError] = useFonts(fontFiles);
   const done = (fontsLoaded || !!fontError) && ready;
   const net = useNetStatus();
+  const phase = usePhase();
+  const up = useUpdates();
   const queries = useQueryClient();
   const [minShown, setMinShown] = useState(false);
+  const [updateWaitDone, setUpdateWaitDone] = useState(false);
   const [offlineOk, setOfflineOk] = useState(false);
   const wasDown = useRef(false);
+  const checkedUpdateOnBoot = useRef(false);
+  const lastUpdateAttemptAt = useRef(0);
+  const autoOpenedKey = useRef<string | null>(null);
+
+  // `?splash=hold` / `?splash=offline` / `?splash=server` pin the splash for design review and screenshots.
+  const hold = Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('splash') : null;
+  const effectiveNet = hold === 'offline' ? 'offline' : hold === 'server' ? 'server' : net;
+  const showUpdateStep = up.supported || up.otaSupported;
+
   // Once the app has started (online once, or the user chose to continue offline) a later drop only
   // shows the banner: the full-screen boot page is for launch, and replacing the app loses the user's place.
   const booted = useRef(false);
-  if ((net === 'online' && minShown) || offlineOk) booted.current = true;
+  const waitingForUpdate =
+    !booted.current &&
+    isBootWaitingForUpdate({
+      net,
+      showUpdateStep,
+      updateStatus: up.status,
+      waitTimedOut: updateWaitDone,
+    });
+  if ((net === 'online' && minShown && !waitingForUpdate) || offlineOk) booted.current = true;
 
   // The connection check doesn't need the fonts: start it right away, in parallel with them.
   useEffect(() => {
@@ -64,9 +91,58 @@ function Shell() {
     // Previously a flat 2 s from this point, added on top of however long the fonts took. On a slow
     // connection that was 2 s of extra waiting after everything was ready.
     const wait = Math.max(BOOT_MIN_MS - (Date.now() - startedAt), BOOT_MIN_VISIBLE_MS);
-    const t = setTimeout(() => setMinShown(true), wait);
-    return () => clearTimeout(t);
+    const tMin = setTimeout(() => setMinShown(true), wait);
+    const cap = Math.max(BOOT_UPDATE_WAIT_MS - (Date.now() - startedAt), wait);
+    const tCap = setTimeout(() => setUpdateWaitDone(true), cap);
+    return () => {
+      clearTimeout(tMin);
+      clearTimeout(tCap);
+    };
   }, [done]);
+
+  // Run the update check from the splash as soon as internet is verified, in parallel with the
+  // content-server probe, so an update announcing a new server domain still reaches blocked users.
+  useEffect(() => {
+    const now = Date.now();
+    if (
+      !shouldTriggerBootUpdateCheck({
+        net: effectiveNet,
+        phase,
+        supported: up.supported,
+        otaSupported: up.otaSupported,
+        checkedThisBoot: checkedUpdateOnBoot.current,
+        updateStatus: up.status,
+        lastAttemptAt: lastUpdateAttemptAt.current,
+        now,
+      })
+    ) {
+      return;
+    }
+    checkedUpdateOnBoot.current = true;
+    lastUpdateAttemptAt.current = now;
+    void up.checkNow({
+      silent: true,
+      allowWeb: effectiveNet === 'server',
+      deferOpen: true,
+      timeoutMs: BOOT_UPDATE_FETCH_TIMEOUT_MS,
+    });
+  }, [effectiveNet, phase, up.supported, up.otaSupported, up.status, up.checkNow]);
+
+  // Open UpdateSheet once the splash intro finishes (or immediately if the content server is down).
+  useEffect(() => {
+    const key = autoOpenKeyForBootUpdate({
+      status: up.status,
+      releaseTag: up.release?.tagName ?? null,
+      skippedTag: up.skippedVersion,
+      minShown,
+      serverDown: effectiveNet === 'server',
+      dismissedTag: up.dismissedVersion,
+      lastAutoOpenedKey: autoOpenedKey.current,
+    });
+    if (!key) return;
+    autoOpenedKey.current = key;
+    up.openSheet();
+  }, [up.status, up.release, up.skippedVersion, up.dismissedVersion, up.openSheet, minShown, effectiveNet]);
 
   useEffect(() => {
     if (net !== 'online') return;
@@ -87,22 +163,27 @@ function Shell() {
 
   if (!done) return null;
 
-  // `?splash=hold` / `?splash=offline` pin the splash for design review and screenshots.
-  const hold = Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('splash') : null;
-  const booting = !booted.current && (!minShown || net === 'checking');
-  const shownNet = hold === 'offline' ? 'offline' : net;
-  if (hold === 'hold' || hold === 'offline' || booting || (!booted.current && (net === 'offline' || net === 'server'))) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
-        <BootScreen
-          status={booting || hold === 'hold' ? 'checking' : (shownNet as 'offline' | 'server')}
-          onRetry={() => void checkConnection()}
-          onContinue={() => setOfflineOk(true)}
-        />
-      </View>
-    );
-  }
+  const booting = !booted.current && (!minShown || net === 'checking' || waitingForUpdate);
+  const showBoot =
+    hold === 'hold' ||
+    hold === 'offline' ||
+    hold === 'server' ||
+    booting ||
+    (!booted.current && (net === 'offline' || net === 'server'));
+
+  const retryBoot = () => {
+    void checkConnection();
+    if (effectiveNet !== 'offline') {
+      checkedUpdateOnBoot.current = true;
+      lastUpdateAttemptAt.current = Date.now();
+      void up.checkNow({
+        silent: true,
+        allowWeb: effectiveNet === 'server',
+        deferOpen: true,
+        timeoutMs: BOOT_UPDATE_FETCH_TIMEOUT_MS,
+      });
+    }
+  };
 
   return (
     <View
@@ -110,33 +191,49 @@ function Shell() {
       {...(Platform.OS === 'web' ? ({ dir: 'rtl', lang: 'fa' } as object) : {})}
     >
       <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.bg },
-          animation: Platform.isTV ? 'fade' : 'default',
-        }}
-      >
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="movie/[id]" />
-        <Stack.Screen name="series/[id]" />
-        {/*
-          iOS: not a native modal. Everything the app shows on top of a screen lives in this root view
-          (the "play with…" sheet, toasts, the update sheet), and iOS cannot present a sheet while a
-          modal is up, nor draw root views over it: the sheet only appeared after leaving the player,
-          and the player's toasts never showed (#91). A plain full-screen push behaves the same for
-          the user. Android and the web never made it a separate window anyway.
-        */}
-        <Stack.Screen
-          name="player"
-          options={{ animation: 'fade', presentation: Platform.OS === 'ios' ? 'card' : 'fullScreenModal', gestureEnabled: Platform.OS !== 'ios' }}
+      {showBoot ? (
+        <BootScreen
+          status={
+            hold === 'offline' || hold === 'server'
+              ? hold
+              : booting || hold === 'hold'
+                ? 'checking'
+                : (effectiveNet as 'offline' | 'server')
+          }
+          onRetry={retryBoot}
+          onContinue={() => setOfflineOk(true)}
         />
-      </Stack>
-      <OfflineBanner status={net} onRetry={() => void checkConnection()} />
-      <InstallPrompt />
+      ) : (
+        <>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.bg },
+              animation: Platform.isTV ? 'fade' : 'default',
+            }}
+          >
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="movie/[id]" />
+            <Stack.Screen name="series/[id]" />
+            {/*
+              iOS: not a native modal. Everything the app shows on top of a screen lives in this root view
+              (the "play with…" sheet, toasts, the update sheet), and iOS cannot present a sheet while a
+              modal is up, nor draw root views over it: the sheet only appeared after leaving the player,
+              and the player's toasts never showed (#91). A plain full-screen push behaves the same for
+              the user. Android and the web never made it a separate window anyway.
+            */}
+            <Stack.Screen
+              name="player"
+              options={{ animation: 'fade', presentation: Platform.OS === 'ios' ? 'card' : 'fullScreenModal', gestureEnabled: Platform.OS !== 'ios' }}
+            />
+          </Stack>
+          <OfflineBanner status={net} onRetry={() => void checkConnection()} />
+          <InstallPrompt />
+          <ExternalSheetHost />
+        </>
+      )}
       <UpdateSheet />
-      <OtaBanner />
-      <ExternalSheetHost />
+      {!showBoot || effectiveNet !== 'server' ? <OtaBanner /> : null}
       <ToastHost />
     </View>
   );

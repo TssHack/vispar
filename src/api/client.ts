@@ -13,7 +13,7 @@ export class ApiError extends Error {
   }
 }
 
-type Opts = { base?: string; key?: string; fetchImpl?: typeof fetch; timeoutMs?: number };
+type Opts = { base?: string; key?: string; fetchImpl?: typeof fetch; timeoutMs?: number; reportNetworkFailure?: boolean };
 
 /**
  * Builds an upstream path. The upstream puts the key in the path (and is inconsistent about
@@ -47,7 +47,7 @@ export async function fetchJson(url: string, opts: Opts & { headers?: Record<str
     try {
       res = await f(url, { signal: ctrl.signal, headers: { Accept: 'application/json', ...opts.headers } });
     } catch (e) {
-      onNetworkFailure?.();
+      if (opts.reportNetworkFailure !== false) onNetworkFailure?.();
       if ((e as Error)?.name === 'AbortError') throw new ApiError('timeout');
       throw new ApiError((e as Error)?.message ?? 'network');
     }
@@ -57,7 +57,7 @@ export async function fetchJson(url: string, opts: Opts & { headers?: Record<str
     } catch (e) {
       // The body stalled past the timeout, or it is not JSON: only the first says anything about the network.
       if ((e as Error)?.name === 'AbortError') {
-        onNetworkFailure?.();
+        if (opts.reportNetworkFailure !== false) onNetworkFailure?.();
         throw new ApiError('timeout');
       }
       throw new ApiError((e as Error)?.message ?? 'invalid response');
@@ -86,6 +86,7 @@ export const api = {
   releases: async (o?: Opts): Promise<GithubRelease[]> =>
     parseReleases(
       await fetchJson(`https://api.github.com/repos/${config.githubRepo}/releases?per_page=10`, {
+        reportNetworkFailure: false,
         ...o,
         // GitHub requires a User-Agent; browsers set their own and forbid overriding it.
         headers: typeof navigator !== 'undefined' && navigator.product !== 'ReactNative' ? {} : { 'User-Agent': 'vispar-App' },

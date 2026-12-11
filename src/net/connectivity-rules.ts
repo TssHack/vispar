@@ -6,6 +6,9 @@
  */
 export type NetStatus = 'checking' | 'online' | 'offline' | 'server';
 
+/** Which step of the probe is running (shown on the splash). */
+export type NetPhase = 'internet' | 'server' | 'done';
+
 export const REPORT_GAP_MS = 10_000;
 
 /** Whether a failure report should start a probe: only while online, and at most once per gap. Pure for tests. */
