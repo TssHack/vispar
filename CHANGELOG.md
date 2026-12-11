@@ -4,6 +4,18 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [2.5.7] - 2026-12-10
+
+### Added
+
+- **Check for updates on the splash screen** ([#133](https://github.com/TssHack/vispar/pull/133)). As soon as internet connectivity is confirmed at launch, the app checks GitHub Releases and Expo OTA in parallel with the content-server health probe, and keeps `UpdateSheet` mounted above `BootScreen`. Even if the content server domain is filtered or unreachable, users are immediately notified about available updates (including previously skipped versions) and get a direct update card or GitHub Releases link on the error screen.
+- **Direct video playback on the web via HTTPS media relay.** `DEFAULT_MEDIA_BASE` now points to `https://cdnd.ehsanjs.ir`, allowing plain-HTTP catalog streams to play directly inside the HTTPS web app.
+
+### Fixed
+
+- **Web player: detect HTML `<video>` load errors directly** ([#60](https://github.com/TssHack/vispar/issues/60)). Unsupported or broken media now transitions straight to the error state with codec/source details instead of hanging indefinitely on the loading spinner.
+- **iOS: sync status bar and system sheets with theme preference** ([#94](https://github.com/TssHack/vispar/issues/94)). `ThemeProvider` calls `Appearance.setColorScheme` on iOS so the status bar text stays visible in light mode.
+
 ## [2.5.6] - 2026-12-10
 
 ### Changed
