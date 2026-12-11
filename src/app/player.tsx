@@ -33,6 +33,7 @@ import { appPlatform } from '@/lib/platform';
 import { pickSource, sortSources } from '@/lib/sources';
 import { SeekBar } from '@/player/SeekBar';
 import { usePlayContext } from '@/player/usePlayContext';
+import { observeWebVideoError, type WebVideoLike } from '@/player/webVideoError';
 import { SubtitleOverlay } from '@/components/SubtitleOverlay';
 import { useSubtitles } from '@/hooks/useSubtitles';
 import { subtitleHint } from '@/lib/subtitles/parse';
@@ -208,12 +209,47 @@ export default function PlayerScreen() {
     upgradeToHttps(url).then((u) => setHttpsOf((m) => ({ ...m, [url]: u ?? false })));
   }, [current, httpsOf]);
 
+  const videoViewRef = useRef<VideoView>(null);
   const { status, error } = useEvent(player, 'statusChange', { status: player.status });
+  const [webError, setWebError] = useState<{ url: string; message: string } | null>(null);
+  const [replacedFromError, setReplacedFromError] = useState<string | null>(null);
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const { currentTime } = useEvent(player, 'timeUpdate', { currentTime: player.currentTime, currentLiveTimestamp: null, currentOffsetFromLive: null, bufferedPosition: 0 });
   const { playbackRate } = useEvent(player, 'playbackRateChange', { playbackRate: player.playbackRate, oldPlaybackRate: 1 });
   const { muted } = useEvent(player, 'mutedChange', { muted: player.muted });
   const duration = player.duration || 0;
+
+  useEffect(() => {
+    if (status !== 'error' && replacedFromError !== null) setReplacedFromError(null);
+  }, [status, replacedFromError]);
+
+  const blocked = !!current && isBlockedByBrowser(current.url) && !httpsOf[current.url];
+  const checkingHttps = !!current && isBlockedByBrowser(current.url) && !(current.url in httpsOf);
+
+  // Web (#60): expo-video attaches `video.onerror` inside VideoView's mount effect, after `<video src>`
+  // has started loading, and misses errors that already fired or happen across source swaps.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !current || blocked || checkingHttps) return;
+    if (!canPlayInApp(current, appPlatform())) return;
+    const url = current.url;
+    setWebError((prev) => (prev?.url === url ? prev : null));
+    const getVideo = (): WebVideoLike | null => {
+      const fromRef = (videoViewRef.current as unknown as { nativeRef?: { current?: WebVideoLike | null } } | null)?.nativeRef?.current;
+      if (fromRef) return fromRef;
+      const mounted = (player as unknown as { _mountedVideos?: Set<WebVideoLike> })._mountedVideos;
+      if (mounted && mounted.size > 0) return [...mounted][0] ?? null;
+      return null;
+    };
+    return observeWebVideoError({
+      getVideo,
+      onError: (message) => setWebError(message ? { url, message } : null),
+    });
+  }, [player, current, blocked, checkingHttps]);
+
+  const activeWebError = Platform.OS === 'web' && current && webError?.url === current.url ? webError.message : null;
+  const ignoreStaleWebError = Platform.OS === 'web' && !activeWebError && !!current && replacedFromError === current.url && status === 'error';
+  const effectiveStatus = activeWebError ? 'error' : ignoreStaleWebError ? 'loading' : status;
+  const effectiveError = activeWebError ? { message: activeWebError } : error;
 
   // ---------- subtitles ----------
   const subtitleStyle = useSetting('subtitleSize');
@@ -277,6 +313,7 @@ export default function PlayerScreen() {
   );
   const switchSource = (s: Source) => {
     pendingSeek.current = player.currentTime;
+    if (Platform.OS === 'web' && status === 'error') setReplacedFromError(s.url);
     setMenu(null);
     setCurrent(s);
   };
@@ -285,7 +322,7 @@ export default function PlayerScreen() {
   const [resumeAt, setResumeAt] = useState<number | null>(null);
   const resumeChecked = useRef(false);
   useEffect(() => {
-    if (status !== 'readyToPlay' || resumeChecked.current || !key) return;
+    if (effectiveStatus !== 'readyToPlay' || resumeChecked.current || !key) return;
     resumeChecked.current = true;
     const saved = getProgress(key);
     if (!canResume(saved)) return;
@@ -297,7 +334,7 @@ export default function PlayerScreen() {
       // Longer on TV: the remote has to reach the buttons first.
       setTimeout(() => setResumeAt(null), isTV ? 15000 : 9000);
     }
-  }, [status, key, seekTo, isTV]);
+  }, [effectiveStatus, key, seekTo, isTV]);
 
   // ---------- progress saving ----------
   const lastSaved = useRef(0);
@@ -473,10 +510,8 @@ export default function PlayerScreen() {
   const resolving = !current && type === 'serie' && sIdx !== undefined && !ctx.episode;
   if (!current && !sources.length && !resolving) return <NotFound title="لینک پخش نامعتبر است" body="دوباره از صفحه‌ی فیلم امتحان کنید." />;
 
-  const blocked = !!current && isBlockedByBrowser(current.url) && !httpsOf[current.url];
   /** The container is the likely reason a failure happened here (MKV on iOS): say so on the error screen. */
   const containerRisk = !!current && likelyUnsupportedOn(current, appPlatform());
-  const checkingHttps = !!current && isBlockedByBrowser(current.url) && !(current.url in httpsOf);
   const big = isTV || isWide;
   const side = Math.max(insets.left, insets.right, 16);
   const top = Math.max(insets.top, 12);
@@ -485,7 +520,7 @@ export default function PlayerScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <StatusBar hidden={full} style="light" />
-      <VideoView player={player} style={{ flex: 1 }} contentFit={fit} nativeControls={false} allowsPictureInPicture={!isTV} startsPictureInPictureAutomatically={!isTV} />
+      <VideoView ref={videoViewRef} player={player} style={{ flex: 1 }} contentFit={fit} nativeControls={false} allowsPictureInPicture={!isTV} startsPictureInPictureAutomatically={!isTV} />
 
       {/* Subtitles sit above the video and below the controls, and never take a tap. */}
       {subs.cues.length ? (
@@ -516,7 +551,7 @@ export default function PlayerScreen() {
         </View>
       ) : null}
 
-      {(status === 'loading' && !blocked) || resolving || checkingHttps ? (
+      {(effectiveStatus === 'loading' && !blocked) || resolving || checkingHttps ? (
         <View pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator size="large" color={colors.accent} />
         </View>
@@ -541,7 +576,7 @@ export default function PlayerScreen() {
       ) : null}
 
       {/* Overlay controls */}
-      {visible && status !== 'error' && !ended && !blocked ? (
+      {visible && effectiveStatus !== 'error' && !ended && !blocked ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'space-between' }}>
           <LinearGradient pointerEvents="box-none" colors={['rgba(0,0,0,0.7)', 'rgba(0,0,0,0)']} style={{ paddingTop: top, paddingHorizontal: side, paddingBottom: 36, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             {!isTV ? <CtrlButton icon="back" label="بستن پخش" onPress={goBack} size={44} iconSize={22} filled /> : null}
@@ -842,7 +877,7 @@ export default function PlayerScreen() {
       ) : null}
 
       {/* Error */}
-      {status === 'error' && !blocked ? (
+      {effectiveStatus === 'error' && !blocked ? (
         <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24, backgroundColor: 'rgba(0,0,0,0.9)' }}>
           <Icon name="alert" size={36} color="#F4F1EA" />
           {(() => {
@@ -851,7 +886,7 @@ export default function PlayerScreen() {
                   title: `پلیر داخلی این فایل ${containerLabel(containerOf(current!))} را پخش نکرد`,
                   body: 'پلیر آیفون و آیپد بعضی فایل‌های MKV را نمی‌شناسد. همین فایل را با VLC، Infuse یا nPlayer باز کنید، یا کیفیت دیگری را امتحان کنید.',
                 }
-              : explainPlaybackError(error?.message);
+              : explainPlaybackError(effectiveError?.message);
             return (
               <>
                 <Text size={17} weight={800} color="#F4F1EA" align="center">
@@ -865,7 +900,7 @@ export default function PlayerScreen() {
           })()}
           <Text size={11} color="#8E8A9E" align="center" style={{ maxWidth: 640, writingDirection: 'ltr' }} numberOfLines={4} selectable>
             {Platform.OS === 'web' ? 'MediaError: ' : ''}
-            {error?.message ?? 'unknown error'}
+            {effectiveError?.message ?? 'unknown error'}
             {current ? `\n${current.url}` : ''}
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
@@ -884,7 +919,7 @@ export default function PlayerScreen() {
               variant="onImage"
               icon="link"
               onPress={() => {
-                void Clipboard.setStringAsync(`Vispar ${Platform.OS}\n${error?.message ?? ''}\n${current?.url ?? ''}`);
+                void Clipboard.setStringAsync(`Vispar ${Platform.OS}\n${effectiveError?.message ?? ''}\n${current?.url ?? ''}`);
                 toast('جزئیات خطا کپی شد', 'check');
               }}
             />
