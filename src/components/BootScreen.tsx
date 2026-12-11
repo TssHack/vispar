@@ -1,11 +1,15 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 
+import { repoUrl } from '@/config';
+import { faVersion } from '@/lib/format';
 import { usePhase, type NetStatus } from '@/net/connectivity';
 import { useSetting } from '@/settings/store';
 import { useTheme } from '@/theme/ThemeProvider';
+import { getBootSteps, type BootStepState } from '@/update/boot';
+import { useUpdates } from '@/update/UpdateProvider';
 
 import { Button } from './Button';
 import { Icon } from './Icon';
@@ -23,8 +27,8 @@ const ERR: Record<'offline' | 'server', { title: string; body: string; tips: str
   },
   server: {
     title: 'سرور در دسترس نیست',
-    body: 'اینترنت وصل است اما به سرور محتوا نرسیدیم. کمی بعد دوباره امتحان کنید.',
-    tips: ['چند ثانیه صبر و دوباره تلاش کنید', 'کتابخانه‌ی شما بدون اینترنت هم باز می‌شود'],
+    body: 'اینترنت وصل است اما به سرور محتوا نرسیدیم. ممکن است آدرس سرور تغییر کرده یا فیلتر شده باشد.',
+    tips: ['در صورت انتشار نسخه‌ی جدید، همین‌جا به شما اطلاع داده می‌شود', 'چند ثانیه صبر و دوباره تلاش کنید', 'کتابخانه‌ی شما بدون اینترنت هم باز می‌شود'],
   },
 };
 
@@ -43,14 +47,35 @@ function Glow({ size, color, opacity }: { size: number; color: string; opacity: 
   );
 }
 
-function StepRow({ label, state }: { label: string; state: 'wait' | 'run' | 'done' }) {
+function StepRow({ label, state, highlight }: { label: string; state: BootStepState; highlight?: boolean }) {
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: state === 'wait' ? 0.4 : 1 }}>
-      <View style={{ width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: state === 'done' ? colors.accent : 'transparent', borderWidth: state === 'done' ? 0 : 2, borderColor: state === 'run' ? colors.accent : colors.lineStrong }}>
-        {state === 'done' ? <Icon name="check" size={12} color={colors.onAccent} strokeWidth={3} /> : null}
-      </View>
-      <Text size={13} weight={state === 'run' ? 700 : 500} color={state === 'wait' ? 'muted' : 'text2'}>
+      {state === 'warn' ? (
+        <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="alert" size={18} color="muted" strokeWidth={1.8} />
+        </View>
+      ) : (
+        <View
+          style={{
+            width: 18,
+            height: 18,
+            borderRadius: 9,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: state === 'done' ? colors.accent : 'transparent',
+            borderWidth: state === 'done' ? 0 : 2,
+            borderColor: state === 'run' ? colors.accent : colors.lineStrong,
+          }}
+        >
+          {state === 'done' ? <Icon name="check" size={12} color={colors.onAccent} strokeWidth={3} /> : null}
+        </View>
+      )}
+      <Text
+        size={13}
+        weight={state === 'run' || highlight ? 700 : 500}
+        color={highlight ? 'accentText' : state === 'wait' ? 'muted' : 'text2'}
+      >
         {label}
       </Text>
     </View>
@@ -58,16 +83,20 @@ function StepRow({ label, state }: { label: string; state: 'wait' | 'run' | 'don
 }
 
 /**
- * Splash with the connection test: the V strokes itself in, the play mark pops, the name rises
- * and two steps (internet, server) tick off. On failure it becomes an offline / server-down
- * page with Retry and "continue offline" (library and history still work).
+ * Splash with the connection and update test: the V strokes itself in, the play mark pops, the
+ * name rises and steps (internet, update check, server) tick off. On failure it becomes an offline
+ * / server-down page with update notifications (when available), Retry and "continue offline".
  */
 export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<NetStatus, 'online'>; onRetry: () => void; onContinue: () => void }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const reduce = useSetting('reduceMotion');
   const phase = usePhase();
+  const up = useUpdates();
   const failed = status !== 'checking';
+  const serverDown = status === 'server';
+  const hasRelease = serverDown && up.status === 'available' && !!up.release;
+  const hasOta = serverDown && up.otaReady;
 
   const draw = useRef(new Animated.Value(reduce ? 1 : 0)).current;
   const pop = useRef(new Animated.Value(reduce ? 1 : 0)).current;
@@ -97,15 +126,19 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
   const risen = { opacity: rise, transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] };
   const err = failed ? ERR[status as 'offline' | 'server'] : null;
 
-  const stepState = (step: 'internet' | 'server'): 'wait' | 'run' | 'done' => {
-    if (step === 'internet') return phase === 'internet' ? 'run' : 'done';
-    return phase === 'internet' ? 'wait' : phase === 'server' ? 'run' : 'done';
-  };
+  const showUpdateStep = up.supported || up.otaSupported || up.status === 'checking' || up.status === 'available';
+  const steps = getBootSteps({
+    phase,
+    net: status,
+    showUpdateStep,
+    updateStatus: up.status,
+    updateVersionLabel: up.release ? faVersion(up.release.tagName) : null,
+  });
 
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingTop: insets.top, paddingBottom: insets.bottom, overflow: 'hidden' }}
+      style={{ flex: 1, backgroundColor: colors.bg, overflow: 'hidden' }}
     >
       {/* Ambient light */}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', transform: [{ translateX: gx }, { translateY: gy }] }]}>
@@ -118,77 +151,204 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
         <Glow size={380} color={tint} opacity={0.2} />
       </Animated.View>
 
-      {/* Mark */}
-      <View style={{ width: 150, height: 150, alignItems: 'center', justifyContent: 'center' }}>
-        {failed ? (
-          <Animated.View style={{ opacity: rise }}>
-            <Icon name="wifiOff" size={96} color="danger" strokeWidth={1.5} />
-          </Animated.View>
-        ) : (
-          <>
-            <Svg width={150} height={150} viewBox="0 0 100 100" style={{ position: 'absolute' }}>
-              <Defs>
-                <RadialGradient id="vg" cx="50" cy="50" r="60" gradientUnits="userSpaceOnUse">
-                  <Stop offset="0" stopColor="#FFE0A0" />
-                  <Stop offset="0.55" stopColor="#F2B544" />
-                  <Stop offset="1" stopColor="#DB8520" />
-                </RadialGradient>
-              </Defs>
-              <AnimatedPath d="M24 27 L50 73 L76 27" fill="none" stroke="url(#vg)" strokeWidth={11} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={V_LENGTH} strokeDashoffset={dash} />
-            </Svg>
-            <Animated.View style={{ position: 'absolute', opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }) }] }}>
-              <Svg width={150} height={150} viewBox="0 0 100 100">
-                <Path d="M43.5 31 L43.5 47 L57 39 Z" fill="#F7F3EA" stroke="#F7F3EA" strokeWidth={3.2} strokeLinejoin="round" />
-              </Svg>
+      <ScrollView
+        style={{ flex: 1 }}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          flexGrow: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: 32,
+          paddingTop: insets.top + 24,
+          paddingBottom: insets.bottom + 56,
+        }}
+      >
+        {/* Mark */}
+        <View style={{ width: 150, height: 150, alignItems: 'center', justifyContent: 'center' }}>
+          {failed ? (
+            <Animated.View style={{ opacity: rise }}>
+              <Icon name="wifiOff" size={96} color="danger" strokeWidth={1.5} />
             </Animated.View>
-          </>
-        )}
-      </View>
+          ) : (
+            <>
+              <Svg width={150} height={150} viewBox="0 0 100 100" style={{ position: 'absolute' }}>
+                <Defs>
+                  <RadialGradient id="vg" cx="50" cy="50" r="60" gradientUnits="userSpaceOnUse">
+                    <Stop offset="0" stopColor="#FFE0A0" />
+                    <Stop offset="0.55" stopColor="#F2B544" />
+                    <Stop offset="1" stopColor="#DB8520" />
+                  </RadialGradient>
+                </Defs>
+                <AnimatedPath d="M24 27 L50 73 L76 27" fill="none" stroke="url(#vg)" strokeWidth={11} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={V_LENGTH} strokeDashoffset={dash} />
+              </Svg>
+              <Animated.View style={{ position: 'absolute', opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }) }] }}>
+                <Svg width={150} height={150} viewBox="0 0 100 100">
+                  <Path d="M43.5 31 L43.5 47 L57 39 Z" fill="#F7F3EA" stroke="#F7F3EA" strokeWidth={3.2} strokeLinejoin="round" />
+                </Svg>
+              </Animated.View>
+            </>
+          )}
+        </View>
 
-      <Animated.View style={[{ alignItems: 'center', gap: 8, maxWidth: 440, marginTop: 6 }, risen]}>
-        {failed && err ? (
-          <>
-            <Text size={24} weight={800} align="center" accessibilityRole="header">
-              {err.title}
-            </Text>
-            <Text size={14} color="text2" align="center">
-              {err.body}
-            </Text>
-            <View style={{ gap: 6, marginTop: 10, alignSelf: 'stretch', padding: 14, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
-              {err.tips.map((t) => (
-                <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Icon name="info" size={14} color="muted" />
-                  <Text size={12} color="text2" style={{ flex: 1 }}>
-                    {t}
+        <Animated.View style={[{ alignItems: 'center', gap: 8, width: '100%', maxWidth: 440, marginTop: 6 }, risen]}>
+          {failed && err ? (
+            <>
+              <Text size={24} weight={800} align="center" accessibilityRole="header">
+                {err.title}
+              </Text>
+              <Text size={14} color="text2" align="center">
+                {err.body}
+              </Text>
+
+              {hasRelease && up.release ? (
+                <View
+                  style={{
+                    alignSelf: 'stretch',
+                    marginTop: 10,
+                    padding: 14,
+                    borderRadius: 16,
+                    backgroundColor: colors.surface,
+                    borderWidth: 1.5,
+                    borderColor: colors.accent,
+                    gap: 6,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Icon name="download" size={18} color="accentText" />
+                    <Text size={14} weight={800} color="accentText" style={{ flex: 1 }}>
+                      نسخه‌ی جدید ویسپار ({faVersion(up.release.tagName)}) آماده است
+                    </Text>
+                  </View>
+                  <Text size={12} color="text2" line={1.7}>
+                    ممکن است آدرس سرور یا مشکل دسترسی در این نسخه برطرف شده باشد. تغییرات نسخه را ببینید و به‌روزرسانی کنید.
                   </Text>
                 </View>
-              ))}
-            </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 20 }}>
-              <Button label="تلاش دوباره" icon="refresh" size="lg" onPress={onRetry} hasTVPreferredFocus />
-              <Button label="ادامه بدون اتصال" variant="surface" size="lg" onPress={onContinue} />
-            </View>
-          </>
-        ) : (
-          <>
-            <Text size={44} weight={800} align="center" line={1.2} accessibilityRole="header">
-              ویسپار
-            </Text>
-            <Text size={14} color="text2" align="center">
-              فیلم و سریال، هر جا و هر دستگاه
-            </Text>
-            <View style={{ gap: 10, marginTop: 28 }}>
-              <StepRow label="بررسی اینترنت" state={stepState('internet')} />
-              <StepRow label="اتصال به سرور محتوا" state={stepState('server')} />
-            </View>
-            <View style={{ marginTop: 22, width: 160, height: 3, borderRadius: 2, backgroundColor: colors.line, overflow: 'hidden' }}>
-              <Animated.View style={{ width: 64, height: 3, borderRadius: 2, backgroundColor: colors.accent, transform: [{ translateX: sweep.interpolate({ inputRange: [0, 1], outputRange: [-64, 160] }) }] }} />
-            </View>
-          </>
-        )}
-      </Animated.View>
+              ) : null}
 
-      <Animated.View style={[{ position: 'absolute', bottom: insets.bottom + 20 }, { opacity: rise }]}>
+              {hasOta ? (
+                <View
+                  style={{
+                    alignSelf: 'stretch',
+                    marginTop: 8,
+                    padding: 14,
+                    borderRadius: 16,
+                    backgroundColor: colors.surface,
+                    borderWidth: 1.5,
+                    borderColor: colors.accent,
+                    gap: 10,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Icon name="refresh" size={18} color="accentText" />
+                    <Text size={13} weight={700} style={{ flex: 1 }}>
+                      به‌روزرسانی دریافت شد. برای اعمال، برنامه را دوباره باز کنید.
+                    </Text>
+                  </View>
+                  <Button label="اعمال به‌روزرسانی" icon="refresh" onPress={up.applyOta} />
+                </View>
+              ) : null}
+
+              {serverDown && up.status === 'checking' ? (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    marginTop: 10,
+                    paddingHorizontal: 14,
+                    paddingVertical: 10,
+                    borderRadius: 14,
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    alignSelf: 'stretch',
+                  }}
+                >
+                  <ActivityIndicator size="small" color={colors.accent} />
+                  <Text size={12} weight={600} color="text2" style={{ flex: 1 }}>
+                    در حال بررسی نسخه‌ی جدید برای رفع مشکل دسترسی…
+                  </Text>
+                </View>
+              ) : null}
+
+              {serverDown && up.status === 'error' ? (
+                <View
+                  style={{
+                    alignSelf: 'stretch',
+                    marginTop: 10,
+                    padding: 12,
+                    borderRadius: 14,
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    gap: 8,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Icon name="alert" size={16} color="muted" />
+                    <Text size={12} color="text2" style={{ flex: 1 }}>
+                      بررسی خودکار به‌روزرسانی ناموفق بود. می‌توانید آخرین نسخه را مستقیم از گیت‌هاب ببینید.
+                    </Text>
+                  </View>
+                  <Button
+                    label="مشاهده‌ی نسخه‌ها در گیت‌هاب"
+                    icon="github"
+                    variant="ghost"
+                    onPress={() => void Linking.openURL(`${repoUrl}/releases/latest`)}
+                  />
+                </View>
+              ) : null}
+
+              {!hasRelease ? (
+                <View style={{ gap: 6, marginTop: 10, alignSelf: 'stretch', padding: 14, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
+                  {err.tips.map((t) => (
+                    <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Icon name="info" size={14} color="muted" />
+                      <Text size={12} color="text2" style={{ flex: 1 }}>
+                        {t}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 18 }}>
+                {hasRelease ? (
+                  <Button label="مشاهده و دریافت به‌روزرسانی" icon="download" size="lg" onPress={up.openSheet} hasTVPreferredFocus />
+                ) : null}
+                <Button
+                  label="تلاش دوباره"
+                  icon="refresh"
+                  variant={hasRelease ? 'surface' : 'primary'}
+                  size="lg"
+                  onPress={onRetry}
+                  hasTVPreferredFocus={!hasRelease}
+                />
+                <Button label="ادامه بدون اتصال" variant={hasRelease ? 'ghost' : 'surface'} size="lg" onPress={onContinue} />
+              </View>
+            </>
+          ) : (
+            <>
+              <Text size={44} weight={800} align="center" line={1.2} accessibilityRole="header">
+                ویسپار
+              </Text>
+              <Text size={14} color="text2" align="center">
+                فیلم و سریال، هر جا و هر دستگاه
+              </Text>
+              <View style={{ gap: 10, marginTop: 28 }}>
+                {steps.map((step) => (
+                  <StepRow key={step.id} label={step.label} state={step.state} highlight={step.highlight} />
+                ))}
+              </View>
+              <View style={{ marginTop: 22, width: 160, height: 3, borderRadius: 2, backgroundColor: colors.line, overflow: 'hidden' }}>
+                <Animated.View style={{ width: 64, height: 3, borderRadius: 2, backgroundColor: colors.accent, transform: [{ translateX: sweep.interpolate({ inputRange: [0, 1], outputRange: [-64, 160] }) }] }} />
+              </View>
+            </>
+          )}
+        </Animated.View>
+      </ScrollView>
+
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 16, alignItems: 'center' }, { opacity: rise }]}>
         <Text size={11} color="muted" align="center">
           ehsanfazli.ir
         </Text>
