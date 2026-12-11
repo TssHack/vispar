@@ -1,6 +1,11 @@
 export type ThemeName = 'dark' | 'light';
 export type ThemePreference = 'system' | ThemeName;
 
+/** Maps the user's theme preference to the iOS `Appearance.setColorScheme` value (#94). */
+export function iosColorScheme(preference: ThemePreference): 'light' | 'dark' | 'unspecified' {
+  return preference === 'system' ? 'unspecified' : preference;
+}
+
 export type Palette = {
   bg: string;
   surface: string;

@@ -1,12 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SystemUI from 'expo-system-ui';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Platform, useColorScheme } from 'react-native';
+import { Appearance, Platform, useColorScheme } from 'react-native';
 
 import { setDigitStyle } from '@/lib/format';
 import { settingsStore } from '@/settings/store';
 
-import { accents, palettes, withAccent, type Palette, type ThemeName, type ThemePreference } from './tokens';
+import { accents, iosColorScheme, palettes, withAccent, type Palette, type ThemeName, type ThemePreference } from './tokens';
 import { applyWebScrollbars } from './scrollbar';
 
 const STORAGE_KEY = 'vispar.theme';
@@ -63,6 +63,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (Platform.OS === 'web') applyWebScrollbars(name);
   }, [name]);
+
+  // iOS (#94): align UIWindow.overrideUserInterfaceStyle with the app theme so the status bar,
+  // sheets and keyboard follow the user's choice instead of the system mode. Not on Android,
+  // where an override can recreate the activity.
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || !ready) return;
+    if (typeof Appearance.setColorScheme === 'function') {
+      Appearance.setColorScheme(iosColorScheme(preference));
+    }
+  }, [preference, ready]);
 
   const value = useMemo(
     () => ({ preference, setPreference, name, colors, ready, digits }),
