@@ -26,6 +26,7 @@
     "expo-system-ui": "~58.0.7",
     "expo-updates": "~58.0.22",
     "expo-video": "~58.0.14",
+    "hls.js": "^1.6.13",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
