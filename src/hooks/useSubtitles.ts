@@ -1,5 +1,6 @@
 import { useEventListener } from 'expo';
 import type { VideoPlayer } from 'expo-video';
+import type { Decoder } from '@/player/engine';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
@@ -29,7 +30,6 @@ import { useSetting } from '@/settings/store';
  */
 
 /** `expo-video` reports tracks only on native; the web build stubs the API out. */
-const NATIVE_TRACKS = Platform.OS === 'android' || Platform.OS === 'ios';
 
 /** If the player never reports its tracks (a broken file, an old OS), stop waiting and allow a sidecar. */
 const TRACKS_TIMEOUT_MS = 8000;
@@ -80,9 +80,11 @@ export function useSubtitles(options: {
   source: Source | null;
   /** The resolved title, kept for diagnostics. */
   title: string;
-  player: VideoPlayer;
+  player: VideoPlayer | Decoder;
+  engineTracks?: boolean;
 }): SubtitleState {
   const { key, source, player } = options;
+  const NATIVE_TRACKS = options.engineTracks || Platform.OS === 'android' || Platform.OS === 'ios';
   const enabled = useSetting('subtitlesEnabled');
   const preferredLanguage = useSetting('subtitleLanguage');
   const autoProbe = useSetting('subtitleAutoProbe');
