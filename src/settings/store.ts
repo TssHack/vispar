@@ -32,6 +32,7 @@ export type Settings = {
   showRatings: boolean;
   defaultQuality: QualityPref;
   playerMode: PlayerMode;
+  playbackEngine: 'auto' | 'system' | 'vlc' | 'mpv';
   downloaderMode: DownloaderMode;
   autoplayNext: boolean;
   /** Resume where you left off without asking. */
@@ -66,6 +67,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showRatings: true,
   defaultQuality: 'best',
   playerMode: 'internal',
+  playbackEngine: 'auto',
   downloaderMode: 'ask',
   autoplayNext: true,
   autoResume: false,
@@ -89,6 +91,7 @@ export function migrateSettings(saved: unknown): Settings {
   const out: Settings = { ...DEFAULT_SETTINGS, ...(s as Partial<Settings>), home: { ...DEFAULT_SETTINGS.home, ...((s.home as object) ?? {}) } };
   if (s.externalPlayer === true && !('playerMode' in s)) out.playerMode = 'ask';
   if (![10, 15, 30].includes(out.skipSeconds)) out.skipSeconds = 10;
+  if (!['auto', 'system', 'vlc', 'mpv'].includes(out.playbackEngine)) out.playbackEngine = 'auto';
   if (!['contain', 'cover', 'fill'].includes(out.videoFit)) out.videoFit = 'contain';
   // Subtitle settings arrived in 2.3; an older blob has none of them, and a hand-edited or corrupt
   // value must fall back rather than reach the renderer.

@@ -1,10 +1,10 @@
 import { requireOptionalNativeModule } from 'expo';
 import type { LibVlcPlayerViewRef, MediaTracks, PlayerProps } from 'expo-libvlc-player';
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { SurfaceProps } from './engine';
+import type { Engine, SurfaceProps } from './engine';
 
 // Older OTA runtimes and Expo Go do not include the native view.
-export const alternative = requireOptionalNativeModule('ExpoLibVlcPlayer') ? 'vlc' : null;
+export const alternative: Engine | null = requireOptionalNativeModule('ExpoLibVlcPlayer') ? 'vlc' : null;
 const Vlc = alternative ? (require('expo-libvlc-player') as typeof import('expo-libvlc-player')).LibVlcPlayerView : null;
 
 export function EngineSurface({ player, url, fit }: SurfaceProps) {

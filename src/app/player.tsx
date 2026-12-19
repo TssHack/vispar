@@ -31,7 +31,7 @@ import { liftLabel, liftPx, stepLift, SUBTITLE_LIFTS } from '@/lib/subtitlePosit
 import { canPlayInApp, containerLabel, containerOf, likelyUnsupportedOn } from '@/lib/containers';
 import { appPlatform } from '@/lib/platform';
 import { pickSource, sortSources } from '@/lib/sources';
-import { alternatives, diagnostic, recovery } from '@/player/recovery';
+import { alternatives, diagnostic, recovery, shouldTryDecoder } from '@/player/recovery';
 import { attachHls, needsHls } from '@/player/hls';
 import { Decoder, engineLabel, type Engine } from '@/player/engine';
 import { EngineSurface, alternative } from '@/player/EngineSurface';
@@ -156,6 +156,7 @@ export default function PlayerScreen() {
 type PlayerParams = { url?: string; q?: string; title?: string; type?: string; id?: string; s?: string; e?: string };
 type Attempt = {
   engine: Engine;
+  manualEngine: boolean;
   source: Source;
   failed: string[];
   position: number;
@@ -234,7 +235,7 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
   const active = focused && foreground;
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { isTV, isWeb, isWide, width, height: screenH, gutter } = useLayout();
+  const { isTV, isWide, width, height: screenH, gutter } = useLayout();
   const skip = useSetting('skipSeconds');
   const autoplayNext = useSetting('autoplayNext');
   const phone = Platform.OS !== 'web' && !isTV && Math.min(width, 900) < 700;
@@ -250,7 +251,9 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
 
   const { type, id, sIdx, ctx, sources, current, title, key, blocked, checkingHttps, uri, hls, useMse } = session;
   const [metadata] = useState({ title, artist: ctx.subtitle || undefined });
-  const engine = attempt?.engine ?? 'system';
+  const [preference] = useState(() => getSettings().playbackEngine);
+  const supported = current && /^https?:\/\//i.test(current.url) ? alternative : null;
+  const engine = attempt?.engine ?? (supported && preference === supported ? supported : 'system');
   const [decoder] = useState(() => engine === 'system' ? null : new Decoder());
   const system = useVideoPlayer(!decoder && uri && !useMse ? { uri, metadata, contentType: hls ? 'hls' : 'auto' } : null, p => {
     if (!decoder && Platform.OS !== 'web') p.timeUpdateEventInterval = 0.5;
@@ -438,6 +441,7 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
     change({
       source,
       engine: target,
+      manualEngine: (!automatic && target !== engine) || !!attempt?.manualEngine,
       failed: automatic ? [...(attempt?.failed ?? []), current.url] : [],
       position: ready && player.currentTime > 0 ? player.currentTime : position.current,
       playing: ready && !automatic ? player.playing : wantsPlay.current,
@@ -454,17 +458,20 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
     ? diagnostic(appPlatform(), current, message, (attempt?.failed.length ?? 0) + 1, position.current)
       + ' engine=' + engine + '\nreadyMs=' + (readyAfter.current ?? 'unknown') + ' stalls=' + stalls.current
     : '';
-  const otherEngine: Engine | null = decoder ? 'system' : alternative;
+  const otherEngine: Engine | null = decoder ? 'system' : supported;
   const switchEngine = () => {
     if (current && otherEngine) switchSource(current, false, otherEngine);
   };
+  const retryEngine = !decoder && !attempt?.manualEngine && supported && preference !== 'system' && shouldTryDecoder(message, attempt?.failed.length ?? 0)
+    ? supported : null;
   const nextTry = !decoder && current && effectiveStatus === 'error' && !blocked
-    ? recovery(current, sources, attempt?.failed ?? [], message) : null;
+    ? retryEngine ? current : recovery(current, sources, attempt?.failed ?? [], message)
+    : null;
   useEffect(() => {
     if (!nextTry || !active) return;
-    const timer = setTimeout(() => switchSource(nextTry, true), 1500);
+    const timer = setTimeout(() => switchSource(nextTry, true, retryEngine ?? engine), 1500);
     return () => clearTimeout(timer);
-  }, [active, nextTry, switchSource]);
+  }, [active, nextTry, switchSource, retryEngine, engine]);
 
   // ---------- resume ----------
   const [resumeAt, setResumeAt] = useState<number | null>(null);
@@ -682,13 +689,16 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
   const bottom = Math.max(insets.bottom, isTV ? 36 : big ? 24 : short ? 6 : 14);
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
+    <View style={{ flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: '#000' }}>
       <StatusBar hidden={full} style="light" />
+      <View style={{ position: 'absolute', top: 0, left: 0, bottom: 0, right: 0, overflow: 'hidden' }}>
       {decoder && current && uri ? (
         <EngineSurface player={decoder} url={current.url} fit={fit} />
       ) : (
-        <VideoView ref={videoViewRef} player={system} playsInline style={{ flex: 1 }} contentFit={fit} nativeControls={false} allowsPictureInPicture={!isTV} startsPictureInPictureAutomatically={!isTV} />
+        <VideoView ref={videoViewRef} player={system} playsInline style={{ width: '100%', height: '100%' }} contentFit={fit} nativeControls={false} allowsPictureInPicture={!isTV} startsPictureInPictureAutomatically={!isTV} />
       )}
+
+      </View>
 
       {/* Subtitles sit above the video and below the controls, and never take a tap. */}
       {subs.cues.length ? (
@@ -722,7 +732,7 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
       {(waiting && !visible && !blocked) || checkingHttps || nextTry ? (
         <View pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator size="large" color={colors.accent} />
-          {nextTry ? <Text color="#fff">{nextTry.url === current?.url ? 'تلاش دوباره برای اتصال…' : 'تغییر کیفیت به ' + shortQuality(nextTry.quality)}</Text> : null}
+          {nextTry ? <Text color="#fff">{retryEngine ? 'در حال پخش با ' + engineLabel[retryEngine] : nextTry.url === current?.url ? 'تلاش دوباره برای اتصال…' : 'تغییر کیفیت به ' + shortQuality(nextTry.quality)}</Text> : null}
         </View>
       ) : null}
 
@@ -1066,7 +1076,8 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
 
       {/* Error */}
       {effectiveStatus === 'error' && current && !blocked && !nextTry ? (
-        <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24, backgroundColor: 'rgba(0,0,0,0.9)' }}>
+        <ScrollView style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#090B10' }}
+          contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: side, paddingTop: top, paddingBottom: bottom }}>
           <Icon name="alert" size={36} color="#F4F1EA" />
           {(() => {
             const hint = decoder
@@ -1116,7 +1127,7 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
             />
             <Button label="بازگشت" variant="onImage" onPress={goBack} />
           </View>
-        </View>
+        </ScrollView>
       ) : null}
 
       {/* End / next episode */}
