@@ -9,11 +9,12 @@ const seekBar = readFileSync('src/player/SeekBar.tsx', 'utf8');
 describe('continue watching does not open the end screen (#86)', () => {
   it('ignores the end event of the empty player that opens before the URL is known', () => {
     const handler = player.slice(player.indexOf("useEventListener(player, 'playToEnd'"));
-    expect(handler.slice(0, 400)).toMatch(/if \(!loadedUrl\.current \|\| !player\.duration\) return;[\s\S]*setEnded\(true\)/);
+    expect(handler.slice(0, 400)).toMatch(/if \(!uri \|\| !started\.current \|\| !player\.duration\) return;[\s\S]*setEnded\(true\)/);
   });
 
   it('clears the end state when a source loads', () => {
-    expect(player).toMatch(/\.replaceAsync\([\s\S]{0,200}\.then\(\(\) => \{\s*setEnded\(false\);/);
+    expect(player).toContain('<Playback key={session.uri}');
+    expect(player).toContain('const [ended, setEnded] = useState(false)');
   });
 
   it('lets the resume prompt keep the focus and the keys', () => {
