@@ -33,6 +33,8 @@ import { appPlatform } from '@/lib/platform';
 import { pickSource, sortSources } from '@/lib/sources';
 import { alternatives, diagnostic, recovery } from '@/player/recovery';
 import { attachHls, needsHls } from '@/player/hls';
+import { Decoder, engineLabel, type Engine } from '@/player/engine';
+import { EngineSurface, alternative } from '@/player/EngineSurface';
 import { SeekBar } from '@/player/SeekBar';
 import { usePlayContext } from '@/player/usePlayContext';
 import { observeWebVideoError } from '@/player/webVideoError';
@@ -76,20 +78,26 @@ function CtrlButton({ icon, label, onPress, size = 48, iconSize = 24, filled }: 
       accessibilityRole="button"
       accessibilityLabel={label}
       ringRadius={size / 2}
-      style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: filled ? 'rgba(255,255,255,0.16)' : 'transparent' }}
+      style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: filled ? 'rgba(30,33,42,0.84)' : 'transparent' }}
     >
       <Icon name={icon} size={iconSize} color="#F4F1EA" />
     </Focusable>
   );
 }
 
-function PillButton({ icon, text, label, onPress }: { icon: IconName; text: string; label: string; onPress: () => void }) {
+function PillButton({ icon, text, label, onPress, compact = false, active = false, tv = false }: {
+  icon: IconName; text: string; label: string; onPress: () => void; compact?: boolean; active?: boolean; tv?: boolean;
+}) {
+  const { colors } = useTheme();
+  const color = active ? colors.accent : '#F6F5FA';
   return (
-    <Focusable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} ringRadius={12} style={{ height: 40, paddingHorizontal: 10, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Icon name={icon} size={20} color="#F4F1EA" />
-      <Text size={13} weight={700} color="#F4F1EA">
-        {text}
-      </Text>
+    <Focusable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={text}
+      ringRadius={14} grow={tv}
+      style={{ height: tv ? 56 : 44, minWidth: tv ? 56 : 44, paddingHorizontal: compact ? 0 : tv ? 20 : 14,
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, borderWidth: 1,
+        borderColor: active ? colors.accent : 'rgba(255,255,255,0.13)', backgroundColor: 'rgba(32,34,41,0.84)' }}>
+      <Icon name={icon} size={tv ? 25 : 20} color={color} />
+      {!compact ? <Text size={tv ? 17 : 14} numberOfLines={1} weight={700} color={color}>{text}</Text> : null}
     </Focusable>
   );
 }
@@ -147,6 +155,7 @@ export default function PlayerScreen() {
 
 type PlayerParams = { url?: string; q?: string; title?: string; type?: string; id?: string; s?: string; e?: string };
 type Attempt = {
+  engine: Engine;
   source: Source;
   failed: string[];
   position: number;
@@ -225,23 +234,33 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
   const active = focused && foreground;
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { isTV, isWeb, isWide, width, height: screenH } = useLayout();
+  const { isTV, isWeb, isWide, width, height: screenH, gutter } = useLayout();
   const skip = useSetting('skipSeconds');
   const autoplayNext = useSetting('autoplayNext');
   const phone = Platform.OS !== 'web' && !isTV && Math.min(width, 900) < 700;
   const [full, setFull] = useState(attempt?.full ?? phone);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const sync = () => setFull(!!document.fullscreenElement);
+    sync();
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
   const [fit, setFit] = useState(attempt?.fit ?? getSettings().videoFit);
 
   const { type, id, sIdx, ctx, sources, current, title, key, blocked, checkingHttps, uri, hls, useMse } = session;
   const [metadata] = useState({ title, artist: ctx.subtitle || undefined });
-  const player = useVideoPlayer(uri && !useMse ? { uri, metadata, contentType: hls ? 'hls' : 'auto' } : null, p => {
-    if (Platform.OS !== 'web') p.timeUpdateEventInterval = 0.5;
+  const engine = attempt?.engine ?? 'system';
+  const [decoder] = useState(() => engine === 'system' ? null : new Decoder());
+  const system = useVideoPlayer(!decoder && uri && !useMse ? { uri, metadata, contentType: hls ? 'hls' : 'auto' } : null, p => {
+    if (!decoder && Platform.OS !== 'web') p.timeUpdateEventInterval = 0.5;
   });
+  const player = decoder ?? system;
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    player.timeUpdateEventInterval = 0.5;
-    return () => { player.timeUpdateEventInterval = 0; };
-  }, [player]);
+    if (decoder || Platform.OS !== 'web') return;
+    system.timeUpdateEventInterval = 0.5;
+    return () => { system.timeUpdateEventInterval = 0; };
+  }, [system, decoder]);
 
   // Whatever takes the user away from the player (a link, a notification, the back stack), the
   // video must not keep playing unseen behind the new screen.
@@ -278,7 +297,7 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
   }, [player]);
 
   useEffect(() => {
-    if (Platform.OS !== 'web' || !uri) return;
+    if (decoder || Platform.OS !== 'web' || !uri) return;
     if (useMse) {
       const video = getVideo();
       if (!video) {
@@ -290,7 +309,7 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
     }
     // Expo can miss an error that predates the VideoView mount effect (#60).
     return observeWebVideoError({ getVideo, onError: setWebError });
-  }, [getVideo, useMse, uri]);
+  }, [decoder, getVideo, useMse, uri]);
 
   const effectiveStatus = fatal || webError ? 'error' : status;
   const effectiveError = fatal || webError ? { message: fatal || webError } : error;
@@ -351,6 +370,7 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
     source: current,
     title,
     player,
+    engineTracks: !!decoder,
   });
   /** Short label for the control bar: what the subtitle button currently shows. */
   const activeTrackInfo = subs.tracks.find((t) => t.id === subs.activeTrack);
@@ -412,11 +432,12 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
     [player, poke],
   );
   const resumeChecked = useRef(attempt?.resumed ?? false);
-  const switchSource = useCallback((source: Source, automatic = false) => {
+  const switchSource = useCallback((source: Source, automatic = false, target: Engine = engine) => {
     if (!current || !focused) return;
     const ready = started.current && player.status === 'readyToPlay' && effectiveStatus !== 'error';
     change({
       source,
+      engine: target,
       failed: automatic ? [...(attempt?.failed ?? []), current.url] : [],
       position: ready && player.currentTime > 0 ? player.currentTime : position.current,
       playing: ready && !automatic ? player.playing : wantsPlay.current,
@@ -427,13 +448,17 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
       fit,
       full,
     });
-  }, [attempt, change, current, effectiveStatus, fit, full, focused, player]);
+  }, [attempt, change, current, effectiveStatus, engine, fit, full, focused, player]);
 
   const report = current && effectiveStatus === 'error'
     ? diagnostic(appPlatform(), current, message, (attempt?.failed.length ?? 0) + 1, position.current)
-      + '\nreadyMs=' + (readyAfter.current ?? 'unknown') + ' stalls=' + stalls.current
+      + ' engine=' + engine + '\nreadyMs=' + (readyAfter.current ?? 'unknown') + ' stalls=' + stalls.current
     : '';
-  const nextTry = current && effectiveStatus === 'error' && !blocked
+  const otherEngine: Engine | null = decoder ? 'system' : alternative;
+  const switchEngine = () => {
+    if (current && otherEngine) switchSource(current, false, otherEngine);
+  };
+  const nextTry = !decoder && current && effectiveStatus === 'error' && !blocked
     ? recovery(current, sources, attempt?.failed ?? [], message) : null;
   useEffect(() => {
     if (!nextTry || !active) return;
@@ -547,6 +572,8 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
       // Alt+← is "back" in the desktop app (useBackShortcuts), not a seek.
       if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
       const k = ev.key.toLowerCase();
+      if (k === 'escape' && menu) { setMenu(null); ev.preventDefault(); return; }
+      if (k === ' ' && (ev.target as HTMLElement)?.closest?.('[role="button"],[role="menuitem"]')) return;
       if (k === ' ' || k === 'k') toggle();
       else if (k === 'arrowright' || k === 'l') seekBy(skip);
       else if (k === 'arrowleft' || k === 'j') seekBy(-skip);
@@ -576,6 +603,11 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
     // Play/pause keys are handled by Android's media session (expo-video registers one); acting on
     // them here as well toggled twice, i.e. not at all. Pausing still shows the controls through the
     // `isPlaying` effect.
+    if (decoder && resumeAt === null) {
+      if (k === 'playPause') toggle();
+      if (k === 'play') player.play();
+      if (k === 'pause') player.pause();
+    }
     if (k === 'playPause' || k === 'play' || k === 'pause') return;
     // The resume prompt has the focus: its buttons take the keys, not playback.
     if (resumeAt !== null) return;
@@ -639,14 +671,24 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
   /** The container is the likely reason a failure happened here (MKV on iOS): say so on the error screen. */
   const containerRisk = !!current && likelyUnsupportedOn(current, appPlatform());
   const big = isTV || isWide;
-  const side = Math.max(insets.left, insets.right, 16);
-  const top = Math.max(insets.top, 12);
-  const bottom = Math.max(insets.bottom, 12);
+  const side = Math.max(insets.left, insets.right, gutter);
+  const compact = width - 2 * side < (isTV ? 690 : 565);
+  const short = screenH - insets.top - insets.bottom < 440;
+  const dial = short ? 60 : isTV ? 98 : big ? 86 : 72;
+  const waiting = effectiveStatus === 'loading' || effectiveStatus === 'idle' || resolving || checkingHttps;
+  const toolSize = isTV ? 56 : 44;
+  const menuTitles = { more: 'گزینه‌های پخش', quality: 'کیفیت تصویر', subtitles: 'زیرنویس', speed: 'سرعت پخش', subStyle: 'ظاهر زیرنویس' };
+  const top = Math.max(insets.top, isTV ? 32 : big ? 24 : short ? 6 : 14);
+  const bottom = Math.max(insets.bottom, isTV ? 36 : big ? 24 : short ? 6 : 14);
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <StatusBar hidden={full} style="light" />
-      <VideoView ref={videoViewRef} player={player} playsInline style={{ flex: 1 }} contentFit={fit} nativeControls={false} allowsPictureInPicture={!isTV} startsPictureInPictureAutomatically={!isTV} />
+      {decoder && current && uri ? (
+        <EngineSurface player={decoder} url={current.url} fit={fit} />
+      ) : (
+        <VideoView ref={videoViewRef} player={system} playsInline style={{ flex: 1 }} contentFit={fit} nativeControls={false} allowsPictureInPicture={!isTV} startsPictureInPictureAutomatically={!isTV} />
+      )}
 
       {/* Subtitles sit above the video and below the controls, and never take a tap. */}
       {subs.cues.length ? (
@@ -677,7 +719,7 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
         </View>
       ) : null}
 
-      {((effectiveStatus === 'loading' || effectiveStatus === 'idle') && !blocked) || resolving || checkingHttps || nextTry ? (
+      {(waiting && !visible && !blocked) || checkingHttps || nextTry ? (
         <View pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator size="large" color={colors.accent} />
           {nextTry ? <Text color="#fff">{nextTry.url === current?.url ? 'تلاش دوباره برای اتصال…' : 'تغییر کیفیت به ' + shortQuality(nextTry.quality)}</Text> : null}
@@ -703,43 +745,43 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
       ) : null}
 
       {/* Overlay controls */}
-      {visible && effectiveStatus !== 'error' && !ended && !blocked ? (
+      {visible && !menu && effectiveStatus !== 'error' && !ended && !blocked ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'space-between' }}>
-          <LinearGradient pointerEvents="box-none" colors={['rgba(0,0,0,0.7)', 'rgba(0,0,0,0)']} style={{ paddingTop: top, paddingHorizontal: side, paddingBottom: 36, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <LinearGradient pointerEvents="box-none" colors={['rgba(5,7,12,0.96)', 'rgba(5,7,12,0.54)', 'transparent']}
+            style={{ paddingTop: top, paddingHorizontal: side, paddingBottom: short ? 8 : big ? 64 : 32, flexDirection: 'row', alignItems: 'center', gap: big ? 18 : 10 }}>
             {!isTV ? <CtrlButton icon="back" label="بستن پخش" onPress={goBack} size={44} iconSize={22} filled /> : null}
-            <View style={{ flex: 1 }}>
-              <Text size={big ? 18 : 15} weight={800} color="#F4F1EA" numberOfLines={1}>
-                {title}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text size={isTV ? 27 : big ? 23 : 16} line={1.35} weight={800} color="#FFFFFF" numberOfLines={1}>
+                {title || 'ویسپار'}
               </Text>
-              {ctx.subtitle ? (
-                <Text size={12} color="#C9C5D3" numberOfLines={1}>
-                  {ctx.subtitle}
-                </Text>
-              ) : null}
+              {ctx.subtitle ? <Text size={isTV ? 17 : 13} color="#D1D4DF" numberOfLines={1}>{ctx.subtitle}</Text> : null}
             </View>
-            <CtrlButton icon="more" label="گزینه‌های بیشتر" onPress={() => setMenu(menu === 'more' ? null : 'more')} size={44} iconSize={22} filled />
+            {otherEngine && current && !compact ? (
+              <PillButton label={'تغییر موتور به ' + engineLabel[otherEngine]} text={engineLabel[engine]} icon="settings" tv={isTV} active={!!decoder} onPress={switchEngine} />
+            ) : null}
+            <CtrlButton icon="more" label="گزینه‌های بیشتر" onPress={() => setMenu('more')} size={toolSize} iconSize={isTV ? 28 : 23} filled />
           </LinearGradient>
 
-          {/* Centre transport (media controls stay left-to-right) */}
-          <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: big ? 40 : 28, direction: 'ltr' }}>
-            <CtrlButton icon="rewind" label={`${faNum(skip)} ثانیه عقب`} onPress={() => seekBy(-skip)} size={big ? 64 : 56} iconSize={big ? 32 : 28} />
+          {/* Keep transport centered independently of title and timeline heights. */}
+          <View pointerEvents="box-none" style={{ position: 'absolute', top: '50%', marginTop: -dial / 2 - (short ? 15 : 0), left: 0, right: 0,
+            flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: isTV ? 60 : big ? 46 : 26, direction: 'ltr' }}>
+            <CtrlButton icon="rewind" label={faNum(skip) + ' ثانیه عقب'} onPress={() => seekBy(-skip)} size={isTV ? 72 : big ? 60 : 48} iconSize={big ? 32 : 25} filled />
             <Focusable
-              onPress={() => {
-                toggle();
-                poke();
-              }}
+              onPress={() => { toggle(); poke(); }}
               accessibilityRole="button"
               accessibilityLabel={isPlaying ? 'توقف' : 'پخش'}
               hasTVPreferredFocus={isTV && entry === 'play' && resumeAt === null}
-              ringRadius={42}
-              style={{ width: big ? 84 : 72, height: big ? 84 : 72, borderRadius: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }}
+              ringRadius={dial / 2} grow={isTV}
+              style={{ width: dial, height: dial, borderRadius: dial / 2, alignItems: 'center', justifyContent: 'center',
+                backgroundColor: waiting ? '#181A21' : colors.accent, borderWidth: 2, borderColor: 'rgba(255,255,255,0.32)' }}
             >
-              <Icon name={isPlaying ? 'pause' : 'play'} size={big ? 36 : 30} color={colors.onAccent} />
+              {waiting ? <ActivityIndicator size="large" color={colors.accent} /> : <Icon name={isPlaying ? 'pause' : 'play'} size={Math.round(dial * 0.43)} color={colors.onAccent} />}
             </Focusable>
-            <CtrlButton icon="forward" label={`${faNum(skip)} ثانیه جلو`} onPress={() => seekBy(skip)} size={big ? 64 : 56} iconSize={big ? 32 : 28} />
+            <CtrlButton icon="forward" label={faNum(skip) + ' ثانیه جلو'} onPress={() => seekBy(skip)} size={isTV ? 72 : big ? 60 : 48} iconSize={big ? 32 : 25} filled />
           </View>
 
-          <LinearGradient pointerEvents="box-none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.75)']} style={{ paddingTop: 40, paddingBottom: bottom, paddingHorizontal: side, gap: 6 }}>
+          <LinearGradient pointerEvents="box-none" colors={['transparent', 'rgba(6,8,14,0.72)', 'rgba(6,8,14,0.98)']}
+            style={{ paddingTop: short ? 8 : big ? 64 : 36, paddingBottom: bottom, paddingHorizontal: side, gap: short ? 3 : big ? 16 : 10 }}>
             <SeekBar
               position={currentTime}
               duration={duration}
@@ -755,19 +797,14 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
                 poke();
               }}
             />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, direction: 'ltr' }}>
-              <CtrlButton icon={muted ? 'mute' : 'volume'} label={muted ? 'صدا روشن' : 'بی‌صدا'} onPress={() => (player.muted = !player.muted)} size={44} iconSize={22} />
-              {ctx.next ? <CtrlButton icon="next" label="قسمت بعد" onPress={goNext} size={44} iconSize={22} /> : null}
-              <View style={{ flex: 1 }} />
-              <PillButton icon="gauge" text={faNum(`${playbackRate}x`)} label="سرعت پخش" onPress={() => setMenu(menu === 'speed' ? null : 'speed')} />
-              {current ? <PillButton icon="layers" text={shortQuality(current.quality) || 'کیفیت'} label="کیفیت" onPress={() => setMenu(menu === 'quality' ? null : 'quality')} /> : null}
-              <PillButton
-                icon="subtitles"
-                text={subtitleLabel}
-                label="زیرنویس"
-                onPress={() => setMenu(menu === 'subtitles' ? null : 'subtitles')}
-              />
-              {!isTV ? <CtrlButton icon={full ? 'fullscreenExit' : 'fullscreen'} label={full ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه'} onPress={toggleFull} size={44} iconSize={22} /> : null}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: compact ? 2 : 10, direction: 'ltr' }}>
+              <CtrlButton icon={muted ? 'mute' : 'volume'} label={muted ? 'صدا روشن' : 'بی‌صدا'} onPress={() => (player.muted = !player.muted)} size={toolSize} iconSize={isTV ? 28 : 23} />
+              {ctx.next ? <CtrlButton icon="next" label="قسمت بعد" onPress={goNext} size={toolSize} iconSize={isTV ? 28 : 23} /> : null}
+              {!compact ? <View style={{ flex: 1 }} /> : null}
+              <PillButton icon="gauge" text={faNum(playbackRate + '×')} label="سرعت پخش" compact={compact} tv={isTV} active={playbackRate !== 1} onPress={() => setMenu('speed')} />
+              {current ? <PillButton icon="layers" text={shortQuality(current.quality).slice(0, 10) || (hls ? 'خودکار' : 'کیفیت')} label="کیفیت" compact={compact} tv={isTV} onPress={() => setMenu('quality')} /> : null}
+              <PillButton icon="subtitles" text={'زیرنویس · ' + subtitleLabel} label="زیرنویس" compact={compact} tv={isTV} active={!!subs.activeTrack || !!subs.cues.length} onPress={() => setMenu('subtitles')} />
+              {!isTV ? <CtrlButton icon={full ? 'fullscreenExit' : 'fullscreen'} label={full ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه'} onPress={toggleFull} size={44} iconSize={23} /> : null}
             </View>
           </LinearGradient>
         </View>
@@ -775,21 +812,19 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
 
       {/* Menus */}
       {menu ? (
-        <View
-          style={{
-            position: 'absolute',
-            bottom: bottom + 110,
-            [isWeb || isWide ? 'right' : 'left']: side,
-            width: Math.min(320, width - 32),
-            maxHeight: 360,
-            borderRadius: 18,
-            backgroundColor: 'rgba(17,17,24,0.97)',
-            borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.1)',
-            padding: 8,
-          }}
-        >
-          <ScrollView>
+        <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.48)' }}>
+          <Pressable onPress={() => setMenu(null)} accessible={false} focusable={false} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }} />
+          <View accessibilityViewIsModal style={{
+            marginBottom: bottom, marginHorizontal: side, alignSelf: compact ? 'center' : 'flex-start',
+            width: Math.min(isTV ? 460 : 380, width - side * 2), maxHeight: Math.min(isTV ? 600 : 510, screenH - top - bottom),
+            borderRadius: 22, backgroundColor: '#14161E', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', padding: 10,
+          }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 8, paddingBottom: 8, borderBottomWidth: 1, borderColor: '#30323B' }}>
+              <View style={{ width: 4, height: 20, borderRadius: 2, backgroundColor: colors.accent }} />
+              <Text size={isTV ? 22 : 17} weight={800} color="#fff" style={{ flex: 1 }}>{menuTitles[menu]}</Text>
+              <CtrlButton icon="close" label="بستن منو" onPress={() => setMenu(null)} size={44} iconSize={20} />
+            </View>
+          <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingVertical: 6 }}>
             {menu === 'speed'
               ? SPEEDS.map((r) => (
                   <MenuRow
@@ -915,7 +950,10 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
                         sub="جا شدن، پر کردن صفحه یا کشیدن"
                         onPress={() => setFit(FIT_NEXT[fit])}
                       />
-                      {Platform.OS !== 'web' && availableAudioTracks.length > 1 ? (
+                      {otherEngine && current ? (
+                        <MenuRow label={'پخش با ' + engineLabel[otherEngine]} sub={'موتور فعلی · ' + engineLabel[engine]} onPress={switchEngine} />
+                      ) : null}
+                      {(decoder || Platform.OS !== 'web') && availableAudioTracks.length > 1 ? (
                         <>
                           <MenuHeading text="زبان صدا" />
                           {availableAudioTracks.map((track, index) => {
@@ -968,6 +1006,7 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
                     </>
                   )}
           </ScrollView>
+          </View>
         </View>
       ) : null}
 
@@ -1030,7 +1069,9 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
         <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24, backgroundColor: 'rgba(0,0,0,0.9)' }}>
           <Icon name="alert" size={36} color="#F4F1EA" />
           {(() => {
-            const hint = containerRisk
+            const hint = decoder
+              ? { title: 'پخش با ' + engineLabel[engine] + ' ممکن نشد', body: 'دسترسی به موتور پخش یا فایل را بررسی کنید، یا به پلیر ویسپار برگردید.' }
+              : containerRisk
               ? {
                   title: `پلیر داخلی این فایل ${containerLabel(containerOf(current!))} را پخش نکرد`,
                   body: 'پلیر آیفون و آیپد بعضی فایل‌های MKV را نمی‌شناسد. همین فایل را با VLC، Infuse یا nPlayer باز کنید، یا کیفیت دیگری را امتحان کنید.',
@@ -1054,6 +1095,7 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
             {containerRisk && current ? (
               <Button label="پخش با پلیر دیگر" icon="external" onPress={() => openExternalSheet({ kind: 'player', url: current.url, title })} hasTVPreferredFocus={isTV} />
             ) : null}
+            {otherEngine ? <Button label={'پخش با ' + engineLabel[otherEngine]} onPress={switchEngine} /> : null}
             <Button label="تلاش دوباره برای پخش" onPress={() => switchSource(current)} hasTVPreferredFocus={isTV && !containerRisk} />
             {alternatives(current, sources, [])
               .slice(0, 1)
