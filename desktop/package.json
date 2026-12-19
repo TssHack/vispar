@@ -17,8 +17,9 @@
     "pack": "electron-builder --dir",
     "dist": "electron-builder"
   },
+  "dependencies": { "electron-libmpv": "1.2.4" },
   "devDependencies": {
-    "electron": "^39.0.0",
+    "electron": "^45.8.2",
     "electron-builder": "^26.0.0"
   },
   "build": {
@@ -27,7 +28,8 @@
     "copyright": "Ehsan Fazli",
     "electronLanguages": ["fa", "en-US"],
     "directories": { "output": "../release", "buildResources": "build" },
-    "files": ["main.js", "package.json", "build/icon.png"],
+    "asarUnpack": ["node_modules/electron-libmpv/build/Release/**"],
+    "files": ["main.js", "preload.js", "mpv.js", "package.json", "build/icon.png"],
     "extraResources": [
       {
         "from": "../dist",
@@ -36,7 +38,7 @@
       }
     ],
     "artifactName": "Vispar-${version}-${os}-${arch}.${ext}",
-    "win": { "target": ["nsis", "portable"],
+    "win": { "extraResources": [{ "from": "../.zwork/mpv/libmpv-2.dll", "to": "libmpv-2.dll" }], "target": ["nsis", "portable"],
       "artifactName": "Vispar-${version}-win-${arch}.${ext}", "icon": "build/icon.png" },
     "portable": { "artifactName": "Vispar-${version}-win-portable.${ext}" },
     "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
@@ -51,7 +53,7 @@
     },
     "deb": {
       "depends": [
-        "libgtk-3-0",
+        "libmpv2", "libgtk-3-0",
         "libnotify4",
         "libnss3",
         "libxss1",
@@ -66,7 +68,7 @@
     "rpm": {
       "fpm": ["--rpm-rpmbuild-define", "_build_id_links none"],
       "depends": [
-        "gtk3",
+        "mpv-libs", "gtk3",
         "libnotify",
         "nss",
         "libXScrnSaver",
@@ -80,7 +82,7 @@
     "pacman": {
       "fpm": ["--description", "Vispar: movies and series"],
       "depends": [
-        "gtk3",
+        "mpv", "gtk3",
         "nss",
         "alsa-lib",
         "libxss",

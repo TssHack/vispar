@@ -108,8 +108,9 @@ function createWindow() {
     icon: path.join(__dirname, 'build', 'icon.png'),
     autoHideMenuBar: true,
     show: false,
-    webPreferences: { contextIsolation: true, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
   });
+  require('./mpv').registerMpv(win, require('electron').sharedTexture);
   win.once('ready-to-show', () => win.show());
   win.loadURL(`${ORIGIN}/`);
 
