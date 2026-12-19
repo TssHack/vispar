@@ -376,15 +376,13 @@ export default function Settings() {
         <Chip label="720p" selected={s.defaultQuality === '720'} onPress={() => setSetting('defaultQuality', '720')} />
         <Chip label="480p · کم‌حجم" selected={s.defaultQuality === '480'} onPress={() => setSetting('defaultQuality', '480')} />
       </Field>
-      {native ? (
-        <Field label="پلیر" hint={Platform.OS === 'android' ? 'برنامه‌های نصب‌شده با ✓ مشخص شده‌اند' : undefined}>
-          <Chip label="پلیر ویسپار" selected={s.playerMode === 'internal'} onPress={() => setSetting('playerMode', 'internal')} />
-          <Chip label="هر بار بپرس" selected={s.playerMode === 'ask'} onPress={() => setSetting('playerMode', 'ask')} />
-          {players.map((a) => (
-            <Chip key={a.id} label={appLabel(a.id, a.name)} selected={s.playerMode === a.id} onPress={() => setSetting('playerMode', a.id)} />
-          ))}
-        </Field>
-      ) : null}
+      <Field label="پلیر" hint={Platform.OS === 'android' ? 'برنامه‌های نصب‌شده با ✓ مشخص شده‌اند' : undefined}>
+        <Chip label="پلیر ویسپار" selected={s.playerMode === 'internal'} onPress={() => setSetting('playerMode', 'internal')} />
+        <Chip label="هر بار بپرس" selected={s.playerMode === 'ask' || (!native && s.playerMode !== 'internal')} onPress={() => setSetting('playerMode', 'ask')} />
+        {native && players.map((a) => (
+          <Chip key={a.id} label={appLabel(a.id, a.name)} selected={s.playerMode === a.id} onPress={() => setSetting('playerMode', a.id)} />
+        ))}
+      </Field>
       <Field label="نمای تصویر" hint="می‌توانید حین پخش هم عوضش کنید">
         <Chip label="اصلی" selected={s.videoFit === 'contain'} onPress={() => setSetting('videoFit', 'contain')} />
         <Chip label="پر کردن صفحه" selected={s.videoFit === 'cover'} onPress={() => setSetting('videoFit', 'cover')} />

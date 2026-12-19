@@ -1,12 +1,12 @@
 import { useEvent, useEventListener } from 'expo';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ContentType, Source } from '@/api/types';
@@ -31,9 +31,11 @@ import { liftLabel, liftPx, stepLift, SUBTITLE_LIFTS } from '@/lib/subtitlePosit
 import { canPlayInApp, containerLabel, containerOf, likelyUnsupportedOn } from '@/lib/containers';
 import { appPlatform } from '@/lib/platform';
 import { pickSource, sortSources } from '@/lib/sources';
+import { alternatives, diagnostic, recovery } from '@/player/recovery';
+import { attachHls, needsHls } from '@/player/hls';
 import { SeekBar } from '@/player/SeekBar';
 import { usePlayContext } from '@/player/usePlayContext';
-import { observeWebVideoError, type WebVideoLike } from '@/player/webVideoError';
+import { observeWebVideoError } from '@/player/webVideoError';
 import { SubtitleOverlay } from '@/components/SubtitleOverlay';
 import { useSubtitles } from '@/hooks/useSubtitles';
 import { subtitleHint } from '@/lib/subtitles/parse';
@@ -45,6 +47,10 @@ import { useTheme } from '@/theme/ThemeProvider';
 /** A player crash returns to the previous screen instead of replacing the whole app. */
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
   return <CrashScreen error={error} retry={() => void retry()} onBack={goBack} />;
+}
+
+function audioIdentity(track: { id?: string; language: string; label: string }, index: number) {
+  return track.id ?? JSON.stringify([track.language, track.label, index]);
 }
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -135,14 +141,35 @@ export default function PlayerScreen() {
         .catch(() => {});
     };
   }, []);
-  const params = useLocalSearchParams<{ url?: string; q?: string; title?: string; type?: string; id?: string; s?: string; e?: string }>();
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const { isTV, isWeb, isWide, width, height: screenH } = useLayout();
-  const skip = useSetting('skipSeconds');
-  const autoplayNext = useSetting('autoplayNext');
-  const [fit, setFit] = useState(getSettings().videoFit);
+  const params = useLocalSearchParams<PlayerParams>();
+  return <Session key={JSON.stringify([params.type, params.id, params.s, params.e, params.url])} params={params} />;
+}
 
+type PlayerParams = { url?: string; q?: string; title?: string; type?: string; id?: string; s?: string; e?: string };
+type Attempt = {
+  source: Source;
+  failed: string[];
+  position: number;
+  playing: boolean;
+  rate: number;
+  muted: boolean;
+  volume: number;
+  resumed: boolean;
+  full: boolean;
+  fit: ReturnType<typeof getSettings>['videoFit'];
+};
+
+function Session({ params }: { params: PlayerParams }) {
+  const [{ attempt, generation }, setAttempt] = useState<{ attempt: Attempt | null; generation: number }>({ attempt: null, generation: 0 });
+  const change = useCallback((next: Attempt) => {
+    setAttempt(previous => ({ attempt: next, generation: previous.generation + 1 }));
+  }, []);
+  return <ResolveSource key={generation} params={params} attempt={attempt} change={change} />;
+}
+
+// Each attempt owns its decoder, event subscriptions and timers. A late event from a
+// released player cannot change the pending seek or the end screen of its successor.
+function useSessionSource(params: PlayerParams, attempt: Attempt | null) {
   const type = params.type === 'movie' || params.type === 'serie' ? (params.type as ContentType) : undefined;
   const id = Number(params.id ?? 0);
   const sIdx = params.s !== undefined ? Number(params.s) : undefined;
@@ -151,19 +178,70 @@ export default function PlayerScreen() {
 
   const fallbackSource = useMemo<Source | null>(() => (params.url ? { id: 0, quality: params.q ?? '', type: '', url: params.url } : null), [params.url, params.q]);
   const sources = useMemo(() => (ctx.sources.length ? sortSources(ctx.sources) : fallbackSource ? [fallbackSource] : []), [ctx.sources, fallbackSource]);
-  const [current, setCurrent] = useState<Source | null>(fallbackSource);
+  const [current, setCurrent] = useState<Source | null>(() =>
+    attempt?.source ?? ctx.sources.find(s => s.url === fallbackSource?.url) ?? fallbackSource,
+  );
   useEffect(() => {
     // Opened without a URL (e.g. from "continue watching"): use the default quality once known.
     if (!current && ctx.sources.length) setCurrent(pickSource(ctx.sources, getSettings().defaultQuality, { platform: appPlatform() }));
-  }, [ctx.sources]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [current, ctx.sources]);
 
   const title = ctx.poster?.title ?? params.title ?? '';
   const key = type ? progressKey(type, id, ctx.episode?.episodeId) : null;
 
-  const player = useVideoPlayer(fallbackSource && !isBlockedByBrowser(fallbackSource.url) && canPlayInApp(fallbackSource, appPlatform()) ? { uri: playableUrl(fallbackSource.url), metadata: { title } } : null, (p) => {
-    p.timeUpdateEventInterval = 0.5;
-    p.play();
+  const [https, setHttps] = useState<string | false>();
+  const needsUpgrade = !!current && isBlockedByBrowser(current.url);
+  useEffect(() => {
+    if (!current || !needsUpgrade) return;
+    let active = true;
+    void upgradeToHttps(current.url).then(url => {
+      if (active) setHttps(url ?? false);
+    });
+    return () => { active = false; };
+  }, [current, needsUpgrade]);
+  const blocked = needsUpgrade && !https;
+  const checkingHttps = blocked && https === undefined;
+  const uri = current && !blocked && canPlayInApp(current, appPlatform()) ? playableUrl(https || current.url) : null;
+  const hls = !!current && containerOf(current) === 'm3u8';
+  const useMse = useMemo(() => hls && needsHls(), [hls]);
+  return { type, id, sIdx, ctx, sources, current, title, key, blocked, checkingHttps, uri, hls, useMse };
+}
+
+type PlaybackProps = { attempt: Attempt | null; change: (next: Attempt) => void };
+
+function ResolveSource({ params, ...props }: PlaybackProps & { params: PlayerParams }) {
+  const session = useSessionSource(params, props.attempt);
+  // Mount with a final URL: Expo's web replaceAsync starts playback even when paused.
+  return <Playback key={session.uri} session={session} {...props} />;
+}
+
+function Playback({ session, attempt, change }: PlaybackProps & { session: ReturnType<typeof useSessionSource> }) {
+  const focused = useIsFocused();
+  const [foreground, setForeground] = useState(AppState.currentState !== 'background');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => setForeground(state === 'active'));
+    return () => sub.remove();
+  }, []);
+  const active = focused && foreground;
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { isTV, isWeb, isWide, width, height: screenH } = useLayout();
+  const skip = useSetting('skipSeconds');
+  const autoplayNext = useSetting('autoplayNext');
+  const phone = Platform.OS !== 'web' && !isTV && Math.min(width, 900) < 700;
+  const [full, setFull] = useState(attempt?.full ?? phone);
+  const [fit, setFit] = useState(attempt?.fit ?? getSettings().videoFit);
+
+  const { type, id, sIdx, ctx, sources, current, title, key, blocked, checkingHttps, uri, hls, useMse } = session;
+  const [metadata] = useState({ title, artist: ctx.subtitle || undefined });
+  const player = useVideoPlayer(uri && !useMse ? { uri, metadata, contentType: hls ? 'hls' : 'auto' } : null, p => {
+    if (Platform.OS !== 'web') p.timeUpdateEventInterval = 0.5;
   });
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    player.timeUpdateEventInterval = 0.5;
+    return () => { player.timeUpdateEventInterval = 0; };
+  }, [player]);
 
   // Whatever takes the user away from the player (a link, a notification, the back stack), the
   // video must not keep playing unseen behind the new screen.
@@ -180,76 +258,89 @@ export default function PlayerScreen() {
     ),
   );
 
-  // Load `current` into the player whenever it changes (first resolve, or a quality switch).
-  const loadedUrl = useRef<string | null>(fallbackSource && !isBlockedByBrowser(fallbackSource.url) && canPlayInApp(fallbackSource, appPlatform()) ? fallbackSource.url : null);
-  // HTTPS page + http file: first see whether the host also serves the file over https.
-  const [httpsOf, setHttpsOf] = useState<Record<string, string | false>>({});
-  const pendingSeek = useRef<number | null>(null);
-  useEffect(() => {
-    if (!current || loadedUrl.current === current.url) return;
-    if (!canPlayInApp(current, appPlatform())) return; // explained by the panel below, never handed to the decoder
-    const upgraded = httpsOf[current.url];
-    if (isBlockedByBrowser(current.url) && !upgraded) return;
-    loadedUrl.current = current.url;
-    player
-      .replaceAsync({ uri: playableUrl(upgraded || current.url), metadata: { title, artist: ctx.subtitle || undefined } })
-      .then(() => {
-        setEnded(false);
-        if (pendingSeek.current !== null) {
-          player.currentTime = pendingSeek.current;
-          pendingSeek.current = null;
-        }
-        player.play();
-      })
-      .catch(() => toast('بارگذاری ویدیو ممکن نشد', 'alert'));
-  }, [current, player, title, ctx.subtitle, httpsOf]);
-  useEffect(() => {
-    if (!current || !isBlockedByBrowser(current.url) || current.url in httpsOf) return;
-    const url = current.url;
-    upgradeToHttps(url).then((u) => setHttpsOf((m) => ({ ...m, [url]: u ?? false })));
-  }, [current, httpsOf]);
-
   const videoViewRef = useRef<VideoView>(null);
   const { status, error } = useEvent(player, 'statusChange', { status: player.status });
-  const [webError, setWebError] = useState<{ url: string; message: string } | null>(null);
-  const [replacedFromError, setReplacedFromError] = useState<string | null>(null);
+  const [webError, setWebError] = useState<string | null>(null);
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const { currentTime } = useEvent(player, 'timeUpdate', { currentTime: player.currentTime, currentLiveTimestamp: null, currentOffsetFromLive: null, bufferedPosition: 0 });
   const { playbackRate } = useEvent(player, 'playbackRateChange', { playbackRate: player.playbackRate, oldPlaybackRate: 1 });
   const { muted } = useEvent(player, 'mutedChange', { muted: player.muted });
+  const { availableAudioTracks } = useEvent(player, 'availableAudioTracksChange', { availableAudioTracks: player.availableAudioTracks });
+  const { audioTrack } = useEvent(player, 'audioTrackChange', { audioTrack: player.audioTrack });
   const duration = player.duration || 0;
 
+  const [fatal, setFatal] = useState<string>();
+  const getVideo = useCallback(() => {
+    if (Platform.OS !== 'web') return null;
+    const ref = videoViewRef.current as unknown as { nativeRef?: { current?: HTMLVideoElement } } | null;
+    const mounted = (player as unknown as { _mountedVideos?: Set<HTMLVideoElement> })._mountedVideos;
+    return ref?.nativeRef?.current ?? mounted?.values().next().value ?? null;
+  }, [player]);
+
   useEffect(() => {
-    if (status !== 'error' && replacedFromError !== null) setReplacedFromError(null);
-  }, [status, replacedFromError]);
+    if (Platform.OS !== 'web' || !uri) return;
+    if (useMse) {
+      const video = getVideo();
+      if (!video) {
+        setFatal('HLS unsupported');
+        return;
+      }
+      // hls.js handles recoverable errors itself. Only a fatal error should replace it.
+      return attachHls(video, uri, setFatal);
+    }
+    // Expo can miss an error that predates the VideoView mount effect (#60).
+    return observeWebVideoError({ getVideo, onError: setWebError });
+  }, [getVideo, useMse, uri]);
 
-  const blocked = !!current && isBlockedByBrowser(current.url) && !httpsOf[current.url];
-  const checkingHttps = !!current && isBlockedByBrowser(current.url) && !(current.url in httpsOf);
-
-  // Web (#60): expo-video attaches `video.onerror` inside VideoView's mount effect, after `<video src>`
-  // has started loading, and misses errors that already fired or happen across source swaps.
+  const effectiveStatus = fatal || webError ? 'error' : status;
+  const effectiveError = fatal || webError ? { message: fatal || webError } : error;
+  const message = effectiveError?.message ?? '';
+  const started = useRef(false);
+  const wantsPlay = useRef(attempt?.playing ?? true);
+  const position = useRef(attempt?.position ?? 0);
+  const startedAt = useRef(Date.now());
+  const readyAfter = useRef<number | null>(null);
+  const stalls = useRef(0);
   useEffect(() => {
-    if (Platform.OS !== 'web' || !current || blocked || checkingHttps) return;
-    if (!canPlayInApp(current, appPlatform())) return;
-    const url = current.url;
-    setWebError((prev) => (prev?.url === url ? prev : null));
-    const getVideo = (): WebVideoLike | null => {
-      const fromRef = (videoViewRef.current as unknown as { nativeRef?: { current?: WebVideoLike | null } } | null)?.nativeRef?.current;
-      if (fromRef) return fromRef;
-      const mounted = (player as unknown as { _mountedVideos?: Set<WebVideoLike> })._mountedVideos;
-      if (mounted && mounted.size > 0) return [...mounted][0] ?? null;
-      return null;
-    };
-    return observeWebVideoError({
-      getVideo,
-      onError: (message) => setWebError(message ? { url, message } : null),
-    });
-  }, [player, current, blocked, checkingHttps]);
+    if (effectiveStatus === 'loading' && started.current && wantsPlay.current) stalls.current += 1;
+  }, [effectiveStatus]);
+  useEffect(() => {
+    if (!active || !uri || effectiveStatus !== 'readyToPlay' || started.current) return;
+    started.current = true;
+    readyAfter.current = Date.now() - startedAt.current;
+    if (attempt) {
+      player.muted = attempt.muted;
+      player.volume = attempt.volume;
+      player.playbackRate = attempt.rate;
+      if (position.current > 0) player.currentTime = duration > 0 ? Math.min(position.current, Math.max(0, duration - 1)) : position.current;
+    }
+    if (wantsPlay.current) {
+      // Autoplay with sound may be refused. Leave the play control available.
+      const video = getVideo();
+      if (Platform.OS === 'web' && video) void video.play().catch(() => {});
+      else player.play();
+    }
+  }, [active, uri, effectiveStatus, player, attempt, duration, getVideo]);
 
-  const activeWebError = Platform.OS === 'web' && current && webError?.url === current.url ? webError.message : null;
-  const ignoreStaleWebError = Platform.OS === 'web' && !activeWebError && !!current && replacedFromError === current.url && status === 'error';
-  const effectiveStatus = activeWebError ? 'error' : ignoreStaleWebError ? 'loading' : status;
-  const effectiveError = activeWebError ? { message: activeWebError } : error;
+  useEffect(() => {
+    if (!active || !uri || effectiveStatus === 'error') return;
+    // Some decoders report ready while the playback clock is frozen. A deliberate
+    // pause, rejected autoplay or a background tab must not trigger recovery.
+    if (effectiveStatus === 'readyToPlay' && !isPlaying) return;
+    if (started.current && !wantsPlay.current && !isPlaying) return;
+    const timer = setTimeout(() => {
+      if (Platform.OS === 'web' && document.hidden) return;
+      if (player.playing || player.status !== 'readyToPlay') {
+        player.pause();
+        setFatal('Network timeout');
+      }
+    }, 30000);
+    return () => clearTimeout(timer);
+  }, [active, uri, player, effectiveStatus, isPlaying, currentTime]);
+
+  useEffect(() => {
+    if (started.current && effectiveStatus === 'readyToPlay' && currentTime > 0) position.current = currentTime;
+  }, [currentTime, effectiveStatus]);
 
   // ---------- subtitles ----------
   const subtitleStyle = useSetting('subtitleSize');
@@ -296,11 +387,20 @@ export default function PlayerScreen() {
     } else poke();
   }, [isPlaying, menu, scrubbing, poke]);
 
+  useEffect(() => () => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+  }, []);
+
   // ---------- actions ----------
-  const toggle = useCallback(() => (player.playing ? player.pause() : player.play()), [player]);
+  const toggle = useCallback(() => {
+    wantsPlay.current = !player.playing;
+    if (wantsPlay.current) player.play();
+    else player.pause();
+  }, [player]);
   const seekTo = useCallback(
     (t: number) => {
-      player.currentTime = Math.max(0, duration ? Math.min(t, duration - 1) : t);
+      position.current = Math.max(0, duration ? Math.min(t, duration - 1) : t);
+      player.currentTime = position.current;
     },
     [player, duration],
   );
@@ -311,18 +411,41 @@ export default function PlayerScreen() {
     },
     [player, poke],
   );
-  const switchSource = (s: Source) => {
-    pendingSeek.current = player.currentTime;
-    if (Platform.OS === 'web' && status === 'error') setReplacedFromError(s.url);
-    setMenu(null);
-    setCurrent(s);
-  };
+  const resumeChecked = useRef(attempt?.resumed ?? false);
+  const switchSource = useCallback((source: Source, automatic = false) => {
+    if (!current || !focused) return;
+    const ready = started.current && player.status === 'readyToPlay' && effectiveStatus !== 'error';
+    change({
+      source,
+      failed: automatic ? [...(attempt?.failed ?? []), current.url] : [],
+      position: ready && player.currentTime > 0 ? player.currentTime : position.current,
+      playing: ready && !automatic ? player.playing : wantsPlay.current,
+      rate: started.current ? player.playbackRate : attempt?.rate ?? 1,
+      muted: started.current ? player.muted : attempt?.muted ?? false,
+      volume: started.current ? player.volume : attempt?.volume ?? 1,
+      resumed: resumeChecked.current,
+      fit,
+      full,
+    });
+  }, [attempt, change, current, effectiveStatus, fit, full, focused, player]);
+
+  const report = current && effectiveStatus === 'error'
+    ? diagnostic(appPlatform(), current, message, (attempt?.failed.length ?? 0) + 1, position.current)
+      + '\nreadyMs=' + (readyAfter.current ?? 'unknown') + ' stalls=' + stalls.current
+    : '';
+  const nextTry = current && effectiveStatus === 'error' && !blocked
+    ? recovery(current, sources, attempt?.failed ?? [], message) : null;
+  useEffect(() => {
+    if (!nextTry || !active) return;
+    const timer = setTimeout(() => switchSource(nextTry, true), 1500);
+    return () => clearTimeout(timer);
+  }, [active, nextTry, switchSource]);
 
   // ---------- resume ----------
   const [resumeAt, setResumeAt] = useState<number | null>(null);
-  const resumeChecked = useRef(false);
+
   useEffect(() => {
-    if (effectiveStatus !== 'readyToPlay' || resumeChecked.current || !key) return;
+    if (!active || effectiveStatus !== 'readyToPlay' || resumeChecked.current || !key || (type === 'serie' && !ctx.episode)) return;
     resumeChecked.current = true;
     const saved = getProgress(key);
     if (!canResume(saved)) return;
@@ -331,15 +454,20 @@ export default function PlayerScreen() {
       toast(`ادامه از ${faClock(saved!.position)}`, 'history');
     } else {
       setResumeAt(saved!.position);
-      // Longer on TV: the remote has to reach the buttons first.
-      setTimeout(() => setResumeAt(null), isTV ? 15000 : 9000);
     }
-  }, [effectiveStatus, key, seekTo, isTV]);
+  }, [active, effectiveStatus, key, seekTo, type, ctx.episode]);
+  useEffect(() => {
+    // Longer on TV: the remote has to reach the buttons first.
+    if (resumeAt === null) return;
+    const timer = setTimeout(() => setResumeAt(null), isTV ? 15000 : 9000);
+    return () => clearTimeout(timer);
+  }, [resumeAt, isTV]);
 
   // ---------- progress saving ----------
   const lastSaved = useRef(0);
   const save = useCallback(() => {
-    if (!ctx.poster || !player.duration) return;
+    if (!started.current || !ctx.poster || !player.duration || player.status === 'error') return;
+    if ((position.current > 0 && !player.currentTime) || (type === 'serie' && !ctx.episode)) return;
     saveProgress({
       poster: snapshot(ctx.poster),
       episode: ctx.episode
@@ -348,7 +476,7 @@ export default function PlayerScreen() {
       position: player.currentTime,
       duration: player.duration,
     });
-  }, [ctx.poster, ctx.episode, player]);
+  }, [ctx.poster, ctx.episode, player, type]);
   useEffect(() => {
     if (Math.abs(currentTime - lastSaved.current) >= 5) {
       lastSaved.current = currentTime;
@@ -375,7 +503,7 @@ export default function PlayerScreen() {
   useEventListener(player, 'playToEnd', () => {
     // An empty player reports the end at once: "continue watching" opens the player before its URL is
     // resolved, and the end screen then covered the film, its controls and the resume prompt (#86).
-    if (!loadedUrl.current || !player.duration) return;
+    if (!uri || !started.current || !player.duration) return;
     save();
     setEnded(true);
     if (ctx.next && autoplayNext) setCountdown(5);
@@ -392,8 +520,6 @@ export default function PlayerScreen() {
   }, [countdown, goNext]);
 
   // ---------- fullscreen & orientation ----------
-  const phone = Platform.OS !== 'web' && !isTV && Math.min(width, 900) < 700;
-  const [full, setFull] = useState(phone);
   useEffect(() => {
     if (Platform.OS === 'web' || isTV) return;
     (full ? ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE) : ScreenOrientation.unlockAsync()).catch(() => {});
@@ -520,7 +646,7 @@ export default function PlayerScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <StatusBar hidden={full} style="light" />
-      <VideoView ref={videoViewRef} player={player} style={{ flex: 1 }} contentFit={fit} nativeControls={false} allowsPictureInPicture={!isTV} startsPictureInPictureAutomatically={!isTV} />
+      <VideoView ref={videoViewRef} player={player} playsInline style={{ flex: 1 }} contentFit={fit} nativeControls={false} allowsPictureInPicture={!isTV} startsPictureInPictureAutomatically={!isTV} />
 
       {/* Subtitles sit above the video and below the controls, and never take a tap. */}
       {subs.cues.length ? (
@@ -551,9 +677,10 @@ export default function PlayerScreen() {
         </View>
       ) : null}
 
-      {(effectiveStatus === 'loading' && !blocked) || resolving || checkingHttps ? (
+      {((effectiveStatus === 'loading' || effectiveStatus === 'idle') && !blocked) || resolving || checkingHttps || nextTry ? (
         <View pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator size="large" color={colors.accent} />
+          {nextTry ? <Text color="#fff">{nextTry.url === current?.url ? 'تلاش دوباره برای اتصال…' : 'تغییر کیفیت به ' + shortQuality(nextTry.quality)}</Text> : null}
         </View>
       ) : null}
 
@@ -788,6 +915,28 @@ export default function PlayerScreen() {
                         sub="جا شدن، پر کردن صفحه یا کشیدن"
                         onPress={() => setFit(FIT_NEXT[fit])}
                       />
+                      {Platform.OS !== 'web' && availableAudioTracks.length > 1 ? (
+                        <>
+                          <MenuHeading text="زبان صدا" />
+                          {availableAudioTracks.map((track, index) => {
+                            const identity = audioIdentity(track, index);
+                            return (
+                              <MenuRow
+                                key={identity}
+                                label={track.label || track.language || faNum(index + 1)}
+                                sub={track.language}
+                                selected={!!audioTrack && audioIdentity(audioTrack, index) === identity}
+                                onPress={() => {
+                                  const live = player.availableAudioTracks.find((candidate, i) => audioIdentity(candidate, i) === identity);
+                                  if (!live) return;
+                                  player.audioTrack = live;
+                                  setMenu(null);
+                                }}
+                              />
+                            );
+                          })}
+                        </>
+                      ) : null}
                       <MenuRow
                         label="پخش با پلیر دیگر"
                         sub="VLC، MX Player و…"
@@ -877,7 +1026,7 @@ export default function PlayerScreen() {
       ) : null}
 
       {/* Error */}
-      {effectiveStatus === 'error' && !blocked ? (
+      {effectiveStatus === 'error' && current && !blocked && !nextTry ? (
         <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24, backgroundColor: 'rgba(0,0,0,0.9)' }}>
           <Icon name="alert" size={36} color="#F4F1EA" />
           {(() => {
@@ -898,20 +1047,18 @@ export default function PlayerScreen() {
               </>
             );
           })()}
-          <Text size={11} color="#8E8A9E" align="center" style={{ maxWidth: 640, writingDirection: 'ltr' }} numberOfLines={4} selectable>
-            {Platform.OS === 'web' ? 'MediaError: ' : ''}
-            {effectiveError?.message ?? 'unknown error'}
-            {current ? `\n${current.url}` : ''}
+          <Text size={11} color="#8E8A9E" align="center" style={{ maxWidth: 640, writingDirection: 'ltr' }} numberOfLines={7} selectable>
+            {report}
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
             {containerRisk && current ? (
               <Button label="پخش با پلیر دیگر" icon="external" onPress={() => openExternalSheet({ kind: 'player', url: current.url, title })} hasTVPreferredFocus={isTV} />
             ) : null}
-            {sources
-              .filter((s) => s.url !== current?.url)
+            <Button label="تلاش دوباره برای پخش" onPress={() => switchSource(current)} hasTVPreferredFocus={isTV && !containerRisk} />
+            {alternatives(current, sources, [])
               .slice(0, 1)
               .map((s) => (
-                <Button key={s.url} label={`امتحان با ${s.quality}`} onPress={() => switchSource(s)} hasTVPreferredFocus={isTV} />
+                <Button key={s.url} label={`امتحان با ${s.quality}`} onPress={() => switchSource(s)} />
               ))}
             {current && !containerRisk ? <Button label="پخش با پلیر دیگر" variant="onImage" icon="external" onPress={() => openExternalSheet({ kind: 'player', url: current.url, title })} /> : null}
             <Button
@@ -919,8 +1066,10 @@ export default function PlayerScreen() {
               variant="onImage"
               icon="link"
               onPress={() => {
-                void Clipboard.setStringAsync(`Vispar ${Platform.OS}\n${effectiveError?.message ?? ''}\n${current?.url ?? ''}`);
-                toast('جزئیات خطا کپی شد', 'check');
+                void Clipboard.setStringAsync(report).then(
+                  () => toast('جزئیات خطا کپی شد', 'check'),
+                  () => toast('کپی جزئیات ممکن نشد', 'alert'),
+                );
               }}
             />
             <Button label="بازگشت" variant="onImage" onPress={goBack} />
