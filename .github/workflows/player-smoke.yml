@@ -49,8 +49,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [mobile, tv, ios]
-    runs-on: ${{ matrix.device == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
+        device: [mobile, tv, ios, iphone]
+    runs-on: ${{ startsWith(matrix.device, 'i') && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 45
     env:
       DEVICE: ${{ matrix.device }}
@@ -65,12 +65,12 @@ jobs:
           mkdir -p shots
           run="$ANDROID"
           artifact="vispar-$DEVICE-x86_64-apk"
-          if [[ "$DEVICE" == ios ]]; then run="$IOS"; artifact=vispar-ios; fi
+          if [[ "$DEVICE" == i* ]]; then run="$IOS"; artifact=vispar-ios; fi
           echo "Testing $artifact from $run"
           [[ "$run" =~ ^[0-9]+$ ]]
           gh run download "$run" -n "$artifact" -D build
       - name: Start Android and exercise playback
-        if: matrix.device != 'ios'
+        if: ${{ !startsWith(matrix.device, 'i') }}
         run: |
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
@@ -108,18 +108,20 @@ jobs:
           adb install -g build/*.apk
           sudo apt-get install -y python3-pil
           /usr/bin/python3 e2e/player/android.py
-      - name: Test VLC on iPad
-        if: matrix.device == 'ios'
+      # iPad: VLC. iPhone: the sheets over the player, which holds the phone sideways.
+      - name: Test the player on iOS
+        if: startsWith(matrix.device, 'i')
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
         run: |
           ditto -x -k build/*simulator.zip build
-          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print([d["udid"] for k,v in json.load(sys.stdin)["devices"].items() if "iOS" in k for d in v if d["name"].startswith("iPad")][-1])')
+          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print([d["udid"] for k,v in json.load(sys.stdin)["devices"].items() if "iOS" in k for d in v if d["name"].startswith(sys.argv[1])][-1])' "$([[ "$DEVICE" == ios ]] && echo iPad || echo iPhone)")
           xcrun simctl boot "$udid"
           curl -fsSL https://get.maestro.mobile.dev | bash
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl install "$udid" build/Vispar.app
-          "$HOME/.maestro/bin/maestro" --device "$udid" test e2e/player/ios.yaml --test-output-dir shots
+          "$HOME/.maestro/bin/maestro" --device "$udid" test "e2e/player/$DEVICE.yaml" --test-output-dir shots
+          if [[ "$DEVICE" == iphone ]]; then exit 0; fi
           python3 -m venv "$RUNNER_TEMP/frames"
           "$RUNNER_TEMP/frames/bin/pip" install pillow
           "$RUNNER_TEMP/frames/bin/python" - <<'PY'
