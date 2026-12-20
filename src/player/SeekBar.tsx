@@ -120,6 +120,8 @@ export function SeekBar({ position, duration, buffered, accent, onSeek, onScrubb
       ) : (
       <View
         {...pointer}
+        // Without this the role and the actions below belong to nothing a screen reader can reach.
+        accessible
         accessibilityRole="adjustable"
         accessibilityLabel="نوار پیشرفت"
         accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(position), text: `${faClock(position)} از ${faClock(duration)}` }}
