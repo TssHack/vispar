@@ -334,15 +334,15 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
       player.muted = attempt.muted;
       player.volume = attempt.volume;
       player.playbackRate = attempt.rate;
-      if (position.current > 0) player.currentTime = duration > 0 ? Math.min(position.current, Math.max(0, duration - 1)) : position.current;
+      if (engine !== 'vlc' && position.current > 0) player.currentTime = duration > 0 ? Math.min(position.current, Math.max(0, duration - 1)) : position.current;
     }
-    if (wantsPlay.current) {
+    if (wantsPlay.current && engine !== 'vlc') {
       // Autoplay with sound may be refused. Leave the play control available.
       const video = getVideo();
       if (Platform.OS === 'web' && video) void video.play().catch(() => {});
       else player.play();
     }
-  }, [active, uri, effectiveStatus, player, attempt, duration, getVideo]);
+  }, [active, uri, effectiveStatus, player, attempt, duration, getVideo, engine]);
 
   useEffect(() => {
     if (!active || !uri || effectiveStatus === 'error') return;
@@ -401,8 +401,10 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
   const poke = useCallback(() => {
     setVisible(true);
     if (hideTimer.current) clearTimeout(hideTimer.current);
-    hideTimer.current = setTimeout(() => setVisible(false), isTV ? 5500 : 3500);
-  }, [isTV]);
+    if (isPlaying && !menu && !scrubbing) {
+      hideTimer.current = setTimeout(() => setVisible(false), isTV ? 5500 : 3500);
+    }
+  }, [isTV, isPlaying, menu, scrubbing]);
   useEffect(() => {
     if (!isPlaying || menu || scrubbing) {
       setVisible(true);
@@ -693,7 +695,8 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
       <StatusBar hidden={full} style="light" />
       <View style={{ position: 'absolute', top: 0, left: 0, bottom: 0, right: 0, overflow: 'hidden' }}>
       {decoder && current && uri ? (
-        <EngineSurface player={decoder} url={current.url} fit={fit} />
+        <EngineSurface player={decoder} url={current.url} fit={fit}
+          startPaused={!active || attempt?.playing === false} startTime={attempt?.position} muted={attempt?.muted} />
       ) : (
         <VideoView ref={videoViewRef} player={system} playsInline style={{ width: '100%', height: '100%' }} contentFit={fit} nativeControls={false} allowsPictureInPicture={!isTV} startsPictureInPictureAutomatically={!isTV} />
       )}

@@ -5,7 +5,14 @@ import type { VideoFit } from '@/settings/store';
 export type Engine = 'system' | 'vlc' | 'mpv';
 export type Command = 'pause' | 'seek' | 'speed' | 'volume' | 'mute' | 'aid' | 'sid';
 export type Track = { id: number; name: string; language: string; selected: boolean };
-export type SurfaceProps = { player: Decoder; url: string; fit: VideoFit };
+export type SurfaceProps = {
+  player: Decoder;
+  url: string;
+  fit: VideoFit;
+  startPaused?: boolean;
+  startTime?: number;
+  muted?: boolean;
+};
 export const engineLabel = { system: 'پلیر ویسپار', vlc: 'VLC', mpv: 'mpv' };
 
 // The shared controls use seconds and normalized volume. Native views own the decoder
