@@ -18,6 +18,16 @@ describe('focus claim (one-shot initial focus on TV)', () => {
     expect(c.prefer(0)).toBe(false);
   });
 
+  it('can hand focus on to a later item once, for when the focused button goes away', () => {
+    const c = createFocusClaim(true);
+    c.claim();
+    c.handTo(48);
+    expect(c.prefer(48)).toBe(true);
+    expect(c.prefer(0)).toBe(false);
+    c.claim();
+    expect(c.prefer(48)).toBe(false);
+  });
+
   it('never prefers when disabled (phones, web without ?tv=1)', () => {
     expect(createFocusClaim(false).prefer(0)).toBe(false);
   });

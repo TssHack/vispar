@@ -4,7 +4,7 @@ import { flatten, useMovies, useSeries } from '@/api/hooks';
 import type { ContentType } from '@/api/types';
 
 import { activeCount, applyFilters, EMPTY_FILTERS, optionsFrom, type Filters } from './filters';
-import { pageFailed, searchesOn } from './paging';
+import { loadsMore, searchesOn } from './paging';
 
 /**
  * Infinite list + client-side filters. The API has no filter parameters, so while filters are
@@ -32,7 +32,7 @@ export function useFilteredCatalog(type: ContentType) {
     setFilters,
     options,
     searchingMore: searchingMore || (filtering && q.isFetchingNextPage),
-    loadMore: () => q.hasNextPage && !q.isFetchingNextPage && !(filtering && pageFailed(q)) && q.fetchNextPage(),
+    loadMore: () => loadsMore(q) && q.fetchNextPage(),
     /** Asks again for what failed: the next page, or the list itself. */
     retry: () => void (q.isFetchNextPageError ? q.fetchNextPage() : q.refetch()),
   };
