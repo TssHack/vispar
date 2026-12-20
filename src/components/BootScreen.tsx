@@ -4,9 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { repoUrl } from '@/config';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { faVersion } from '@/lib/format';
 import { usePhase, type NetStatus } from '@/net/connectivity';
-import { useSetting } from '@/settings/store';
 import { useTheme } from '@/theme/ThemeProvider';
 import { getBootSteps, type BootStepState } from '@/update/boot';
 import { useUpdates } from '@/update/UpdateProvider';
@@ -95,7 +95,7 @@ function StepRow({ label, state, highlight }: { label: string; state: BootStepSt
 export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<NetStatus, 'online'>; onRetry: () => void; onContinue: () => void }) {
   const { colors, name, yalda } = useTheme();
   const insets = useSafeAreaInsets();
-  const reduce = useSetting('reduceMotion');
+  const reduce = useReducedMotion();
   const phase = usePhase();
   const up = useUpdates();
   const failed = status !== 'checking';
@@ -110,7 +110,7 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
   const sweep = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (reduce) return;
+    if (reduce) return [draw, pop, rise].forEach((v) => v.setValue(1));
     Animated.sequence([
       Animated.timing(draw, { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
       Animated.spring(pop, { toValue: 1, friction: 5, tension: 120, useNativeDriver: native }),

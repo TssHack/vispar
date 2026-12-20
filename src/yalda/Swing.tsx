@@ -1,11 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, Easing, Platform, type StyleProp, type ViewStyle } from 'react-native';
 
-import { useSetting } from '@/settings/store';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 /** Rocks its children like a pendulum, around their top or their foot. Still when motion is reduced. */
 export function Swing({ children, degrees = 5, duration = 2600, from = 'top', style }: { children: ReactNode; degrees?: number; duration?: number; from?: 'top' | 'bottom'; style?: StyleProp<ViewStyle> }) {
-  const still = useSetting('reduceMotion');
+  const still = useReducedMotion();
   const swing = useRef(new Animated.Value(0.5)).current;
   useEffect(() => {
     if (still) return swing.setValue(0.5);
