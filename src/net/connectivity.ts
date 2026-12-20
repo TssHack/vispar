@@ -20,12 +20,18 @@ const set = (status: NetStatus, phase: NetPhase = 'done') => {
 /** Small, CORS-free endpoints that answer with an empty body. Any one answering means we are online. */
 const INTERNET_PROBES = ['https://www.gstatic.com/generate_204', 'https://cp.cloudflare.com/generate_204'];
 
-async function reach(url: string, ms: number): Promise<boolean> {
+/** What `accept` makes of the answer to `url`, or false when none arrived within `ms`. Always settles, even if the request never does. */
+async function ask(url: string, init: RequestInit, ms: number, accept: (res: Response) => boolean): Promise<boolean> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ms);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<false>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(false);
+      ctrl.abort();
+    }, ms);
+  });
   try {
-    await fetch(url, { method: 'GET', mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
-    return true;
+    return await Promise.race([fetch(url, { ...init, cache: 'no-store', signal: ctrl.signal }).then(accept), late]);
   } catch {
     return false;
   } finally {
@@ -33,10 +39,18 @@ async function reach(url: string, ms: number): Promise<boolean> {
   }
 }
 
+/** True as soon as one of them is, false once none of them was. */
+const anyOf = (checks: Promise<boolean>[]): Promise<boolean> =>
+  new Promise((resolve) => {
+    const all = checks.map(async (check) => {
+      if (await check) resolve(true);
+    });
+    void Promise.all(all).then(() => resolve(false));
+  });
+
 export async function hasInternet(ms = 4500): Promise<boolean> {
   if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-  const results = await Promise.all(INTERNET_PROBES.map((u) => reach(u, ms)));
-  return results.some(Boolean);
+  return anyOf(INTERNET_PROBES.map((u) => ask(u, { method: 'GET', mode: 'no-cors' }, ms, () => true)));
 }
 
 /**
@@ -44,27 +58,11 @@ export async function hasInternet(ms = 4500): Promise<boolean> {
  * catalog page: any HTTP answer below 500 proves the server is up (a proxy without `/health`
  * simply says 404), so a slow link or a big upstream response cannot make the splash fail.
  */
-async function answers(base: string): Promise<boolean> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 15_000);
-  try {
-    const res = await fetch(`${base}/health`, { headers: { Accept: 'application/json' }, signal: ctrl.signal, cache: 'no-store' });
-    return res.status < 500;
-  } catch {
-    return false;
-  } finally {
-    clearTimeout(timer);
-  }
-}
+const answers = (base: string): Promise<boolean> =>
+  ask(`${base}/health`, { headers: { Accept: 'application/json' } }, 15_000, (res) => res.status < 500);
 
 /** True as soon as any of the catalogue servers answers. */
-const apiReachable = (): Promise<boolean> =>
-  new Promise((resolve) => {
-    const all = config.endpoints.map(async ({ base }) => {
-      if (await answers(base)) resolve(true);
-    });
-    void Promise.all(all).then(() => resolve(false));
-  });
+const apiReachable = (): Promise<boolean> => anyOf(config.endpoints.map(({ base }) => answers(base)));
 
 let inflight: Promise<NetStatus> | null = null;
 
