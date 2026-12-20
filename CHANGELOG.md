@@ -4,9 +4,32 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-21
+
+### Added
+
+- **A Yalda greeting on the start screen** ([#214](https://github.com/TssHack/vispar/pull/214)). Pomegranate seeds open around the mark, and a signed wish for the people of Iran rises line by line. Everything Yalda ends by itself at midnight at the start of 2 Dey in Tehran.
+- **The next episode keeps the chosen quality** ([#205](https://github.com/TssHack/vispar/pull/205)).
+- **New titles are looked for when you come back to the app** ([#183](https://github.com/TssHack/vispar/pull/183)).
+- **Desktop: the controls appear when the mouse moves** ([#206](https://github.com/TssHack/vispar/pull/206)), and the app follows the system theme ([#170](https://github.com/TssHack/vispar/pull/170)).
+
+### Changed
+
+- **A simpler player** ([#216](https://github.com/TssHack/vispar/pull/216)). Fewer settings and buttons in the installed apps, and a plain message when a file cannot be played. Picture-in-picture on phones is no longer available.
+- **Clearer messages** when a title, a page of a list, Continue Watching or a search cannot be loaded, with a retry where it helps ([#188](https://github.com/TssHack/vispar/pull/188), [#190](https://github.com/TssHack/vispar/pull/190), [#194](https://github.com/TssHack/vispar/pull/194), [#203](https://github.com/TssHack/vispar/pull/203)).
+
 ### Fixed
 
-- **iPhone: "play with another player" no longer closes the app.** The player turns the phone to landscape, and the sheets of the app allowed portrait only. All of them now open in any orientation.
+- **iPhone: "play with another player" no longer closes the app** ([#199](https://github.com/TssHack/vispar/pull/199)). The player turns the phone to landscape, and the sheets allowed portrait only.
+- **iPhone: "share link" opens the share sheet again** ([#212](https://github.com/TssHack/vispar/pull/212)).
+- **Your library is never saved over when it could not be read** ([#181](https://github.com/TssHack/vispar/pull/181)).
+- **Connection checks**: one answering probe is enough, the catalogue is asked even when the probes are blocked, an offline list shows an error rather than "nothing found", and the connection banner has its own space ([#179](https://github.com/TssHack/vispar/pull/179), [#180](https://github.com/TssHack/vispar/pull/180), [#182](https://github.com/TssHack/vispar/pull/182), [#184](https://github.com/TssHack/vispar/pull/184)).
+- **Player**: the screen may sleep while a film is paused or over, Back closes an open menu, a trailer no longer takes the film's position, and the controls stay reachable with a screen reader ([#200](https://github.com/TssHack/vispar/pull/200), [#201](https://github.com/TssHack/vispar/pull/201), [#202](https://github.com/TssHack/vispar/pull/202), [#204](https://github.com/TssHack/vispar/pull/204)).
+- **Series, lists and search**: a missing saved season, genre links on series pages, repeated filters, endless retries and saved titles that are no longer new ([#189](https://github.com/TssHack/vispar/pull/189), [#191](https://github.com/TssHack/vispar/pull/191), [#192](https://github.com/TssHack/vispar/pull/192), [#193](https://github.com/TssHack/vispar/pull/193), [#198](https://github.com/TssHack/vispar/pull/198)).
+- **TV**: the episode sheet scrolls and takes the remote's focus, the crash screen shows its focus, and a link that no browser opens shows its address ([#174](https://github.com/TssHack/vispar/pull/174), [#185](https://github.com/TssHack/vispar/pull/185), [#187](https://github.com/TssHack/vispar/pull/187)).
+- **External players and subtitles**: players installed while the app is open are noticed, no promise of a store page that does not open, a dead saved subtitle link falls back to the file's own, and every followed series is checked for new episodes ([#175](https://github.com/TssHack/vispar/pull/175), [#176](https://github.com/TssHack/vispar/pull/176), [#177](https://github.com/TssHack/vispar/pull/177), [#178](https://github.com/TssHack/vispar/pull/178)).
+- **Desktop**: Esc in full screen no longer closes the film, the media relay refuses every local address, and a dead or missing file is named as such ([#169](https://github.com/TssHack/vispar/pull/169), [#171](https://github.com/TssHack/vispar/pull/171), [#172](https://github.com/TssHack/vispar/pull/172)).
+- Smaller fixes to messages, the update sheet and covers on the home screen ([#173](https://github.com/TssHack/vispar/pull/173), [#186](https://github.com/TssHack/vispar/pull/186), [#195](https://github.com/TssHack/vispar/pull/195), [#196](https://github.com/TssHack/vispar/pull/196)).
 
 ## [2.6.0] - 2026-12-21
 
