@@ -81,9 +81,9 @@ bytes, and keep a built-in decoder because Hermes only ships UTF-8 `TextDecoder`
 
 ### Copies drift
 - `src/external/apps.ts` and `plugins/withExternalApps.js` must list the same Android packages.
-- `proxy/src/index.ts` and `server/src/routes.ts` must allow the same paths.
-
-There are tests for both; keep them passing and extend them when the lists change.
+  `tests/features.test.ts` compares them.
+- `src/api/playable.ts` repeats the rules of `shared/catalog.ts` in the private backend repository. No test
+  here can see the other copy: change both together, because saved progress counts playable episodes.
 
 ## 4. Reporting
 
