@@ -115,7 +115,7 @@ jobs:
           echo no | avdmanager create avd --force -d "$device" -n player -k "$image" -p "$ANDROID_AVD_HOME/player.avd"
           avdmanager list avd
           emulator -list-avds | grep -Fx player
-          emulator -avd player -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader >shots/emulator.log 2>&1 &
+          emulator -avd player -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect >shots/emulator.log 2>&1 &
           timeout 180 adb wait-for-device
           timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
           adb shell input keyevent 82
