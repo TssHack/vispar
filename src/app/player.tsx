@@ -34,6 +34,7 @@ import { pickSource, sortSources } from '@/lib/sources';
 import { alternatives, carryOver, diagnostic, recovery, shouldTryDecoder } from '@/player/recovery';
 import { attachHls, needsHls } from '@/player/hls';
 import { describeAudio, findAudio, getPlaybackChoice, rememberPlayback, type AudioChoice } from '@/player/choices';
+import { backStep } from '@/player/controls';
 import { Decoder, engineLabel, type Engine } from '@/player/engine';
 import { EngineSurface, alternative } from '@/player/EngineSurface';
 import { enterFullscreen } from '@/player/fullscreen';
@@ -677,20 +678,16 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
     poke();
   });
   useEffect(() => {
-    if (!isTV) return;
+    // A screen opened over the player has its own Back.
+    if (Platform.OS !== 'android' || !focused) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (menu) {
-        setMenu(null);
-        return true;
-      }
-      if (visible && isPlaying && !ended) {
-        setVisible(false);
-        return true;
-      }
-      return false;
+      const step = backStep({ menu: !!menu, controls: visible, playing: isPlaying, ended, isTV });
+      if (step === 'close-menu') setMenu(null);
+      else if (step === 'hide-controls') setVisible(false);
+      return step !== null;
     });
     return () => sub.remove();
-  }, [isTV, menu, visible, isPlaying, ended]);
+  }, [focused, isTV, menu, visible, isPlaying, ended]);
 
   // ---------- double-tap to seek (touch) ----------
   const lastTap = useRef<{ t: number; side: 'l' | 'r' } | null>(null);
