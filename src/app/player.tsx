@@ -16,6 +16,7 @@ import { goBack } from '@/components/DetailHeader';
 import { Focusable } from '@/components/Focusable';
 import { Icon, type IconName } from '@/components/Icon';
 import { NotFound } from '@/components/NotFound';
+import { ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { toast } from '@/components/Toast';
 import { download, playInternal } from '@/external/actions';
@@ -713,8 +714,22 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
     }, 290);
   };
 
-  const resolving = !current && type === 'serie' && sIdx !== undefined && !ctx.episode;
-  if (!current && !sources.length && !resolving) return <NotFound title="لینک پخش نامعتبر است" body="دوباره از صفحه‌ی فیلم امتحان کنید." />;
+  const resolving = !current && ctx.lookup === 'loading';
+  if (!current && ctx.lookup === 'failed') {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+        <ErrorState error={ctx.error} onRetry={ctx.retry} />
+        <Button label="بازگشت" variant="surface" onPress={goBack} />
+      </View>
+    );
+  }
+  if (!current && ctx.lookup === 'missing') {
+    return sIdx !== undefined ? (
+      <NotFound title="این قسمت پیدا نشد" body="شاید فهرست قسمت‌ها عوض شده باشد. از صفحه‌ی سریال انتخابش کنید." />
+    ) : (
+      <NotFound title="لینک پخش نامعتبر است" body="دوباره از صفحه‌ی فیلم امتحان کنید." />
+    );
+  }
 
   /** The container is the likely reason a failure happened here (MKV on iOS): say so on the error screen. */
   const containerRisk = !!current && likelyUnsupportedOn(current, appPlatform());
