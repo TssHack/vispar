@@ -13,6 +13,7 @@ import { alertBar } from '@/theme/tokens';
 import { getBootSteps, type BootStepState } from '@/update/boot';
 import { useUpdates } from '@/update/UpdateProvider';
 import { Falling } from '@/yalda/Falling';
+import { SeedBurst, SplashGreeting } from '@/yalda/Greeting';
 import { Ornaments } from '@/yalda/Ornaments';
 import { particles } from '@/yalda/particles';
 import { useStill } from '@/yalda/useStill';
@@ -189,6 +190,7 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
             </Animated.View>
           ) : (
             <>
+              {festive ? <SeedBurst /> : null}
               <Svg width={150} height={150} viewBox="0 0 100 100" style={{ position: 'absolute' }}>
                 <Defs>
                   <RadialGradient id="vg" cx="50" cy="50" r="60" gradientUnits="userSpaceOnUse">
@@ -353,6 +355,7 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
               <Text size={festive ? 18 : 14} weight={festive ? 700 : 400} color={festive ? 'accentText' : 'text2'} align="center">
                 {yalda === 'off' ? 'فیلم و سریال، هر جا و هر دستگاه' : GREETING[yalda].title}
               </Text>
+              {yalda !== 'off' ? <SplashGreeting phase={yalda} /> : null}
               <View style={{ gap: 10, marginTop: 28 }}>
                 {steps.map((step) => (
                   <StepRow key={step.id} label={step.label} state={step.state} highlight={step.highlight} />

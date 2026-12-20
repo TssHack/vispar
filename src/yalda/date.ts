@@ -6,6 +6,8 @@
 export type YaldaPhase = 'off' | 'before' | 'night' | 'after';
 
 const DAY = 86_400_000;
+/** Midnight at the start of 2 Dey 1405 in Tehran. From then on the app shows nothing of Yalda, in any year. */
+export const YALDA_ENDS = Date.UTC(2026, 11, 22, 20, 30);
 /** 1 Farvardin 1405. */
 const ANCHOR = { year: 1405, at: Date.UTC(2026, 2, 21) };
 /** Days from 1 Farvardin to 30 Azar: six months of 31 days, then 89 days of autumn. */
@@ -25,6 +27,7 @@ export function yaldaDay(gregorianYear: number): number {
 
 /** Where `now` falls, by the device's own clock: 28 Azar until the end of 1 Dey. */
 export function yaldaPhase(now: Date): YaldaPhase {
+  if (now.getTime() >= YALDA_ENDS) return 'off';
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   const days = Math.round((today - yaldaDay(now.getFullYear())) / DAY);
   if (days < -2 || days > 1) return 'off';
