@@ -29,7 +29,7 @@
     "electronLanguages": ["fa", "en-US"],
     "directories": { "output": "../release", "buildResources": "build" },
     "asarUnpack": ["node_modules/electron-libmpv/build/Release/**"],
-    "files": ["main.js", "preload.js", "mpv.js", "package.json", "build/icon.png"],
+    "files": ["main.js", "preload.js", "keys.js", "mpv.js", "package.json", "build/icon.png"],
     "extraResources": [
       {
         "from": "../dist",
