@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, View } from 'react-native';
+import { AccessibilityInfo, Animated, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { afterFade } from '@/lib/toastState';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { Icon, type IconName } from './Icon';
@@ -32,9 +33,11 @@ export function ToastHost() {
 
   useEffect(() => {
     if (!msg) return;
+    // VoiceOver does not know live regions; elsewhere `accessibilityLiveRegion` below reads it out.
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(msg.text);
     Animated.timing(opacity, { toValue: 1, duration: 160, useNativeDriver: false }).start();
     const t = setTimeout(() => {
-      Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: false }).start(() => setMsg(null));
+      Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: false }).start(() => setMsg((shown) => afterFade(shown, msg)));
     }, msg.ms);
     return () => clearTimeout(t);
   }, [msg, opacity]);
