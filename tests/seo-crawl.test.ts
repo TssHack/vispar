@@ -1,5 +1,5 @@
-import { execFile } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFile, spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
@@ -48,6 +48,29 @@ describe('how much of the catalogue a web build reads', () => {
     } finally {
       server.close();
       rmSync(root, { recursive: true, force: true });
+    }
+  }, 20_000);
+});
+
+describe('when the website is built', () => {
+  it('is skipped unless the version file changed', () => {
+    const { ignoreCommand } = JSON.parse(readFileSync('vercel.json', 'utf8'));
+    const repo = mkdtempSync(join(tmpdir(), 'vispar-deploy-'));
+    const run = (command: string) => spawnSync(command, { cwd: repo, shell: true, encoding: 'utf8' }).status;
+    const commit = (file: string, text: string) => {
+      writeFileSync(join(repo, file), text);
+      expect(run('git add -A && git -c user.name=t -c user.email=t@t.test commit -qm x')).toBe(0);
+    };
+    try {
+      expect(run('git init -q')).toBe(0);
+      commit('app.json', '1');
+      commit('other.txt', 'a');
+      // Vercel skips the build when the command succeeds.
+      expect(run(ignoreCommand)).toBe(0);
+      commit('app.json', '2');
+      expect(run(ignoreCommand)).toBe(1);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
     }
   }, 20_000);
 });
