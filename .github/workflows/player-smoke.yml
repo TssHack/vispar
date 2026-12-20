@@ -64,7 +64,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ANDROID: ${{ inputs.android || '50599433952' }}
-          IOS: ${{ inputs.ios || '50461481767' }}
+          IOS: ${{ inputs.ios || '50599437983' }}
         run: |
           mkdir -p shots
           run="$ANDROID"
@@ -93,7 +93,9 @@ jobs:
           fi
           echo "Installing $image"
           sdkmanager --install "emulator" "$image" >/dev/null
-          echo no | avdmanager create avd --force -n player -k "$image" -p "$ANDROID_AVD_HOME/player.avd"
+          device=pixel_6
+          if [[ "$DEVICE" == tv ]]; then device=tv_1080p; fi
+          echo no | avdmanager create avd --force -d "$device" -n player -k "$image" -p "$ANDROID_AVD_HOME/player.avd"
           avdmanager list avd
           emulator -list-avds | grep -Fx player
           emulator -avd player -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader >shots/emulator.log 2>&1 &

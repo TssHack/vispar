@@ -1,6 +1,7 @@
 """Exercise a release APK on a clean emulator with UI Automator and D-pad events."""
 import os
 import re
+import struct
 import subprocess
 import time
 import xml.etree.ElementTree as ET
@@ -13,7 +14,16 @@ def shell(*args):
     return adb('shell', *args).decode().strip()
 
 def screen(name):
-    Path(f'shots/{name}.png').write_bytes(adb('exec-out', 'screencap', '-p'))
+    data = adb('exec-out', 'screencap', '-p')
+    Path(f'shots/{name}.png').write_bytes(data)
+    return struct.unpack('>II', data[16:24])
+
+def pause():
+    if tv:
+        shell('input keyevent KEYCODE_DPAD_CENTER')
+    else:
+        shell(f'input tap {width//5} {height//2}; sleep 0.65; input tap {width//2} {height//2}')
+    time.sleep(1)
 
 def nodes():
     shell('uiautomator dump /sdcard/window.xml >/dev/null')
@@ -42,7 +52,7 @@ def wait(*options, timeout=50):
         elif any('Smoke' in label(i) for i in items):
             print([label(i) for i in items if label(i)], flush=True)
         else:
-            shell('input keyevent KEYCODE_DPAD_CENTER' if tv else 'input tap 330 540; sleep 0.6; input tap 1080 540')
+            pause()
     raise AssertionError(options)
 
 tv = os.environ['DEVICE'] == 'tv'
@@ -50,11 +60,11 @@ if not tv:
     shell('wm size 1080x2160')
     shell('wm density 320')
 try:
-    shell("am start -W -a android.intent.action.VIEW -d 'vispar://player?title=Smoke&url=https%3A%2F%2Ftest-streams.mux.dev%2Fx36xhzz%2Fx36xhzz.m3u8' com.fazli.vispar")
+    print(shell("am start -W -a android.intent.action.VIEW -d 'vispar://player?title=Smoke&url=https%3A%2F%2Ftest-streams.mux.dev%2Fx36xhzz%2Fx36xhzz.m3u8' -n com.fazli.vispar/.MainActivity"))
     # Pause before querying accessibility. UI Automator can take longer than the overlay timeout.
     time.sleep(17)
-    screen('start')
-    shell('input keyevent KEYCODE_DPAD_CENTER' if tv else 'input tap 330 540; sleep 0.6; input tap 1080 540')
+    width, height = screen('start')
+    pause()
     switch = wait('تغییر موتور به VLC', 'پخش با VLC', timeout=95)
     screen('system')
     tap(switch)
@@ -65,10 +75,7 @@ try:
         tap(play)
     time.sleep(9)
     screen('vlc')
-    if tv:
-        shell('input keyevent KEYCODE_DPAD_CENTER')
-    else:
-        shell('input tap 330 540; sleep 0.6; input tap 1080 540')
+    pause()
     wait('پخش', timeout=15)
     back = wait('تغییر موتور به پلیر ویسپار')
     screen('paused')
