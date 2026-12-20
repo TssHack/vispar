@@ -3,8 +3,9 @@ import { ScrollView, View } from 'react-native';
 
 import { posterPageMeta, usePageMeta } from '@/lib/pageMeta';
 import { usePoster } from '@/api/hooks';
+import { detailState } from '@/api/lookup';
 import { Button } from '@/components/Button';
-import { DetailHeader, DetailLoading } from '@/components/DetailHeader';
+import { DetailError, DetailHeader, DetailLoading } from '@/components/DetailHeader';
 import { useStatusScrim } from '@/components/StatusScrim';
 import { DetailTopNav } from '@/components/DetailHeader';
 import { NotFound } from '@/components/NotFound';
@@ -49,7 +50,9 @@ export default function MovieScreen() {
   const movie = q.data;
   usePageMeta(posterPageMeta(movie, 'movie'));
 
-  if (q.isLoading) return <DetailLoading />;
+  const state = detailState(q);
+  if (state === 'loading') return <DetailLoading />;
+  if (state === 'error') return <DetailError error={q.error} onRetry={() => void q.refetch()} />;
   if (!movie) return <NotFound />;
 
   const ctx: PlayContext = { type: 'movie', id: movie.id, title: movie.title };
