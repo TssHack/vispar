@@ -29,6 +29,8 @@ jobs:
         env:
           EXPO_PUBLIC_API_BASE: ${{ secrets.EXPO_PUBLIC_API_BASE }}
           EXPO_PUBLIC_API_KEY: ${{ secrets.EXPO_PUBLIC_API_KEY }}
+          # The app renders its own pages: no need to read the catalogue and pack a file for every title.
+          SEO_MAX_PAGES: '0'
       - name: Install Linux packaging tools
         if: runner.os == 'Linux'
         # rpmbuild for the Fedora .rpm, bsdtar for the Arch .pacman (both built through fpm).
