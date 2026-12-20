@@ -86,5 +86,5 @@ If iOS says **Untrusted Developer**: **Settings → General → VPN & Device Man
 
 ## Known limits of the iOS build
 
-- Matroska (`.mkv`) files do not play in the built-in player on iOS (`AVPlayer` has no MKV support). Use *Play with…* and pick VLC, Infuse or nPlayer.
+- Matroska (`.mkv`) files do not play in the built-in player on iOS (`AVPlayer` has no MKV support). The app then tries its embedded VLC engine, which you can also pick under *Settings → Player*. *Play with…* still hands the file to VLC, Infuse or nPlayer.
 - The app has not yet been launched on a device by the maintainers: report what you see.
