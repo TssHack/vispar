@@ -1,0 +1,78 @@
+name: Test player builds
+on:
+  workflow_dispatch:
+    inputs:
+      android:
+        description: Android build run ID
+        required: true
+      ios:
+        description: iOS build run ID
+        required: true
+  push:
+    branches: [feat/player-engines]
+    paths: ['e2e/player/**', '.github/workflows/player-smoke.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  playback:
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [mobile, tv, ios]
+    runs-on: ${{ matrix.device == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    env:
+      DEVICE: ${{ matrix.device }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download the requested build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANDROID: ${{ inputs.android || '50599433952' }}
+          IOS: ${{ inputs.ios || '50599437983' }}
+        run: |
+          mkdir -p shots
+          run="$ANDROID"
+          artifact="vispar-$DEVICE-x86_64-apk"
+          if [[ "$DEVICE" == ios ]]; then run="$IOS"; artifact=vispar-ios; fi
+          echo "Testing $artifact from $run"
+          for i in {1..100}; do
+            if gh run download "$run" -n "$artifact" -D build; then exit 0; fi
+            sleep 15
+          done
+          exit 1
+      - name: Start Android and exercise playback
+        if: matrix.device != 'ios'
+        run: |
+          sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          target=default
+          if [[ "$DEVICE" == tv ]]; then target=android-tv; fi
+          image="system-images;android-33;$target;x86_64"
+          sdkmanager --install "emulator" "$image" >/dev/null
+          echo no | avdmanager create avd -n player -k "$image"
+          emulator -avd player -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect >shots/emulator.log 2>&1 &
+          timeout 180 adb wait-for-device
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb shell input keyevent 82
+          adb install -g build/*.apk
+          python3 e2e/player/android.py
+      - name: Test VLC on iPad
+        if: matrix.device == 'ios'
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
+        run: |
+          ditto -x -k build/*simulator.zip build
+          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print([d["udid"] for k,v in json.load(sys.stdin)["devices"].items() if "iOS" in k for d in v if d["name"].startswith("iPad")][-1])')
+          xcrun simctl boot "$udid"
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" build/Vispar.app
+          "$HOME/.maestro/bin/maestro" --device "$udid" test e2e/player/ios.yaml --test-output-dir shots
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: player-${{ matrix.device }}
+          path: shots
+          retention-days: 5
