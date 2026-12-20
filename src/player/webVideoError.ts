@@ -10,6 +10,8 @@
 
 import { describeWebMediaError } from '@/lib/playbackError';
 
+import { desktopFileProblem } from './fileProblem';
+
 export type WebVideoLike = {
   error?: { code?: number; message?: string } | null;
   readyState?: number;
@@ -26,18 +28,32 @@ export type ObserveWebVideoOptions = {
   pollMs?: number;
   /** Consecutive polls with `NETWORK_NO_SOURCE` (3) and a non-empty `src` before reporting error. */
   noSourceTicks?: number;
+  /** Finds out why a file did not open, where that is possible. Null keeps the browser's own error. */
+  findProblem?: (src: string) => Promise<string | null>;
 };
 
 const NETWORK_NO_SOURCE = 3;
 
-export function observeWebVideoError({ getVideo, onError, pollMs = 400, noSourceTicks = 5 }: ObserveWebVideoOptions): () => void {
+export function observeWebVideoError({ getVideo, onError, pollMs = 400, noSourceTicks = 5, findProblem = desktopFileProblem }: ObserveWebVideoOptions): () => void {
   let attached: WebVideoLike | null = null;
   let noSourceCount = 0;
   let stopped = false;
+  let asked: { src: string; answer?: string } | null = null;
 
   const report = (video: WebVideoLike) => {
     const msg = describeWebMediaError(video.error) ?? 'MEDIA_ERR_SRC_NOT_SUPPORTED';
-    onError(msg);
+    const src = video.getAttribute?.('src');
+    if (!findProblem || !src || !msg.startsWith('MEDIA_ERR_SRC_NOT_SUPPORTED')) return onError(msg);
+    if (asked?.src === src) {
+      if (asked.answer) onError(asked.answer);
+      return;
+    }
+    const mine: { src: string; answer?: string } = { src };
+    asked = mine;
+    void findProblem(src).then((problem) => {
+      mine.answer = problem ?? msg;
+      if (!stopped && asked === mine) onError(mine.answer);
+    });
   };
 
   const handleError = () => {
@@ -48,6 +64,7 @@ export function observeWebVideoError({ getVideo, onError, pollMs = 400, noSource
   const handleReady = () => {
     if (stopped) return;
     noSourceCount = 0;
+    asked = null;
     onError(null);
   };
 
@@ -86,9 +103,7 @@ export function observeWebVideoError({ getVideo, onError, pollMs = 400, noSource
 
     if (video.networkState === NETWORK_NO_SOURCE && video.getAttribute?.('src')) {
       noSourceCount += 1;
-      if (noSourceCount >= noSourceTicks) {
-        onError('MEDIA_ERR_SRC_NOT_SUPPORTED');
-      }
+      if (noSourceCount >= noSourceTicks) report(video);
     } else {
       noSourceCount = 0;
     }
