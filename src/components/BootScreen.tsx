@@ -1,13 +1,15 @@
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, Animated, Easing, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { repoUrl } from '@/config';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { faVersion } from '@/lib/format';
+import { openLink } from '@/lib/openLink';
 import { usePhase, type NetStatus } from '@/net/connectivity';
 import { useTheme } from '@/theme/ThemeProvider';
+import { alertBar } from '@/theme/tokens';
 import { getBootSteps, type BootStepState } from '@/update/boot';
 import { useUpdates } from '@/update/UpdateProvider';
 import { Falling } from '@/yalda/Falling';
@@ -17,6 +19,7 @@ import { useStill } from '@/yalda/useStill';
 import { GREETING } from '@/yalda/text';
 
 import { Button } from './Button';
+import { Focusable } from './Focusable';
 import { Icon } from './Icon';
 import { Text } from './Text';
 
@@ -309,7 +312,7 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
                     label="مشاهده‌ی نسخه‌ها در گیت‌هاب"
                     icon="github"
                     variant="ghost"
-                    onPress={() => void Linking.openURL(`${repoUrl}/releases/latest`)}
+                    onPress={() => void openLink(`${repoUrl}/releases/latest`)}
                   />
                 </View>
               ) : null}
@@ -372,23 +375,30 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
   );
 }
 
-/** Slim strip shown over the app when the connection drops after launch. */
+/**
+ * Slim strip above the app when the connection drops after launch. It takes its own space: laid over the
+ * page it covered the Back button and the buttons of the header.
+ */
 export function OfflineBanner({ status, onRetry }: { status: NetStatus; onRetry: () => void }) {
-  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  if (status === 'online' || status === 'checking') return null;
   return (
     <View
       accessibilityRole="alert"
-      style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 6, paddingBottom: 8, paddingHorizontal: 16, backgroundColor: colors.danger, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}
+      style={{ paddingTop: insets.top + (Platform.isTV ? 12 : 4), paddingBottom: 4, paddingHorizontal: 16, backgroundColor: alertBar.bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}
     >
-      <Icon name="wifiOff" size={16} color="#fff" />
-      <Text size={12} weight={700} color="#fff">
-        {status === 'offline' ? 'اینترنت قطع است' : 'سرور در دسترس نیست'}
+      <Icon name="wifiOff" size={16} color={alertBar.fg} />
+      <Text size={13} weight={700} color={alertBar.fg}>
+        {status === 'checking' ? 'در حال بررسی اتصال…' : status === 'server' ? 'سرور در دسترس نیست' : 'اینترنت قطع است'}
       </Text>
-      <Text size={12} weight={800} color="#fff" onPress={onRetry} accessibilityRole="button" style={{ textDecorationLine: 'underline' }}>
-        تلاش دوباره
-      </Text>
+      <Focusable onPress={onRetry} accessibilityRole="button" accessibilityLabel="تلاش دوباره" ring={false}>
+        {({ focused }) => (
+          <View style={{ minHeight: 40, paddingHorizontal: 12, borderRadius: 12, justifyContent: 'center', backgroundColor: focused ? alertBar.fg : 'transparent' }}>
+            <Text size={13} weight={800} color={focused ? alertBar.bg : alertBar.fg} style={{ textDecorationLine: 'underline' }}>
+              تلاش دوباره
+            </Text>
+          </View>
+        )}
+      </Focusable>
     </View>
   );
 }

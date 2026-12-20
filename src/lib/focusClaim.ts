@@ -1,10 +1,12 @@
 import { useRef } from 'react';
 
 export type FocusClaim = {
-  /** True while the item at `index` should ask for focus: the first item, until anything in the group was focused. */
+  /** True while the item at `index` should ask for focus: at first the first item, until anything in the group was focused. */
   prefer: (index: number) => boolean;
   /** Call when any item in the group gains focus. */
   claim: () => void;
+  /** The item at `index` asks next, once, when it appears: for when the focused view is about to go away. */
+  handTo: (index: number) => void;
 };
 
 /**
@@ -16,11 +18,14 @@ export type FocusClaim = {
  * scrolling. With a claim, the first item asks only until the group has been focused once.
  */
 export function createFocusClaim(enabled: boolean): FocusClaim {
-  let claimed = false;
+  let next: number | null = 0;
   return {
-    prefer: (index) => enabled && !claimed && index === 0,
+    prefer: (index) => enabled && index === next,
     claim: () => {
-      claimed = true;
+      next = null;
+    },
+    handTo: (index) => {
+      next = index;
     },
   };
 }

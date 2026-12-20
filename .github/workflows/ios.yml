@@ -13,6 +13,11 @@ on:
         description: Release tag to attach the files to (leave empty to only keep them as artifacts)
         required: false
         type: string
+      files:
+        description: What to build. The player checks need the Simulator app (checks).
+        type: choice
+        options: [release, checks, both]
+        default: release
   push:
     tags: ['v*']
   pull_request:
@@ -47,7 +52,9 @@ jobs:
           xcodebuild -version
           xcodebuild -list -workspace "$WS" | head -30
 
+      # For the checks only. A tag builds what is released and nothing else.
       - name: Build for the iOS Simulator (arm64 + x86_64)
+        if: inputs.files == 'checks' || inputs.files == 'both'
         # Only the steps that bundle the app see these, and builds of pull requests go without.
         env:
           EXPO_PUBLIC_API_BASE: ${{ github.event_name != 'pull_request' && secrets.EXPO_PUBLIC_API_BASE || '' }}
@@ -60,6 +67,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tail -n 40
 
       - name: Build for devices (iPhone and iPad), unsigned
+        if: inputs.files != 'checks'
         # Only the steps that bundle the app see these, and builds of pull requests go without.
         env:
           EXPO_PUBLIC_API_BASE: ${{ github.event_name != 'pull_request' && secrets.EXPO_PUBLIC_API_BASE || '' }}
@@ -75,31 +83,27 @@ jobs:
         run: |
           VERSION="${{ steps.proj.outputs.version }}"
           mkdir -p out
-          SIM_APP=$(find build/sim/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
-          DEV_APP=$(find build/device/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
-          echo "simulator app: $SIM_APP"
-          echo "device app:    $DEV_APP"
-
           # The generated product is named after the transliterated app name ("wyspar.app"), so it is
           # renamed to Vispar.app for the files people download and for the install instructions.
-          rm -rf stage && mkdir -p stage/sim stage/Payload
-          cp -R "$SIM_APP" stage/sim/Vispar.app
-          cp -R "$DEV_APP" stage/Payload/Vispar.app
+          app() { find "build/$1/Build/Products" -maxdepth 2 -name '*.app' 2>/dev/null | head -1; }
+          SIM_APP=$(app sim)
+          DEV_APP=$(app device)
 
-          # Simulator: the .app zipped (ditto keeps symlinks and permissions).
-          (cd stage/sim && ditto -c -k --sequesterRsrc --keepParent Vispar.app "../../out/Vispar-${VERSION}-ios-simulator.zip")
-
-          # Device: an IPA is a zip with Payload/<name>.app inside.
-          (cd stage && zip -qry "../out/Vispar-${VERSION}-ios-unsigned.ipa" Payload)
-
-          echo "--- device app Info.plist"
-          plutil -p "$DEV_APP/Info.plist" | grep -E "CFBundleIdentifier|CFBundleShortVersionString|UIDeviceFamily|MinimumOSVersion|CFBundleExecutable" -A2 | head -20
-          echo "--- architectures"
-          lipo -info "$SIM_APP/$(plutil -extract CFBundleExecutable raw "$SIM_APP/Info.plist")"
-          lipo -info "$DEV_APP/$(plutil -extract CFBundleExecutable raw "$DEV_APP/Info.plist")"
-          echo "--- archive layout"
-          unzip -l "out/Vispar-${VERSION}-ios-unsigned.ipa" | grep -E "Payload/Vispar.app/(Info.plist|main.jsbundle)"
-          unzip -l "out/Vispar-${VERSION}-ios-simulator.zip" | grep -E "Vispar.app/(Info.plist|main.jsbundle)"
+          if [ -n "$SIM_APP" ]; then
+            # The .app zipped (ditto keeps symlinks and permissions).
+            mkdir -p stage/sim && cp -R "$SIM_APP" stage/sim/Vispar.app
+            (cd stage/sim && ditto -c -k --sequesterRsrc --keepParent Vispar.app "../../out/Vispar-${VERSION}-ios-simulator.zip")
+            lipo -info "$SIM_APP/$(plutil -extract CFBundleExecutable raw "$SIM_APP/Info.plist")"
+            unzip -l "out/Vispar-${VERSION}-ios-simulator.zip" | grep -E "Vispar.app/(Info.plist|main.jsbundle)"
+          fi
+          if [ -n "$DEV_APP" ]; then
+            # An IPA is a zip with Payload/<name>.app inside.
+            mkdir -p stage/Payload && cp -R "$DEV_APP" stage/Payload/Vispar.app
+            (cd stage && zip -qry "../out/Vispar-${VERSION}-ios-unsigned.ipa" Payload)
+            plutil -p "$DEV_APP/Info.plist" | grep -E "CFBundleIdentifier|CFBundleShortVersionString|UIDeviceFamily|MinimumOSVersion|CFBundleExecutable" -A2 | head -20
+            lipo -info "$DEV_APP/$(plutil -extract CFBundleExecutable raw "$DEV_APP/Info.plist")"
+            unzip -l "out/Vispar-${VERSION}-ios-unsigned.ipa" | grep -E "Payload/Vispar.app/(Info.plist|main.jsbundle)"
+          fi
           ls -la out
 
       - uses: actions/upload-artifact@v7

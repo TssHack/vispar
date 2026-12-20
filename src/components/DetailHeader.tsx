@@ -6,9 +6,10 @@ import { ActivityIndicator, Platform, Share, StyleSheet, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { knownPosters } from '@/api/hooks';
-import type { Poster } from '@/api/types';
+import type { ContentType, Poster } from '@/api/types';
 import { useLayout } from '@/hooks/useLayout';
 import { toggleFavorite, useIsFavorite } from '@/library/store';
+import { genreRoute } from '@/lib/catalogRoutes';
 import { faNum, faScore, faYear, joinMeta } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
@@ -20,6 +21,7 @@ import { Button } from './Button';
 import { Focusable } from './Focusable';
 import { Icon } from './Icon';
 import { Rail } from './Rail';
+import { ErrorState } from './States';
 import { Text } from './Text';
 import { toast } from './Toast';
 
@@ -70,18 +72,37 @@ export function BackButton() {
   );
 }
 
-/** Loading state of a movie or series page: a spinner, with the top bar and back button already in place. */
-export function DetailLoading() {
+/** A movie or series page without its title yet: the top bar and back button are already in place. */
+function DetailPlaceholder({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
   const { isWeb, isWide } = useLayout();
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {isWeb && isWide ? <TopNav /> : null}
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={colors.accent} />
+        {children}
         <BackButton />
       </View>
     </View>
+  );
+}
+
+/** Loading state of a movie or series page. */
+export function DetailLoading() {
+  const { colors } = useTheme();
+  return (
+    <DetailPlaceholder>
+      <ActivityIndicator color={colors.accent} />
+    </DetailPlaceholder>
+  );
+}
+
+/** The title could not be fetched, which is not the same as a title that does not exist. */
+export function DetailError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  return (
+    <DetailPlaceholder>
+      <ErrorState error={error} onRetry={onRetry} />
+    </DetailPlaceholder>
   );
 }
 
@@ -194,7 +215,7 @@ export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
           </View>
         ) : null}
       </View>
-      {big && genres.length ? <GenreChips genres={genres.map((g) => g.title)} /> : null}
+      {big && genres.length ? <GenreChips type={poster.type} genres={genres.map((g) => g.title)} /> : null}
     </View>
   );
 
@@ -269,7 +290,7 @@ export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
           )}
         </View>
 
-        {!big && genres.length ? <GenreChips genres={genres.map((g) => g.title)} /> : null}
+        {!big && genres.length ? <GenreChips type={poster.type} genres={genres.map((g) => g.title)} /> : null}
         {!big ? actionRow : null}
         {/* On wide screens too the story starts under the poster and uses the page's full width,
             instead of being squeezed into the column beside the poster. */}
@@ -286,14 +307,14 @@ export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
   );
 }
 
-function GenreChips({ genres }: { genres: string[] }) {
+function GenreChips({ type, genres }: { type: ContentType; genres: string[] }) {
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {genres.map((g) => (
         <Focusable
           key={g}
-          onPress={() => router.navigate({ pathname: '/movies', params: { genre: g } })}
+          onPress={() => router.navigate(genreRoute(type, g))}
           accessibilityRole="link"
           accessibilityLabel={`ژانر ${g}`}
           ringRadius={999}

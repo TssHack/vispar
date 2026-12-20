@@ -10,6 +10,7 @@ import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { toggleFavorite, useIsFavorite } from '@/library/store';
 import { parseDescription } from '@/lib/description';
 import { faNum, faYear, joinMeta } from '@/lib/format';
+import { keepSlide, toSlide } from '@/lib/keepPlace';
 import { appPlatform } from '@/lib/platform';
 import { pickSource } from '@/lib/sources';
 import { getSettings, useSetting } from '@/settings/store';
@@ -77,12 +78,18 @@ function HeroSlide({ poster, preferredFocus }: { poster: Poster; preferredFocus?
 }
 
 /** Featured slider: auto-advances (unless reduced motion), swipeable, with dots. */
-export function HeroCarousel({ items, loading, preferredFocus }: { items: Poster[]; loading?: boolean; preferredFocus?: boolean }) {
+export function HeroCarousel({ items: latest, loading, preferredFocus }: { items: Poster[]; loading?: boolean; preferredFocus?: boolean }) {
   const { colors } = useTheme();
   const { isWide, isTV, gutter, width, height: winH } = useLayout();
   const reduceMotion = useReducedMotion();
   const heroAuto = useSetting('heroAuto');
-  const [index, setIndex] = useState(0);
+  const [slides, setSlides] = useState({ items: latest, index: 0, latest, loading });
+  if (slides.latest !== latest || slides.loading !== loading) {
+    // Until the movies are in, the slides are still being put together and the first one is not chosen yet.
+    setSlides({ ...(slides.loading ? { items: latest, index: slides.index, latest } : keepSlide(slides, latest)), loading });
+  }
+  const { items, index } = slides;
+  const setIndex = (n: number) => setSlides((s) => ({ ...toSlide(s, n), loading: s.loading }));
   const [paused, setPaused] = useState(false);
   const fade = useRef(new Animated.Value(1)).current;
   const height = isTV ? tvHeroHeight(winH) : isWide ? Math.min(Math.max(620, winH * 0.56), Math.max(460, width * 0.38)) : Math.min(width >= 600 ? 440 : 400, Math.max(300, Math.round(winH * 0.82)));

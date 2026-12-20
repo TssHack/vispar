@@ -100,6 +100,9 @@ export function withAccent(base: Palette, theme: ThemeName, spec: AccentSpec): P
   };
 }
 
+/** The strip that says the connection dropped: the same in both themes, readable on its own (6.5:1). */
+export const alertBar = { bg: '#B3261E', fg: '#FFFFFF' };
+
 /** Imagery (hero, posters) always sits on a dark scrim regardless of theme. */
 export const cinema = {
   scrim: '#08080C',

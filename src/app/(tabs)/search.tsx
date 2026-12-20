@@ -19,17 +19,17 @@ type Filter = 'all' | 'movie' | 'serie';
 export default function Search() {
   const { colors } = useTheme();
   const { isTV } = useLayout();
-  const params = useLocalSearchParams<{ q?: string }>();
+  const params = useLocalSearchParams<{ q?: string; at?: string }>();
   // Result pages are not canonical content.
   usePageMeta({ title: 'جستجو', path: null });
   const [query, setQuery] = useState(params.q ?? '');
   const [filter, setFilter] = useState<Filter>('all');
-  const search = useSearch(query);
+  const { search, waiting } = useSearch(query);
   const recent = recentStore.use((l) => l);
 
   useEffect(() => {
     if (params.q !== undefined) setQuery(params.q);
-  }, [params.q]);
+  }, [params.q, params.at]);
 
   // Remember a search once it has sat still and found something, so half-typed words never land in the list.
   useEffect(() => {
@@ -124,7 +124,7 @@ export default function Search() {
       title="جستجو"
       header={header}
       items={ready ? items : []}
-      loading={ready && search.isLoading}
+      loading={waiting}
       error={search.error}
       onRefresh={() => search.refetch()}
       showType
