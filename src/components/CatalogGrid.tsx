@@ -18,6 +18,8 @@ type Props = {
   error: unknown;
   refreshing?: boolean;
   onRefresh?: () => void;
+  /** Used by the error state; a full refresh when not given. */
+  onRetry?: () => void;
   onEndReached?: () => void;
   loadingMore?: boolean;
   header?: React.ReactNode;
@@ -35,6 +37,7 @@ export function CatalogGrid({
   error,
   refreshing,
   onRefresh,
+  onRetry = onRefresh,
   onEndReached,
   loadingMore,
   header,
@@ -90,7 +93,7 @@ export function CatalogGrid({
       }}
       ListHeaderComponent={Header}
       ListEmptyComponent={
-        loading ? skeleton : error ? <ErrorState error={error} onRetry={onRefresh} /> : empty ?? <EmptyState title={emptyTitle} />
+        loading ? skeleton : error ? <ErrorState error={error} onRetry={onRetry} /> : empty ?? <EmptyState title={emptyTitle} />
       }
       ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 24 }} /> : undefined}
       renderItem={({ item, index }) => (

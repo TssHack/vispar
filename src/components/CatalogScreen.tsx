@@ -34,6 +34,7 @@ export function CatalogScreen({ type, title }: { type: ContentType; title: strin
         error={q.error}
         refreshing={q.isRefetching && !q.isFetchingNextPage}
         onRefresh={() => q.refetch()}
+        onRetry={c.retry}
         loadingMore={q.isFetchingNextPage}
         onEndReached={c.loadMore}
         empty={
