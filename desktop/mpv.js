@@ -74,8 +74,9 @@ function registerMpv(win, sharedTexture, createPlayer = options => new (require(
       if (current === session && !wc.isDestroyed()) wc.send('mpv:event', id, data);
     };
     try {
+      const libmpvPath = libraryPath();
       const player = createPlayer({
-        libmpvPath: libraryPath(),
+        libmpvPath,
         onEvent(event) {
           if (current !== session || event.type === 'log-message') return;
           const { type, name, value, reason } = event;
@@ -124,6 +125,10 @@ function registerMpv(win, sharedTexture, createPlayer = options => new (require(
       player.property('pause', true);
       player.property('keep-open', 'yes');
       player.property('ytdl', false);
+      if (process.platform === 'win32') {
+        const roots = path.join(path.dirname(libmpvPath), 'roots.pem');
+        if (fs.existsSync(roots)) player.property('tls-ca-file', roots);
+      }
       for (const name of ['duration', 'time-pos', 'demuxer-cache-duration']) player.observeProperty(name, 'double');
       for (const name of ['pause', 'paused-for-cache', 'eof-reached']) player.observeProperty(name, 'flag');
       player.observeProperty('track-list', 'node');

@@ -38,7 +38,12 @@
       }
     ],
     "artifactName": "Vispar-${version}-${os}-${arch}.${ext}",
-    "win": { "extraResources": [{ "from": "../.zwork/mpv/libmpv-2.dll", "to": "libmpv-2.dll" }], "target": ["nsis", "portable"],
+    "win": {
+      "extraResources": [
+        { "from": "../.zwork/mpv/libmpv-2.dll", "to": "libmpv-2.dll" },
+        { "from": "../.zwork/mpv/roots.pem", "to": "roots.pem" }
+      ],
+      "target": ["nsis", "portable"],
       "artifactName": "Vispar-${version}-win-${arch}.${ext}", "icon": "build/icon.png" },
     "portable": { "artifactName": "Vispar-${version}-win-portable.${ext}" },
     "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
