@@ -4,12 +4,23 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-21
+
 ### Added
 
-- **Yalda night** ([#144](https://github.com/TssHack/vispar/issues/144)). From 28 Azar until the end of 1 Dey the app wears pomegranate colours in both themes, with a Yalda greeting on the splash and home screens, a verse of Hafez on request, and a row of animated and family titles. Your own theme and colour come back by themselves afterwards, and Settings has a switch to turn it off at once.
+- **Yalda night** ([#144](https://github.com/TssHack/vispar/issues/144)). From 28 Azar until the end of 1 Dey the app wears pomegranate colours in both themes, with a Yalda greeting on the splash and home screens, a verse of Hafez on request, and a row of animated and family titles. Snow falls over the home screen and pomegranates swing on the splash screen, unless motion is reduced. Your own theme and colour come back by themselves afterwards, and Settings has a switch to turn it off at once.
+- **VLC and mpv inside the player** ([#138](https://github.com/TssHack/vispar/pull/138)). Android, Android TV and iOS can play with VLC, and the desktop app with mpv, without leaving Vispar. In the automatic mode the second engine is tried when the system player cannot read a file.
+- **The player remembers the sound and the speed** ([#147](https://github.com/TssHack/vispar/issues/147)). The chosen audio language stays after a change of quality or engine and for every episode of a series. A series keeps its speed too.
+- **New player controls** ([#138](https://github.com/TssHack/vispar/pull/138)), laid out for phones, wide screens and TV remotes.
+
+### Changed
+
+- **The catalogue has a reserve** ([#153](https://github.com/TssHack/vispar/issues/153)). When one server does not give a usable answer, the installed apps ask another one.
+- **Failed streams recover** ([#136](https://github.com/TssHack/vispar/pull/136)). The player tries the connection again and then a lower quality, and keeps the position, sound and speed.
 
 ### Fixed
 
+- **Picture-in-picture on Android no longer depends on how the app started** ([#138](https://github.com/TssHack/vispar/pull/138)). On some launches it never worked until the app was restarted.
 - **The end screen no longer covers a film that is playing** ([#142](https://github.com/TssHack/vispar/issues/142)). Pressing play or seeking after the end closes the end screen and stops the next-episode countdown.
 - **Fullscreen works in Safari on iPhone** ([#142](https://github.com/TssHack/vispar/issues/142)), where only the video itself may fill the screen.
 
