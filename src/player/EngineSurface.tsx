@@ -7,6 +7,7 @@ import type { Engine, SurfaceProps } from './engine';
 // Older OTA runtimes and Expo Go do not include the native view.
 export const alternative: Engine | null = requireOptionalNativeModule('ExpoLibVlcPlayer') ? 'vlc' : null;
 const Vlc = alternative ? (require('expo-libvlc-player') as typeof import('expo-libvlc-player')).LibVlcPlayerView : null;
+const androidOptions = ['--codec=avcodec,all', '--avcodec-hw=none', '--vout=android_display', '--verbose=2'];
 
 export function EngineSurface({ player, url, fit, startPaused = false, startTime = 0, muted = false }: SurfaceProps) {
   const ref = useRef<LibVlcPlayerViewRef>(null);
@@ -42,6 +43,7 @@ export function EngineSurface({ player, url, fit, startPaused = false, startTime
   if (!Vlc) return null;
   return (
     <Vlc ref={ref} style={{ width: '100%', height: '100%' }} source={url} contentFit={fit}
+      options={Platform.OS === 'android' ? androidOptions : undefined}
       autoplay startTime={Platform.OS === 'android' ? 0 : Math.round(startTime * 1000)}
       {...props} mute={silent || (props.mute ?? muted)}
       onLengthChanged={({ value }) => {

@@ -129,6 +129,9 @@ finally:
     screen('last')
     Path('shots/crash.log').write_bytes(adb('logcat', '-b', 'crash', '-d'))
     Path('shots/player.log').write_bytes(adb('logcat', '-d', 'ReactNativeJS:W', 'VLC:V', '*:S'))
+    details = Path('shots/player.log').read_text(errors='replace').splitlines()
+    for line in [line for line in details if re.search('video output|vout|decoder module|display module|deadlock|failed to create', line, re.I)][-20:]:
+        print(line[:200])
     for image_path in Path('shots').glob('*.png'):
         with Image.open(image_path) as shot:
             shot.thumbnail((840, 480))
