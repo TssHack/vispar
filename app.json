@@ -107,6 +107,7 @@
       ],
       "expo-libvlc-player",
       "./plugins/withExternalApps.js",
+      "./plugins/withLivePictureInPictureActivity.js",
       [
         "expo-screen-orientation",
         {

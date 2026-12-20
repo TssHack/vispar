@@ -701,7 +701,7 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
           startPaused={!active || attempt?.playing === false} startTime={attempt?.position} muted={attempt?.muted} />
       ) : (
         <VideoView ref={videoViewRef} player={system} playsInline style={{ width: '100%', height: '100%' }} contentFit={fit} nativeControls={false}
-          allowsPictureInPicture={!isTV} startsPictureInPictureAutomatically={!isTV && isPlaying} />
+          allowsPictureInPicture={!isTV} startsPictureInPictureAutomatically={!isTV} />
       )}
 
       </View>
