@@ -17,3 +17,27 @@ export function hideDelay({ playing, busy, isTV, screenReader }: HideState): num
   if (!playing || busy || screenReader) return null;
   return isTV ? 5500 : 3500;
 }
+
+const WAKE_EVERY_MS = 250;
+const WAKE_DISTANCE = 4;
+
+/**
+ * Tells a hand on the mouse from everything else that looks like it. A browser also reports a move
+ * when only the page under a resting pointer changes, as it does when the controls hide.
+ */
+export class MouseWake {
+  private at: { x: number; y: number } | null = null;
+  private last = 0;
+
+  moved(pointer: string, x: number, y: number, now: number): boolean {
+    if (pointer !== 'mouse') return false;
+    const from = (this.at ??= { x, y });
+    if (Math.hypot(x - from.x, y - from.y) < WAKE_DISTANCE || now - this.last < WAKE_EVERY_MS) return false;
+    this.at = { x, y };
+    this.last = now;
+    return true;
+  }
+}
+
+/** A viewer who reaches for the mouse to click moves it first. That click asks for the controls the move has just shown. */
+export const isRevealClick = (shownAt: number, clickedAt: number) => clickedAt - shownAt < 1000;

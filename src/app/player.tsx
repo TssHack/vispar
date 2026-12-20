@@ -6,7 +6,7 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Linking, Platform, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ContentType, Source } from '@/api/types';
@@ -37,7 +37,7 @@ import { alternatives, carryOver, diagnostic, recovery, shouldTryDecoder } from 
 import { attachHls, needsHls } from '@/player/hls';
 import { needsScreen, ScreenAwake } from '@/player/awake';
 import { describeAudio, findAudio, getPlaybackChoice, rememberPlayback, rememberQuality, sourceFor, type AudioChoice } from '@/player/choices';
-import { backStep, hideDelay } from '@/player/controls';
+import { backStep, hideDelay, isRevealClick, MouseWake } from '@/player/controls';
 import { Decoder, engineLabel, type Engine } from '@/player/engine';
 import { EngineSurface, alternative } from '@/player/EngineSurface';
 import { enterFullscreen } from '@/player/fullscreen';
@@ -645,6 +645,20 @@ function Playback({ session, attempt, change, awake }: PlaybackProps & { session
     return () => window.removeEventListener('keydown', onKey);
   }); // re-bind each render so handlers see current state
 
+  // ---------- mouse (web, desktop) ----------
+  const [mouse] = useState(() => new MouseWake());
+  const shownByMouse = useRef(0);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || isTV || typeof window === 'undefined') return;
+    const onMove = (ev: PointerEvent) => {
+      if (!mouse.moved(ev.pointerType, ev.clientX, ev.clientY, Date.now())) return;
+      if (!visible) shownByMouse.current = Date.now();
+      poke();
+    };
+    window.addEventListener('pointermove', onMove);
+    return () => window.removeEventListener('pointermove', onMove);
+  }, [isTV, mouse, poke, visible]);
+
   // ---------- remote control (Android TV) ----------
   // With the controls hidden the D-pad drives playback directly; with them shown it moves focus
   // and every key press just keeps them on screen.
@@ -709,7 +723,7 @@ function Playback({ session, attempt, change, awake }: PlaybackProps & { session
       if (lastTap.current && lastTap.current.t === now) {
         lastTap.current = null;
         if (menu) setMenu(null);
-        else if (visible && isPlaying && !screenReader) setVisible(false);
+        else if (visible && isPlaying && !screenReader && !isRevealClick(shownByMouse.current, now)) setVisible(false);
         else poke();
       }
     }, 290);
@@ -741,6 +755,8 @@ function Playback({ session, attempt, change, awake }: PlaybackProps & { session
   const dial = short ? 60 : isTV ? 98 : big ? 86 : 72;
   const waiting = effectiveStatus === 'loading' || effectiveStatus === 'idle' || resolving || checkingHttps;
   const toolSize = isTV ? 56 : 44;
+  /** The mouse pointer leaves the film together with the controls. */
+  const cursor = Platform.OS === 'web' && !visible ? ({ cursor: 'none' } as unknown as ViewStyle) : null;
   const menuTitles = { more: 'گزینه‌های پخش', quality: 'کیفیت تصویر', subtitles: 'زیرنویس', speed: 'سرعت پخش', subStyle: 'ظاهر زیرنویس' };
   const top = Math.max(insets.top, isTV ? 32 : big ? 24 : short ? 6 : 14);
   const bottom = Math.max(insets.bottom, isTV ? 36 : big ? 24 : short ? 6 : 14);
@@ -781,8 +797,8 @@ function Playback({ session, attempt, change, awake }: PlaybackProps & { session
 
       {/* Tap surface: halves for double-tap seek */}
       <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, flexDirection: 'row', direction: 'ltr' }}>
-        <Pressable accessible={false} focusable={false} style={{ flex: 1 }} onPress={() => onSurfacePress('l')} />
-        <Pressable accessible={false} focusable={false} style={{ flex: 1 }} onPress={() => onSurfacePress('r')} />
+        <Pressable accessible={false} focusable={false} style={[{ flex: 1 }, cursor]} onPress={() => onSurfacePress('l')} />
+        <Pressable accessible={false} focusable={false} style={[{ flex: 1 }, cursor]} onPress={() => onSurfacePress('r')} />
       </View>
 
       {flash ? (
