@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, Animated, Easing, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { repoUrl } from '@/config';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { faVersion } from '@/lib/format';
+import { openLink } from '@/lib/openLink';
 import { usePhase, type NetStatus } from '@/net/connectivity';
 import { useTheme } from '@/theme/ThemeProvider';
 import { alertBar } from '@/theme/tokens';
@@ -311,7 +312,7 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
                     label="مشاهده‌ی نسخه‌ها در گیت‌هاب"
                     icon="github"
                     variant="ghost"
-                    onPress={() => void Linking.openURL(`${repoUrl}/releases/latest`)}
+                    onPress={() => void openLink(`${repoUrl}/releases/latest`)}
                   />
                 </View>
               ) : null}

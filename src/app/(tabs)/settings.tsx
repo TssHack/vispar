@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { Fragment, useEffect, useState } from 'react';
-import { AppState, Linking, Platform, ScrollView, View } from 'react-native';
+import { AppState, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
@@ -24,6 +24,7 @@ import { clearFavorites, clearHistory, libraryStore } from '@/library/store';
 import { buildBackup, mergeLibrary, parseBackup } from '@/lib/backup';
 import { confirm } from '@/lib/confirm';
 import { faNum, faVersion } from '@/lib/format';
+import { openLink } from '@/lib/openLink';
 import { liftPx, SUBTITLE_LIFTS, type SubtitleLift } from '@/lib/subtitlePosition';
 import { setHomeSection, setSetting, settingsStore, type AccentName, type HomeSections, type SubtitleBackground, type SubtitleSize } from '@/settings/store';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -167,7 +168,7 @@ function LinkRow({ icon, title, subtitle, url }: { icon: IconName; title: string
   const { colors } = useTheme();
   return (
     <Focusable
-      onPress={() => Linking.openURL(url)}
+      onPress={() => void openLink(url)}
       accessibilityRole="link"
       accessibilityLabel={`${title}، ${subtitle}`}
       ringRadius={14}
