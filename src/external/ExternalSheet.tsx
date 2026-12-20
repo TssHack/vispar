@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Focusable } from '@/components/Focusable';
 import { Icon, type IconName } from '@/components/Icon';
+import { SheetModal } from '@/components/SheetModal';
 import { Switch } from '@/components/Switch';
 import { Text } from '@/components/Text';
 import { useLayout } from '@/hooks/useLayout';
@@ -111,7 +112,7 @@ export function ExternalSheetHost() {
 
   const centered = isWide || isTV;
   return (
-    <Modal visible transparent animationType={centered ? 'fade' : 'slide'} onRequestClose={close} statusBarTranslucent>
+    <SheetModal visible animationType={centered ? 'fade' : 'slide'} onRequestClose={close}>
       <View style={{ flex: 1, justifyContent: centered ? 'center' : 'flex-end', alignItems: 'center' }}>
         <Pressable tabIndex={-1} accessibilityLabel="بستن" onPress={close} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(4,4,7,0.72)' }} />
         <View
@@ -204,6 +205,6 @@ export function ExternalSheetHost() {
           </View>
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }

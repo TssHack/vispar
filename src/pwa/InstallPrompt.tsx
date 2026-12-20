@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Platform, Pressable, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { Focusable } from '@/components/Focusable';
 import { Icon } from '@/components/Icon';
 import { LogoMark } from '@/components/Logo';
+import { SheetModal } from '@/components/SheetModal';
 import { Text } from '@/components/Text';
 import { useLayout } from '@/hooks/useLayout';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -97,7 +98,7 @@ function IosGuide({ visible, onClose }: { visible: boolean; onClose: () => void 
   const insets = useSafeAreaInsets();
   const ipad = detectIPad();
   return (
-    <Modal visible={visible} transparent animationType={isWide ? 'fade' : 'slide'} onRequestClose={onClose} statusBarTranslucent>
+    <SheetModal visible={visible} animationType={isWide ? 'fade' : 'slide'} onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: isWide ? 'center' : 'flex-end', alignItems: 'center' }}>
         <Pressable accessibilityLabel="بستن" onPress={onClose} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(4,4,7,0.72)' }} />
         <View
@@ -162,7 +163,7 @@ function IosGuide({ visible, onClose }: { visible: boolean; onClose: () => void 
           </View>
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }
 

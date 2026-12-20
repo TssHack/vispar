@@ -1,10 +1,11 @@
-import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { Focusable } from '@/components/Focusable';
 import { Icon } from '@/components/Icon';
 import { LogoMark } from '@/components/Logo';
+import { SheetModal } from '@/components/SheetModal';
 import { Text } from '@/components/Text';
 import { useLayout } from '@/hooks/useLayout';
 import { faNum, faVersion } from '@/lib/format';
@@ -57,7 +58,7 @@ export function UpdateSheet() {
   const centered = isWide || isTV;
 
   return (
-    <Modal visible={sheetOpen} transparent animationType="fade" onRequestClose={dismiss} statusBarTranslucent>
+    <SheetModal visible={sheetOpen} animationType="fade" onRequestClose={dismiss}>
       <View style={{ flex: 1, justifyContent: centered ? 'center' : 'flex-end', alignItems: 'center' }}>
         <Pressable
           tabIndex={-1}
@@ -152,7 +153,7 @@ export function UpdateSheet() {
           </View>
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }
 

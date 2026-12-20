@@ -1,4 +1,4 @@
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Source } from '@/api/types';
@@ -8,6 +8,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { Focusable } from './Focusable';
 import { Icon } from './Icon';
+import { SheetModal } from './SheetModal';
 import { SourceList } from './SourceList';
 import { Text } from './Text';
 
@@ -27,7 +28,7 @@ export function QualitySheet({ visible, onClose, title, subtitle, sources, ctx }
   const insets = useSafeAreaInsets();
   const centered = isWide || isTV;
   return (
-    <Modal visible={visible} transparent animationType={centered ? 'fade' : 'slide'} onRequestClose={onClose} statusBarTranslucent>
+    <SheetModal visible={visible} animationType={centered ? 'fade' : 'slide'} onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: centered ? 'center' : 'flex-end', alignItems: 'center' }}>
         <Pressable tabIndex={-1} accessibilityLabel="بستن" onPress={onClose} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(4,4,7,0.72)' }} />
         <View
@@ -68,6 +69,6 @@ export function QualitySheet({ visible, onClose, title, subtitle, sources, ctx }
           </ScrollView>
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }
