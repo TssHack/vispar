@@ -2,11 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState, Linking, Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { api } from '@/api/client';
 import type { GithubRelease } from '@/api/types';
 import { repoUrl } from '@/config';
+import { openLink } from '@/lib/openLink';
 
 import type { CheckStatus } from './boot';
 import { readLinuxPackage, type LinuxPackage } from './linuxPackage';
@@ -207,7 +208,10 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   const install = useCallback(() => {
     const asset = release && target ? pickAsset(release, target, { tv: Platform.isTV, linuxPackage }) : null;
     const url = asset?.url ?? release?.htmlUrl ?? `${repoUrl}/releases/latest`;
-    Linking.openURL(url).catch(() => {});
+    // The sheet is a window of its own on phones and TV: the message would be behind it.
+    void openLink(url).then((opened) => {
+      if (!opened) setSheetOpen(false);
+    });
   }, [release, linuxPackage]);
 
   const value = useMemo<UpdateContextValue>(
