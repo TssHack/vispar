@@ -440,12 +440,14 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
   const switchSource = useCallback((source: Source, automatic = false, target: Engine = engine) => {
     if (!current || !focused) return;
     const ready = started.current && player.status === 'readyToPlay' && effectiveStatus !== 'error';
+    // During buffering the last progress event can lag behind a manual pause or seek.
+    const live = started.current && effectiveStatus !== 'error' && !automatic ? player.currentTime : 0;
     change({
       source,
       engine: target,
       manualEngine: (!automatic && target !== engine) || !!attempt?.manualEngine,
       failed: automatic ? [...(attempt?.failed ?? []), current.url] : [],
-      position: ready && player.currentTime > 0 ? player.currentTime : position.current,
+      position: Number.isFinite(live) && live > 0 ? live : position.current,
       playing: ready && !automatic ? player.playing : wantsPlay.current,
       rate: started.current ? player.playbackRate : attempt?.rate ?? 1,
       muted: started.current ? player.muted : attempt?.muted ?? false,
