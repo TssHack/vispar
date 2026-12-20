@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+
 import type { ContentType, Poster } from '@/api/types';
 import { createPersistedStore } from '@/lib/persist';
 
@@ -147,6 +149,27 @@ export function lastEpisodeOf(progress: Record<string, Progress>, seriesId: numb
     if (p.poster.type === 'serie' && p.poster.id === seriesId && p.episode && (!best || p.updatedAt >= best.updatedAt)) best = p;
   }
   return best;
+}
+
+export type LastEpisode = { seasonIndex: number; episodeIndex: number; finished: boolean };
+
+/**
+ * The latest episode as text: a store selector must return the same value while nothing changed, and
+ * this one changes with the episode, not with every saved second of it.
+ */
+export function lastEpisodeMark(progress: Record<string, Progress>, seriesId: number): string {
+  const last = lastEpisodeOf(progress, seriesId);
+  return last?.episode ? JSON.stringify([last.episode.seasonIndex, last.episode.episodeIndex, isFinished(last)]) : '';
+}
+
+/** The episode a series was left at. Does not re-render while that episode plays. */
+export function useLastEpisode(seriesId: number): LastEpisode | null {
+  const mark = libraryStore.use((l) => lastEpisodeMark(l.progress, seriesId));
+  return useMemo(() => {
+    if (!mark) return null;
+    const [seasonIndex, episodeIndex, finished] = JSON.parse(mark) as [number, number, boolean];
+    return { seasonIndex, episodeIndex, finished };
+  }, [mark]);
 }
 
 /** Library lookup used when a detail page is opened cold (deep link, after restart). */
