@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { flatten, fromSaved, useMovies, useSeries } from '@/api/hooks';
+import { fromSaved, useLiveList } from '@/api/hooks';
 import { usePageMeta } from '@/lib/pageMeta';
 import type { Poster } from '@/api/types';
 import { Chip } from '@/components/Chip';
@@ -46,13 +46,13 @@ export default function Home() {
   const genreDrag = useDragScroll();
   const insets = useSafeAreaInsets();
   const sections = settingsStore.use((s) => s.home);
-  const movies = useMovies();
-  const series = useSeries();
+  const movies = useLiveList('movie');
+  const series = useLiveList('serie');
   const favorites = useFavorites();
   const progress = useProgressMap();
 
-  const movieList = useMemo(() => flatten(movies.data?.pages), [movies.data]);
-  const seriesList = useMemo(() => flatten(series.data?.pages), [series.data]);
+  const movieList = movies.items;
+  const seriesList = series.items;
   const both = useMemo(() => [...movieList, ...seriesList], [movieList, seriesList]);
   const genres = useMemo(() => optionsFrom(both).genres, [both]);
   const featured = useMemo(() => {
@@ -94,7 +94,7 @@ export default function Home() {
           ) : null}
 
           <YaldaBanner />
-          {family.length >= 4 ? <Rail title="شب یلدا، دور هم" subtitle="انیمیشن و خانوادگی، از میان تازه‌ها" items={family} showType /> : null}
+          {family.length >= 4 ? <Rail title="شب یلدا، دور هم" subtitle="انیمیشن و خانوادگی، از میان تازه‌ها" items={family} showType steady /> : null}
 
           {sections.continueWatching ? <ContinueRail title="ادامه‌ی تماشا" items={cont} seeAll="/library" /> : null}
           {sections.myList && myList.length ? <Rail title="لیست من" items={myList} seeAll="/library" showType /> : null}
@@ -103,6 +103,7 @@ export default function Home() {
             <Rail
               title="تازه‌ترین فیلم‌ها"
               items={movieList}
+              steady
               loading={movies.isLoading}
               error={movies.error}
               onRetry={() => movies.refetch()}
@@ -115,6 +116,7 @@ export default function Home() {
             <Rail
               title="سریال‌های جدید"
               items={seriesList}
+              steady
               loading={series.isLoading}
               error={series.error}
               onRetry={() => series.refetch()}
@@ -122,8 +124,8 @@ export default function Home() {
               onEndReached={() => series.hasNextPage && !series.isFetchingNextPage && series.fetchNextPage()}
             />
           ) : null}
-          {sections.topRated && topRated.length >= 4 ? <Rail title="برترین‌ها از نظر IMDb" subtitle="از میان فیلم‌ها و سریال‌های تازه" items={topRated} showType /> : null}
-          {sections.genres ? genreRails.map((r) => <Rail key={r.g} title={r.g} items={r.items} showType />) : null}
+          {sections.topRated && topRated.length >= 4 ? <Rail title="برترین‌ها از نظر IMDb" subtitle="از میان فیلم‌ها و سریال‌های تازه" items={topRated} showType steady /> : null}
+          {sections.genres ? genreRails.map((r) => <Rail key={r.g} title={r.g} items={r.items} showType steady />) : null}
         </View>
 
         {/* The footer is the website's: download links and install prompts mean nothing inside the installed desktop app. */}

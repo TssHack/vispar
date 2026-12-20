@@ -22,13 +22,14 @@ type Props = {
   showType?: boolean;
   hasTVPreferredFocus?: boolean;
   onFocus?: () => void;
+  onBlur?: () => void;
 };
 
 export function openPoster(p: { type: Poster['type']; id: number }) {
   router.push(p.type === 'serie' ? `/series/${p.id}` : `/movie/${p.id}`);
 }
 
-export const PosterCard = memo(function PosterCard({ poster, width, showType, hasTVPreferredFocus, onFocus }: Props) {
+export const PosterCard = memo(function PosterCard({ poster, width, showType, hasTVPreferredFocus, onFocus, onBlur }: Props) {
   const { colors } = useTheme(); // also re-renders when the digit style changes
   const showRatings = useSetting('showRatings');
   const fav = useIsFavorite(poster.type, poster.id);
@@ -43,6 +44,7 @@ export const PosterCard = memo(function PosterCard({ poster, width, showType, ha
     <Focusable
       onPress={() => openPoster(poster)}
       onFocus={onFocus}
+      onBlur={onBlur}
       grow
       ringRadius={radius.poster}
       accessibilityRole="link"
