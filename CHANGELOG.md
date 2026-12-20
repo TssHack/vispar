@@ -4,6 +4,10 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Added
+
+- **Yalda night** ([#144](https://github.com/TssHack/vispar/issues/144)). From 28 Azar until the end of 1 Dey the app wears pomegranate colours in both themes, with a Yalda greeting on the splash and home screens, a verse of Hafez on request, and a row of animated and family titles. Your own theme and colour come back by themselves afterwards, and Settings has a switch to turn it off at once.
+
 ### Fixed
 
 - **The end screen no longer covers a film that is playing** ([#142](https://github.com/TssHack/vispar/issues/142)). Pressing play or seeking after the end closes the end screen and stops the next-episode countdown.
