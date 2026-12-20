@@ -1,6 +1,7 @@
 import type { Source } from '@/api/types';
 import { containerOf, isTrailer } from '@/lib/containers';
 import { qualityRank } from '@/lib/format';
+import type { AudioChoice } from './choices';
 
 export function failureKind(message = '') {
   if (/401|403|404|cleartext|not_supported|unsupported|decode|codec|format|demux/i.test(message)) return 'source';
@@ -40,6 +41,15 @@ export function recovery(current: Source, sources: Source[], failed: string[], m
     return quality > 0 && quality <= rank;
   }) ?? null;
 }
+
+type Carried = { position: number; resumed: boolean; audio?: AudioChoice };
+
+/**
+ * What the next file takes over from this one. A trailer and its film have neither the timeline nor
+ * the sound in common, so moving between them starts afresh and the film looks up its own position.
+ */
+export const carryOver = (from: Source, to: Source, state: Carried): Carried =>
+  isTrailer(from) === isTrailer(to) ? state : { position: 0, resumed: false, audio: undefined };
 
 // Only allow fixed vocabulary and numeric fields. Error strings can contain signed URLs.
 export function diagnostic(platform: string, source: Source, message: string, attempt: number, position: number) {
