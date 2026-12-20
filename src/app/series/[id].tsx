@@ -23,6 +23,7 @@ import { useLayout } from '@/hooks/useLayout';
 import { useLastEpisode } from '@/library/store';
 import { faNum } from '@/lib/format';
 import { appPlatform } from '@/lib/platform';
+import { clampSeason, nextUp } from '@/lib/seasons';
 import { pickSource } from '@/lib/sources';
 import { getSettings } from '@/settings/store';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -73,21 +74,16 @@ export default function SeriesScreen() {
   if (state === 'error') return <DetailError error={q.error} onRetry={() => void q.refetch()} />;
   if (!show) return <NotFound />;
 
-  const season = list[seasonIdx];
+  const shownIdx = clampSeason(seasonIdx, list.length);
+  const season = list[shownIdx];
   const totalEpisodes = list.reduce((n, s) => n + s.episodes.length, 0);
   const extraMeta = list.length ? `${faNum(list.length)} فصل · ${faNum(totalEpisodes)} قسمت` : undefined;
   const seasonLabel = (i: number) => (list[i]?.title ? faNum(list[i].title) : `فصل ${faNum(i + 1)}`);
   const ctxFor = (s: number, e: number): PlayContext => ({ type: 'serie', id: show.id, title: show.title, seasonIndex: s, episodeIndex: e });
 
   // Primary action: continue the last episode (or the next one if it was finished), else S1E1.
-  let target: { s: number; e: number; label: string } | null = null;
-  if (last && list.length) {
-    const { seasonIndex: s, episodeIndex: e } = last;
-    if (!last.finished) target = { s, e, label: `ادامه‌ی ${seasonLabel(s)} · قسمت ${faNum(e + 1)}` };
-    else if (list[s]?.episodes[e + 1]) target = { s, e: e + 1, label: `پخش ${seasonLabel(s)} · قسمت ${faNum(e + 2)}` };
-    else if (list[s + 1]?.episodes.length) target = { s: s + 1, e: 0, label: `پخش ${seasonLabel(s + 1)} · قسمت ${faNum(1)}` };
-  }
-  if (!target && list[0]?.episodes.length) target = { s: 0, e: 0, label: `پخش ${seasonLabel(0)} · قسمت ${faNum(1)}` };
+  const next = nextUp(list, last);
+  const nextLabel = next ? `${next.resume ? 'ادامه‌ی' : 'پخش'} ${seasonLabel(next.s)} · قسمت ${faNum(next.e + 1)}` : '';
 
   const twoCols = isWide || isTV || width >= 700;
   // Episodes fill the width: two columns on tablets and TV, more on wide desktop windows.
@@ -105,16 +101,16 @@ export default function SeriesScreen() {
         poster={show}
         extraMeta={extraMeta}
         actions={
-          target ? (
+          next ? (
             <Button
-              label={target.label}
+              label={nextLabel}
               icon="play"
               size="lg"
               hasTVPreferredFocus={isTV}
               style={{ flexGrow: 1 }}
               onPress={() => {
-                setSeasonIdx(target!.s);
-                playEpisode(target!.s, target!.e);
+                setSeasonIdx(next.s);
+                playEpisode(next.s, next.e);
               }}
             />
           ) : seasons.isLoading ? (
@@ -140,7 +136,7 @@ export default function SeriesScreen() {
             <ScrollView ref={seasonDrag} horizontal showsHorizontalScrollIndicator={false}>
               <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 6, padding: 5, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
                 {list.map((s, i) => {
-                  const active = i === seasonIdx;
+                  const active = i === shownIdx;
                   return (
                     <Focusable
                       key={s.id || i}
@@ -174,9 +170,9 @@ export default function SeriesScreen() {
                   key={ep.id || i}
                   show={show}
                   episode={ep}
-                  season={seasonIdx}
+                  season={shownIdx}
                   index={i}
-                  current={last?.seasonIndex === seasonIdx && last.episodeIndex === i}
+                  current={last?.seasonIndex === shownIdx && last.episodeIndex === i}
                   width={epWidth}
                   artWidth={epArtW}
                   onPlay={playEpisode}
