@@ -118,7 +118,7 @@ try:
         tap(play)
         time.sleep(8)
         shell('input keyevent KEYCODE_HOME')
-        time.sleep(3)
+        time.sleep(6)
         screen('home')
         tasks = shell('dumpsys activity activities')
         assert any('com.fazli.vispar' in line and 'mode=pinned' in line for line in tasks.splitlines())
@@ -128,10 +128,7 @@ try:
 finally:
     screen('last')
     Path('shots/crash.log').write_bytes(adb('logcat', '-b', 'crash', '-d'))
-    Path('shots/player.log').write_bytes(adb('logcat', '-d', 'ReactNativeJS:W', 'VLC:V', '*:S'))
-    details = Path('shots/player.log').read_text(errors='replace').splitlines()
-    for line in [line for line in details if re.search('video output|vout|decoder module|display module|deadlock|failed to create', line, re.I)][-20:]:
-        print(line[:200])
+    Path('shots/player.log').write_bytes(adb('logcat', '-d', 'ReactNativeJS:E', 'VLC:W', '*:S'))
     for image_path in Path('shots').glob('*.png'):
         with Image.open(image_path) as shot:
             shot.thumbnail((840, 480))

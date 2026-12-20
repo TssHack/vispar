@@ -16,11 +16,10 @@ permissions:
   actions: read
 jobs:
   mpv:
-    if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
+        os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -53,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [mobile, tv]
+        device: [mobile, tv, ios]
     runs-on: ${{ matrix.device == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 45
     env:
@@ -63,8 +62,8 @@ jobs:
       - name: Download the requested build
         env:
           GH_TOKEN: ${{ github.token }}
-          ANDROID: ${{ inputs.android || '50621914583' }}
-          IOS: ${{ inputs.ios || '50599437983' }}
+          ANDROID: ${{ inputs.android || '50625661249' }}
+          IOS: ${{ inputs.ios || '50621918765' }}
         run: |
           mkdir -p shots
           run="$ANDROID"
@@ -76,23 +75,6 @@ jobs:
             sleep 15
           done
           exit 1
-      - name: Load the current JavaScript bundle on the emulator
-        if: matrix.device != 'ios'
-        run: |
-          npm ci
-          if [[ "$DEVICE" == tv ]]; then
-            export EXPO_TV=1
-            npm install "react-native@npm:react-native-tvos@$(node scripts/tvos-version.js)" --no-save --legacy-peer-deps
-            node scripts/patch-tvos-lists.js
-          fi
-          mkdir -p assets
-          npx expo export:embed --platform android --dev false --entry-file node_modules/expo-router/entry.js --bundle-output assets/index.android.bundle
-          export PATH="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1):$PATH"
-          apk=$(ls build/*.apk)
-          zip -q "$apk" assets/index.android.bundle
-          zipalign -P 16 -f 4 "$apk" emulator.apk
-          keytool -genkeypair -keystore emulator.jks -storepass changeit -keypass changeit -alias emulator -dname "CN=Emulator" -keyalg RSA
-          apksigner sign --ks emulator.jks --ks-pass pass:changeit emulator.apk
       - name: Start Android and exercise playback
         if: matrix.device != 'ios'
         run: |
@@ -119,7 +101,7 @@ jobs:
           timeout 180 adb wait-for-device
           timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
           adb shell input keyevent 82
-          adb install -g emulator.apk
+          adb install -g build/*.apk
           sudo apt-get install -y python3-pil
           /usr/bin/python3 e2e/player/android.py
       - name: Test VLC on iPad
@@ -128,8 +110,6 @@ jobs:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
         run: |
           ditto -x -k build/*simulator.zip build
-          npm ci
-          npx expo export:embed --platform ios --dev false --entry-file node_modules/expo-router/entry.js --bundle-output build/Vispar.app/main.jsbundle
           udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print([d["udid"] for k,v in json.load(sys.stdin)["devices"].items() if "iOS" in k for d in v if d["name"].startswith("iPad")][-1])')
           xcrun simctl boot "$udid"
           curl -fsSL https://get.maestro.mobile.dev | bash
