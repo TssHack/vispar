@@ -5,7 +5,7 @@ import { useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router'
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -35,6 +35,7 @@ import { appPlatform } from '@/lib/platform';
 import { pickSource, sortSources } from '@/lib/sources';
 import { alternatives, carryOver, diagnostic, recovery, shouldTryDecoder } from '@/player/recovery';
 import { attachHls, needsHls } from '@/player/hls';
+import { needsScreen, ScreenAwake } from '@/player/awake';
 import { describeAudio, findAudio, getPlaybackChoice, rememberPlayback, type AudioChoice } from '@/player/choices';
 import { backStep, hideDelay } from '@/player/controls';
 import { Decoder, engineLabel, type Engine } from '@/player/engine';
@@ -143,19 +144,12 @@ function MenuRow({ label, sub, selected, preferred, onPress }: { label: string; 
 }
 
 export default function PlayerScreen() {
-  // Keep the screen on while playing. On web the wake lock may not be active yet when we leave
-  // (and some browsers refuse it), so both calls swallow their errors instead of surfacing them.
-  useEffect(() => {
-    const tag = 'vispar-player';
-    activateKeepAwakeAsync(tag).catch(() => {});
-    return () => {
-      Promise.resolve()
-        .then(() => deactivateKeepAwake(tag))
-        .catch(() => {});
-    };
-  }, []);
+  const tag = 'vispar-player' + useId();
+  // Owned here, not by one playback: a quality change or the next episode must not let go of the screen.
+  const [awake] = useState(() => new ScreenAwake({ hold: () => activateKeepAwakeAsync(tag), free: () => deactivateKeepAwake(tag) }));
+  useEffect(() => () => awake.release(), [awake]);
   const params = useLocalSearchParams<PlayerParams>();
-  return <Session key={JSON.stringify([params.type, params.id, params.s, params.e, params.url])} params={params} />;
+  return <Session key={JSON.stringify([params.type, params.id, params.s, params.e, params.url])} params={params} awake={awake} />;
 }
 
 type PlayerParams = { url?: string; q?: string; title?: string; type?: string; id?: string; s?: string; e?: string };
@@ -175,12 +169,12 @@ type Attempt = {
   audio?: AudioChoice;
 };
 
-function Session({ params }: { params: PlayerParams }) {
+function Session({ params, awake }: { params: PlayerParams; awake: ScreenAwake }) {
   const [{ attempt, generation }, setAttempt] = useState<{ attempt: Attempt | null; generation: number }>({ attempt: null, generation: 0 });
   const change = useCallback((next: Attempt) => {
     setAttempt(previous => ({ attempt: next, generation: previous.generation + 1 }));
   }, []);
-  return <ResolveSource key={generation} params={params} attempt={attempt} change={change} />;
+  return <ResolveSource key={generation} params={params} attempt={attempt} change={change} awake={awake} />;
 }
 
 // Each attempt owns its decoder, event subscriptions and timers. A late event from a
@@ -226,7 +220,7 @@ function useSessionSource(params: PlayerParams, attempt: Attempt | null) {
   return { type, id, sIdx, ctx, sources, current, title, key, titleKey, blocked, checkingHttps, uri, hls, useMse, manifest: https || current?.url };
 }
 
-type PlaybackProps = { attempt: Attempt | null; change: (next: Attempt) => void };
+type PlaybackProps = { attempt: Attempt | null; change: (next: Attempt) => void; awake: ScreenAwake };
 
 function ResolveSource({ params, ...props }: PlaybackProps & { params: PlayerParams }) {
   const session = useSessionSource(params, props.attempt);
@@ -234,7 +228,7 @@ function ResolveSource({ params, ...props }: PlaybackProps & { params: PlayerPar
   return <Playback key={session.uri} session={session} {...props} />;
 }
 
-function Playback({ session, attempt, change }: PlaybackProps & { session: ReturnType<typeof useSessionSource> }) {
+function Playback({ session, attempt, change, awake }: PlaybackProps & { session: ReturnType<typeof useSessionSource> }) {
   const focused = useIsFocused();
   const [foreground, setForeground] = useState(AppState.currentState !== 'background');
   useEffect(() => {
@@ -444,6 +438,14 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
 
   // ---------- actions ----------
   const [ended, setEnded] = useState(false);
+  const searching = checkingHttps || (!current && ctx.lookup === 'loading');
+  const wantsScreen = needsScreen({ playing: isPlaying, status: effectiveStatus, searching, paused: !wantsPlay.current, ended });
+  // A browser drops the lock of a hidden page, so it has to be taken again on the way back.
+  const hidden = Platform.OS === 'web' && !foreground;
+  useEffect(() => {
+    if (hidden) awake.release();
+    else awake.set(wantsScreen);
+  }, [awake, hidden, wantsScreen]);
   const [countdown, setCountdown] = useState<number | null>(null);
   const leaveEnd = useCallback(() => {
     setEnded(false);
