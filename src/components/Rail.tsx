@@ -1,11 +1,12 @@
 import { Link, type Href } from 'expo-router';
-import { memo } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, View } from 'react-native';
 
 import type { Poster } from '@/api/types';
 import { useDragScroll } from '@/hooks/useDragScroll';
 import { useLayout } from '@/hooks/useLayout';
 import { useFocusClaim } from '@/lib/focusClaim';
+import { keepPlace } from '@/lib/keepPlace';
 import type { Progress } from '@/library/store';
 
 import { FadeIn } from './FadeIn';
@@ -54,16 +55,53 @@ type RailProps = {
   onEndReached?: () => void;
   firstFocused?: boolean;
   showType?: boolean;
+  /** For rows the catalogue adds to by itself. Not for rows that must follow what the viewer just did. */
+  steady?: boolean;
 };
+
+/** The row's items without moving what the viewer is looking at: scrolled into the row, or on one of its cards on TV. */
+function usePlace(items: Poster[], steady: boolean, isTV: boolean) {
+  const [scrolled, setScrolled] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const inside = steady && (scrolled || (isTV && focused));
+  const shown = useRef(items);
+  shown.current = useMemo(() => keepPlace(shown.current, items, inside), [items, inside]);
+
+  const leaving = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(leaving.current), []);
+  // FlatList wants the same functions for its whole life.
+  const handlers = useRef({
+    onViewableItemsChanged: ({ viewableItems }: { viewableItems: { index?: number | null }[] }) => {
+      if (viewableItems.length) setScrolled(!viewableItems.some((v) => v.index === 0));
+    },
+    onFocus: () => {
+      clearTimeout(leaving.current);
+      setFocused(true);
+    },
+    // Moving to the next card blurs this one first; only leaving the row counts.
+    onBlur: () => {
+      clearTimeout(leaving.current);
+      leaving.current = setTimeout(() => setFocused(false), 200);
+    },
+  }).current;
+  return { shown: shown.current, ...handlers };
+}
+
+const VIEWABILITY = { itemVisiblePercentThreshold: 50 };
 
 /**
  * Horizontal row of posters. Memoised: the home page re-renders whenever the library changes (a
  * progress save every few seconds during playback), and rails whose items didn't change skip it.
  */
-export const Rail = memo(function Rail({ title, subtitle, items, loading, error, onRetry, seeAll, onEndReached, firstFocused, showType }: RailProps) {
+export const Rail = memo(function Rail({ title, subtitle, items, loading, error, onRetry, seeAll, onEndReached, firstFocused, showType, steady = false }: RailProps) {
   const { gutter, posterWidth, isTV } = useLayout();
   const gap = isTV ? 22 : 12;
   const focus = useFocusClaim(!!firstFocused);
+  const place = usePlace(items, steady, isTV);
+  const onFocus = useCallback(() => {
+    focus.claim();
+    place.onFocus();
+  }, [focus, place.onFocus]);
   const drag = useDragScroll();
   if (!loading && !error && items.length === 0) return null;
   return (
@@ -81,11 +119,13 @@ export const Rail = memo(function Rail({ title, subtitle, items, loading, error,
         <FlatList
           ref={drag}
           horizontal
-          data={items}
+          data={place.shown}
           keyExtractor={(p) => `${p.type}-${p.id}`}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: gutter, gap, paddingVertical: isTV ? 12 : 4 }}
-          renderItem={({ item, index }) => <PosterCard poster={item} width={posterWidth} showType={showType} hasTVPreferredFocus={focus.prefer(index)} onFocus={focus.claim} />}
+          renderItem={({ item, index }) => <PosterCard poster={item} width={posterWidth} showType={showType} hasTVPreferredFocus={focus.prefer(index)} onFocus={onFocus} onBlur={place.onBlur} />}
+          onViewableItemsChanged={place.onViewableItemsChanged}
+          viewabilityConfig={VIEWABILITY}
           onEndReached={onEndReached}
           onEndReachedThreshold={0.6}
           initialNumToRender={7}
