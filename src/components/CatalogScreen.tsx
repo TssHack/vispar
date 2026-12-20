@@ -36,6 +36,7 @@ export function CatalogScreen({ type, title }: { type: ContentType; title: strin
         onRefresh={() => q.refetch()}
         onRetry={c.retry}
         loadingMore={q.isFetchingNextPage}
+        moreFailed={q.isFetchNextPageError}
         onEndReached={c.loadMore}
         empty={
           filtering ? (

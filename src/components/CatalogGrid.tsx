@@ -22,6 +22,8 @@ type Props = {
   onRetry?: () => void;
   onEndReached?: () => void;
   loadingMore?: boolean;
+  /** The next page could not be fetched. Stays true while it is tried again. */
+  moreFailed?: boolean;
   header?: React.ReactNode;
   showType?: boolean;
   emptyTitle?: string;
@@ -40,6 +42,7 @@ export function CatalogGrid({
   onRetry = onRefresh,
   onEndReached,
   loadingMore,
+  moreFailed,
   header,
   showType,
   emptyTitle = 'چیزی پیدا نشد',
@@ -74,6 +77,23 @@ export function CatalogGrid({
     </View>
   );
 
+  // While trying again the button stays in place, so a TV remote does not lose its focus; the first
+  // title of the new page then takes it over.
+  const footer =
+    moreFailed && items.length ? (
+      <ErrorState
+        error={error}
+        compact
+        retrying={loadingMore}
+        onRetry={() => {
+          focus.handTo(items.length);
+          onRetry?.();
+        }}
+      />
+    ) : loadingMore ? (
+      <ActivityIndicator color={colors.accent} style={{ marginVertical: 24 }} />
+    ) : undefined;
+
   return (
     <FlatList
       key={columns}
@@ -95,7 +115,7 @@ export function CatalogGrid({
       ListEmptyComponent={
         loading ? skeleton : error ? <ErrorState error={error} onRetry={onRetry} /> : empty ?? <EmptyState title={emptyTitle} />
       }
-      ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 24 }} /> : undefined}
+      ListFooterComponent={footer}
       renderItem={({ item, index }) => (
         <PosterCard poster={item} width={cell} showType={showType} hasTVPreferredFocus={focus.prefer(index)} onFocus={focus.claim} />
       )}

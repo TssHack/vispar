@@ -35,7 +35,7 @@ export function errorMessage(error: unknown): string {
   return 'اتصال برقرار نشد. اینترنت را بررسی کنید و دوباره تلاش کنید.';
 }
 
-export function ErrorState({ error, onRetry, compact }: { error: unknown; onRetry?: () => void; compact?: boolean }) {
+export function ErrorState({ error, onRetry, retrying, compact }: { error: unknown; onRetry?: () => void; retrying?: boolean; compact?: boolean }) {
   return (
     <View
       accessibilityRole="alert"
@@ -45,7 +45,7 @@ export function ErrorState({ error, onRetry, compact }: { error: unknown; onRetr
       <Text size={14} color="text2" align="center">
         {errorMessage(error)}
       </Text>
-      {onRetry ? <Button label="تلاش دوباره" icon="refresh" variant="surface" onPress={onRetry} /> : null}
+      {onRetry ? <Button label="تلاش دوباره" icon="refresh" variant="surface" loading={retrying} onPress={onRetry} /> : null}
     </View>
   );
 }

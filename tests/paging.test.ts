@@ -1,7 +1,7 @@
 import { InfiniteQueryObserver, QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 
-import { pageFailed, searchesOn } from '@/filters/paging';
+import { loadsMore, pageFailed, searchesOn } from '@/filters/paging';
 
 const idle = { hasNextPage: true, isFetchingNextPage: false, isFetchNextPageError: false };
 const few = { filtering: true, found: 3, pages: 2 };
@@ -42,5 +42,17 @@ describe('a filtered list reading further pages by itself', () => {
     expect(list.getCurrentResult().error).toBeTruthy();
     stop();
     client.clear();
+  });
+});
+
+describe('the end of a list', () => {
+  it('fetches the next page, one at a time', () => {
+    expect(loadsMore(idle)).toBe(true);
+    expect(loadsMore({ ...idle, isFetchingNextPage: true })).toBe(false);
+    expect(loadsMore({ ...idle, hasNextPage: false })).toBe(false);
+  });
+
+  it('leaves a failed page to the retry button', () => {
+    expect(loadsMore({ ...idle, isFetchNextPageError: true })).toBe(false);
   });
 });
