@@ -1,4 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -20,6 +21,8 @@ export function YaldaBanner() {
   const { yalda } = useTheme();
   const { gutter, isTV, isWide } = useLayout();
   const [verse, setVerse] = useState<Verse | null>(null);
+  // The home page stays mounted behind the others and behind the player.
+  const focused = useIsFocused();
   if (yalda === 'off') return null;
   const big = isTV || isWide;
   const { title, body } = GREETING[yalda];
@@ -64,7 +67,7 @@ export function YaldaBanner() {
             </View>
           </View>
           {big || !verse ? (
-            <Swing from="bottom" degrees={2.5} duration={2400}>
+            <Swing from="bottom" degrees={2.5} duration={2400} paused={!focused}>
               <YaldaArt width={big ? 210 : 112} />
             </Swing>
           ) : null}

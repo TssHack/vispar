@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Animated, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ApiError } from '@/api/client';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { Button } from './Button';
@@ -10,8 +11,10 @@ import { Text } from './Text';
 
 export function Skeleton({ style }: { style?: StyleProp<ViewStyle> }) {
   const { colors } = useTheme();
+  const still = useReducedMotion();
   const v = useRef(new Animated.Value(0.5)).current;
   useEffect(() => {
+    if (still) return v.setValue(1);
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(v, { toValue: 1, duration: 700, useNativeDriver: Platform.OS !== 'web' }),
@@ -20,7 +23,7 @@ export function Skeleton({ style }: { style?: StyleProp<ViewStyle> }) {
     );
     loop.start();
     return () => loop.stop();
-  }, [v]);
+  }, [v, still]);
   return <Animated.View aria-hidden style={[{ backgroundColor: colors.surface2, opacity: v }, style]} />;
 }
 
