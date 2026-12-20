@@ -18,6 +18,14 @@ export type ProbeInput = {
   probedFor: string | null;
 };
 
+/**
+ * The saved choice without a link that failed to load this time. The link stays saved: the server may
+ * be back for the next viewing. Until then the file's own subtitles and the search take over.
+ */
+export function withoutDeadLink<T extends { url?: string }>(saved: T, dead: string | null): T {
+  return dead && saved.url === dead ? { ...saved, url: undefined } : saved;
+}
+
 export type ProbeAction = 'none' | 'disabled' | 'load-saved' | 'probe';
 
 /**

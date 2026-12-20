@@ -1,7 +1,7 @@
 import { useEventListener } from 'expo';
 import type { VideoPlayer } from 'expo-video';
 import type { Decoder } from '@/player/engine';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import type { Source } from '@/api/types';
@@ -12,7 +12,7 @@ import { httpRangeFetcher, readMkvIndex, readMkvTrack, retrying, type MkvIndex, 
 import { getSubtitleChoice, setSubtitleChoice, useSubtitleChoice } from '@/lib/subtitles/store';
 import { loadSubtitle, probeSidecar } from '@/lib/subtitles/load';
 import { type Cue } from '@/lib/subtitles/parse';
-import { planSidecar } from '@/lib/subtitles/plan';
+import { planSidecar, withoutDeadLink } from '@/lib/subtitles/plan';
 import { pickTrack, trackLabel, type TrackInfo } from '@/lib/subtitles/tracks';
 import { useSetting } from '@/settings/store';
 
@@ -90,7 +90,9 @@ export function useSubtitles(options: {
   const enabled = useSetting('subtitlesEnabled');
   const preferredLanguage = useSetting('subtitleLanguage');
   const autoProbe = useSetting('subtitleAutoProbe');
-  const saved = useSubtitleChoice(key);
+  const stored = useSubtitleChoice(key);
+  const [deadLink, setDeadLink] = useState<string | null>(null);
+  const saved = useMemo(() => withoutDeadLink(stored, deadLink), [stored, deadLink]);
 
   const [cues, setCues] = useState<Cue[]>([]);
   const [sidecarUrl, setSidecarUrl] = useState<string | null>(null);
@@ -370,8 +372,13 @@ export function useSubtitles(options: {
       if (mine !== request.current) return false; // superseded by a newer request or a title change
       if (!result.ok) {
         setStatus('missing');
+        if (key && getSubtitleChoice(key).url === url) {
+          autoSelected.current = null; // the file's own track may show after all
+          setDeadLink(url);
+        }
         return false;
       }
+      setDeadLink(null);
       showCues(result.cues, result.url);
       if (key) setSubtitleChoice(key, { url: result.url, off: false });
       return true;

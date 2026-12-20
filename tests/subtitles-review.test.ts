@@ -7,7 +7,7 @@ vi.mock('@react-native-async-storage/async-storage', () => {
 
 import { decodeCp1256, decodeSubtitleBytes, isValidUtf8, persianise } from '@/lib/subtitles/encoding';
 import { loadSubtitle, probeSidecar, sidecarCandidates } from '@/lib/subtitles/load';
-import { planSidecar } from '@/lib/subtitles/plan';
+import { planSidecar, withoutDeadLink } from '@/lib/subtitles/plan';
 import { selectChoice, setSubtitleChoice, subtitleStore } from '@/lib/subtitles/store';
 
 const bytes = (...n: number[]) => Uint8Array.from(n);
@@ -89,6 +89,18 @@ describe('planSidecar', () => {
   });
   it('loads a saved URL before probing', () => {
     expect(planSidecar({ ...base, saved: { url: 'http://x/a.srt' } })).toBe('load-saved');
+  });
+  it('goes on with the normal order when the saved link is dead, and keeps the choice itself', () => {
+    const saved = { url: 'http://x/a.srt', language: 'fa', offsetMs: 500 };
+    const now = withoutDeadLink(saved, saved.url);
+    expect(planSidecar({ ...base, saved: now })).toBe('probe');
+    expect(planSidecar({ ...base, saved: now, hasEmbeddedTracks: true })).toBe('none');
+    expect(now).toEqual({ url: undefined, language: 'fa', offsetMs: 500 });
+    expect(saved.url).toBe('http://x/a.srt');
+    expect(planSidecar({ ...base, saved: withoutDeadLink({ ...saved, off: true }, saved.url) })).toBe('disabled');
+    // Another link, or no failure: the same object, so nothing depending on it runs again.
+    expect(withoutDeadLink(saved, 'http://x/b.srt')).toBe(saved);
+    expect(withoutDeadLink(saved, null)).toBe(saved);
   });
   it('skips burned-in subtitles, embedded tracks, a repeated probe and disabled settings', () => {
     expect(planSidecar({ ...base, source: { url: 'http://x/a.HardSub.mkv' } })).toBe('disabled');
