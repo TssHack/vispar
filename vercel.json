@@ -3,6 +3,7 @@
   "framework": null,
   "installCommand": "npm ci",
   "buildCommand": "npm run build:web",
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- app.json",
   "outputDirectory": "dist",
   "cleanUrls": false,
   "rewrites": [{ "source": "/(.*)", "destination": "/app.html" }],
