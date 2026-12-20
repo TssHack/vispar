@@ -33,6 +33,7 @@ import { appPlatform } from '@/lib/platform';
 import { pickSource, sortSources } from '@/lib/sources';
 import { alternatives, diagnostic, recovery, shouldTryDecoder } from '@/player/recovery';
 import { attachHls, needsHls } from '@/player/hls';
+import { describeAudio, findAudio, getPlaybackChoice, rememberPlayback, type AudioChoice } from '@/player/choices';
 import { Decoder, engineLabel, type Engine } from '@/player/engine';
 import { EngineSurface, alternative } from '@/player/EngineSurface';
 import { enterFullscreen } from '@/player/fullscreen';
@@ -168,6 +169,7 @@ type Attempt = {
   resumed: boolean;
   full: boolean;
   fit: ReturnType<typeof getSettings>['videoFit'];
+  audio?: AudioChoice;
 };
 
 function Session({ params }: { params: PlayerParams }) {
@@ -199,6 +201,8 @@ function useSessionSource(params: PlayerParams, attempt: Attempt | null) {
 
   const title = ctx.poster?.title ?? params.title ?? '';
   const key = type ? progressKey(type, id, ctx.episode?.episodeId) : null;
+  /** Sound and speed belong to the whole series, not to one episode. */
+  const titleKey = type ? progressKey(type, id) : null;
 
   const [https, setHttps] = useState<string | false>();
   const needsUpgrade = !!current && isBlockedByBrowser(current.url);
@@ -215,7 +219,7 @@ function useSessionSource(params: PlayerParams, attempt: Attempt | null) {
   const uri = current && !blocked && canPlayInApp(current, appPlatform()) ? playableUrl(https || current.url) : null;
   const hls = !!current && containerOf(current) === 'm3u8';
   const useMse = useMemo(() => hls && needsHls(), [hls]);
-  return { type, id, sIdx, ctx, sources, current, title, key, blocked, checkingHttps, uri, hls, useMse, manifest: https || current?.url };
+  return { type, id, sIdx, ctx, sources, current, title, key, titleKey, blocked, checkingHttps, uri, hls, useMse, manifest: https || current?.url };
 }
 
 type PlaybackProps = { attempt: Attempt | null; change: (next: Attempt) => void };
@@ -250,7 +254,7 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
   }, []);
   const [fit, setFit] = useState(attempt?.fit ?? getSettings().videoFit);
 
-  const { type, id, sIdx, ctx, sources, current, title, key, blocked, checkingHttps, uri, hls, useMse } = session;
+  const { type, id, sIdx, ctx, sources, current, title, key, titleKey, blocked, checkingHttps, uri, hls, useMse } = session;
   const [metadata] = useState({ title, artist: ctx.subtitle || undefined });
   const [preference] = useState(() => getSettings().playbackEngine);
   const supported = current && /^https?:\/\//i.test(current.url) ? alternative : null;
@@ -336,6 +340,9 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
       player.volume = attempt.volume;
       player.playbackRate = attempt.rate;
       if (engine !== 'vlc' && position.current > 0) player.currentTime = duration > 0 ? Math.min(position.current, Math.max(0, duration - 1)) : position.current;
+    } else if (type === 'serie') {
+      const { rate } = getPlaybackChoice(titleKey);
+      if (rate) player.playbackRate = rate;
     }
     if (wantsPlay.current && engine !== 'vlc') {
       // Autoplay with sound may be refused. Leave the play control available.
@@ -343,7 +350,21 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
       if (Platform.OS === 'web' && video) void video.play().catch(() => {});
       else player.play();
     }
-  }, [active, uri, effectiveStatus, player, attempt, duration, getVideo, engine]);
+  }, [active, uri, effectiveStatus, player, attempt, duration, getVideo, engine, type, titleKey]);
+
+  // Once per player: go back to the sound chosen for this title, or playing before a quality or engine
+  // change. VLC reports tracks one at a time, so no match yet does not end the search.
+  const [wantedAudio] = useState(() => attempt?.audio ?? getPlaybackChoice(titleKey).audio);
+  const audioSettled = useRef(!wantedAudio);
+  useEffect(() => {
+    if (audioSettled.current || !wantedAudio || effectiveStatus !== 'readyToPlay' || availableAudioTracks.length < 2) return;
+    const live = findAudio(player.availableAudioTracks, wantedAudio);
+    if (!live) return;
+    audioSettled.current = true;
+    const now = player.audioTrack && describeAudio(player.audioTrack);
+    const next = describeAudio(live);
+    if (now?.language !== next.language || now.label !== next.label) player.audioTrack = live;
+  }, [wantedAudio, effectiveStatus, availableAudioTracks, player]);
 
   useEffect(() => {
     if (!active || !uri || effectiveStatus === 'error') return;
@@ -467,10 +488,12 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
       muted: started.current ? player.muted : attempt?.muted ?? false,
       volume: started.current ? player.volume : attempt?.volume ?? 1,
       resumed: resumeChecked.current,
+      // Until the wanted sound is found, keep looking for it rather than for the default.
+      audio: audioSettled.current && player.audioTrack ? describeAudio(player.audioTrack) : wantedAudio,
       fit,
       full,
     });
-  }, [attempt, change, current, effectiveStatus, engine, fit, full, focused, player]);
+  }, [attempt, change, current, effectiveStatus, engine, fit, full, focused, player, wantedAudio]);
 
   const report = current && effectiveStatus === 'error'
     ? diagnostic(appPlatform(), current, message, (attempt?.failed.length ?? 0) + 1, position.current)
@@ -863,6 +886,7 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
                     preferred={isTV && Math.abs(playbackRate - r) < 0.01}
                     onPress={() => {
                       player.playbackRate = r;
+                      if (type === 'serie') rememberPlayback(titleKey, { rate: r });
                       setMenu(null);
                     }}
                   />
@@ -996,7 +1020,9 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
                                 onPress={() => {
                                   const live = player.availableAudioTracks.find((candidate, i) => audioIdentity(candidate, i) === identity);
                                   if (!live) return;
+                                  audioSettled.current = true;
                                   player.audioTrack = live;
+                                  rememberPlayback(titleKey, { audio: describeAudio(live) });
                                   setMenu(null);
                                 }}
                               />
