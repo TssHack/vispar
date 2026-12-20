@@ -39,7 +39,7 @@ import { needsScreen, ScreenAwake } from '@/player/awake';
 import { describeAudio, findAudio, getPlaybackChoice, rememberPlayback, rememberQuality, sourceFor, type AudioChoice } from '@/player/choices';
 import { backStep, hideDelay, isRevealClick, MouseWake } from '@/player/controls';
 import { Decoder, engineLabel, type Engine } from '@/player/engine';
-import { EngineSurface, alternative } from '@/player/EngineSurface';
+import { EngineSurface, alternative, only } from '@/player/EngineSurface';
 import { enterFullscreen } from '@/player/fullscreen';
 import { SeekBar } from '@/player/SeekBar';
 import { usePlayContext } from '@/player/usePlayContext';
@@ -254,8 +254,8 @@ function Playback({ session, attempt, change, awake }: PlaybackProps & { session
   const { type, id, sIdx, ctx, sources, current, title, key, titleKey, blocked, checkingHttps, uri, hls, useMse } = session;
   const [metadata] = useState({ title, artist: ctx.subtitle || undefined });
   const [preference] = useState(() => getSettings().playbackEngine);
-  const supported = current && /^https?:\/\//i.test(current.url) ? alternative : null;
-  const engine = attempt?.engine ?? (supported && preference === supported ? supported : 'system');
+  const supported = current && /^(https?|file):\/\//i.test(current.url) ? alternative : null;
+  const engine = attempt?.engine ?? (only && supported ? only : supported && preference === supported ? supported : 'system');
   const [decoder] = useState(() => engine === 'system' ? null : new Decoder());
   const system = useVideoPlayer(!decoder && uri && !useMse ? { uri, metadata, contentType: hls ? 'hls' : 'auto' } : null, p => {
     if (!decoder && Platform.OS !== 'web') p.timeUpdateEventInterval = 0.5;
@@ -504,15 +504,15 @@ function Playback({ session, attempt, change, awake }: PlaybackProps & { session
 
   const report = current && effectiveStatus === 'error'
     ? diagnostic(appPlatform(), current, message, (attempt?.failed.length ?? 0) + 1, position.current)
-      + ' engine=' + engine + '\nreadyMs=' + (readyAfter.current ?? 'unknown') + ' stalls=' + stalls.current
+      + (only ? '' : ' engine=' + engine) + '\nreadyMs=' + (readyAfter.current ?? 'unknown') + ' stalls=' + stalls.current
     : '';
-  const otherEngine: Engine | null = decoder ? 'system' : supported;
+  const otherEngine: Engine | null = only ? null : decoder ? 'system' : supported;
   const switchEngine = () => {
     if (current && otherEngine) switchSource(current, false, otherEngine);
   };
   const retryEngine = !decoder && !attempt?.manualEngine && supported && preference !== 'system' && shouldTryDecoder(message, attempt?.failed.length ?? 0)
     ? supported : null;
-  const nextTry = !decoder && current && effectiveStatus === 'error' && !blocked
+  const nextTry = (!decoder || only) && current && effectiveStatus === 'error' && !blocked
     ? retryEngine ? current : recovery(current, sources, attempt?.failed ?? [], message)
     : null;
   useEffect(() => {
@@ -747,7 +747,7 @@ function Playback({ session, attempt, change, awake }: PlaybackProps & { session
   }
 
   /** The container is the likely reason a failure happened here (MKV on iOS): say so on the error screen. */
-  const containerRisk = !!current && likelyUnsupportedOn(current, appPlatform());
+  const containerRisk = !only && !!current && likelyUnsupportedOn(current, appPlatform());
   const big = isTV || isWide;
   const side = Math.max(insets.left, insets.right, gutter);
   const compact = width - 2 * side < (isTV ? 690 : 565);
@@ -1169,8 +1169,10 @@ function Playback({ session, attempt, change, awake }: PlaybackProps & { session
           contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: side, paddingTop: top, paddingBottom: bottom }}>
           <Icon name="alert" size={36} color="#F4F1EA" />
           {(() => {
-            const hint = decoder
-              ? { title: 'پخش با ' + engineLabel[engine] + ' ممکن نشد', body: 'دسترسی به موتور پخش یا فایل را بررسی کنید، یا به پلیر ویسپار برگردید.' }
+            const hint = only
+              ? explainPlaybackError(effectiveError?.message)
+              : decoder
+              ? { title: 'پخش با ' + engineLabel[engine] + ' ممکن نشد', body: 'دسترسی به موتور پخش یا فایل را بررسی کنید، یا به پلیر داخلی برگردید.' }
               : containerRisk
               ? {
                   title: `پلیر داخلی این فایل ${containerLabel(containerOf(current!))} را پخش نکرد`,

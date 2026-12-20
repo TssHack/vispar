@@ -164,7 +164,7 @@ export function ExternalSheetHost() {
           ) : null}
           <ScrollView contentContainerStyle={{ gap: 8 }}>
             {isPlayer && req.playInternal ? (
-              <Row icon="play" title="پلیر ویسپار" subtitle="پخش داخل برنامه" onPress={() => pick(req.playInternal!, 'internal')} preferred={isTV} />
+              <Row icon="play" title="پخش داخل برنامه" onPress={() => pick(req.playInternal!, 'internal')} preferred={isTV} />
             ) : null}
             {shown.map((app, i) => (
               <Row

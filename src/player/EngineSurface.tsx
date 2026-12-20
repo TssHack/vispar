@@ -7,6 +7,8 @@ import { VlcSession } from './vlc';
 
 // Older OTA runtimes and Expo Go do not include the native view.
 export const alternative: Engine | null = requireOptionalNativeModule('ExpoLibVlcPlayer') ? 'vlc' : null;
+/** The installed apps play every file with one engine, and offer no choice. */
+export const only: Engine | null = alternative === 'vlc' ? alternative : null;
 const Vlc = alternative ? (require('expo-libvlc-player') as typeof import('expo-libvlc-player')).LibVlcPlayerView : null;
 // Android's accelerated VLC path can keep advancing audio while the HLS picture
 // stays frozen after a rendition change. Keep the system engine as the fast path.
