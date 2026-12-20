@@ -71,8 +71,10 @@ export class VlcSession {
     if (this.preview && ms > 0) this.player.pause();
   }
 
+  // The engine reports a missing server, a refused request and an unknown codec alike: say no more
+  // than that, so the explanation and the next try do not assume a cause.
   error(message: string) {
-    if (message !== 'Media not seekable') return this.player.setStatus('error', 'VLC decoder error');
+    if (message !== 'Media not seekable') return this.player.setStatus('error', 'Playback could not open the file');
     // A live stream, or an input that is still opening. Playback is healthy: try once more, then go on.
     if (!this.rejected) this.pendingSeek = this.target;
     this.rejected = true;
@@ -83,6 +85,6 @@ export class VlcSession {
     this.rejected = false;
     const { player } = this;
     if (player.duration && player.currentTime >= player.duration - 2) player.finish();
-    else if (player.playing) player.setStatus('error', 'VLC stopped');
+    else if (player.playing) player.setStatus('error', 'Playback stopped early');
   }
 }

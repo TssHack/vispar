@@ -14,7 +14,7 @@ import { toast } from '@/components/Toast';
 import { config, repoUrl } from '@/config';
 import { appsFor, detectInstalled } from '@/external/launch';
 import { useLayout } from '@/hooks/useLayout';
-import { alternative } from '@/player/EngineSurface';
+import { alternative, only } from '@/player/EngineSurface';
 import { engineLabel } from '@/player/engine';
 import { usePageMeta } from '@/lib/pageMeta';
 import { getPermission, notificationsSupported, notifyLocal, requestPermission } from '@/notifications';
@@ -389,13 +389,13 @@ export default function Settings() {
         <Chip label="480p · کم‌حجم" selected={s.defaultQuality === '480'} onPress={() => setSetting('defaultQuality', '480')} />
       </Field>
       <Field label="پلیر" hint={Platform.OS === 'android' ? 'برنامه‌های نصب‌شده با ✓ مشخص شده‌اند' : undefined}>
-        <Chip label="پلیر ویسپار" selected={s.playerMode === 'internal'} onPress={() => setSetting('playerMode', 'internal')} />
+        <Chip label="داخل برنامه" selected={s.playerMode === 'internal'} onPress={() => setSetting('playerMode', 'internal')} />
         <Chip label="هر بار بپرس" selected={s.playerMode === 'ask' || (!native && s.playerMode !== 'internal')} onPress={() => setSetting('playerMode', 'ask')} />
         {native && players.map((a) => (
           <Chip key={a.id} label={appLabel(a.id, a.name)} selected={s.playerMode === a.id} onPress={() => setSetting('playerMode', a.id)} />
         ))}
       </Field>
-      {alternative && s.playerMode === 'internal' ? (
+      {alternative && !only && s.playerMode === 'internal' ? (
         <Field label="موتور پخش" hint="در حالت خودکار، اگر دستگاه قالب ویدیو را نخواند، موتور دوم امتحان می‌شود.">
           <Chip label="خودکار" selected={s.playbackEngine !== 'system' && s.playbackEngine !== alternative} onPress={() => setSetting('playbackEngine', 'auto')} />
           <Chip label="سیستم" selected={s.playbackEngine === 'system'} onPress={() => setSetting('playbackEngine', 'system')} />

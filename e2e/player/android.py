@@ -9,8 +9,6 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageStat
 
 PACKAGE = 'com.fazli.vispar'
-TO_VLC = 'تغییر موتور به VLC'
-TO_SYSTEM = 'تغییر موتور به پلیر ویسپار'
 PLAY = 'پخش'
 REPLAY = 'پخش دوباره'
 TIMELINE = 'نوار پیشرفت'
@@ -92,28 +90,8 @@ def wait(*options, timeout=50, reveal=True):
             pause()
     raise AssertionError(options)
 
-def pinned():
-    """Bounds of the app's picture-in-picture window, or None while it is fullscreen or hidden."""
-    inside = False
-    for line in shell('dumpsys activity activities').splitlines():
-        if 'Task{' in line:
-            inside = PACKAGE in line and 'mode=pinned' in line
-        match = re.search(r'mBounds=Rect\((-?\d+), (-?\d+) - (-?\d+), (-?\d+)\)', line)
-        if inside and match:
-            return tuple(map(int, match.groups()))
-    return None
-
-def until(check, message, timeout=15):
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        result = check()
-        if result:
-            return result
-        time.sleep(0.5)
-    raise AssertionError(message)
-
 def replay():
-    """Seek close to the end in VLC, let the title finish and start it again."""
+    """Seek close to the end, let the title finish and start it again."""
     x, y, right, bottom = bounds(wait(TIMELINE))
     shell('input', 'tap', x + (right-x)*99//100, (y+bottom)//2)
     tap(wait(PLAY))
@@ -123,29 +101,6 @@ def replay():
     assert_motion('replay')
     pause()
     wait(PLAY, timeout=40)
-
-def picture_in_picture():
-    # Release builds shorten the class name, so recognize its <class>_<uuid> tag. Without this
-    # fragment expo-video has no activity and cannot enter picture-in-picture.
-    helper = bool(re.search(r'mTag=\w+_[0-9a-f]{8}-[0-9a-f-]{27}', shell(f'dumpsys activity {PACKAGE}/.MainActivity')))
-    print('expo-video attached to the activity:', helper, shell(f'cmd appops get {PACKAGE} PICTURE_IN_PICTURE'))
-    shell('input keyevent KEYCODE_HOME')
-    until(pinned, 'The system player did not enter picture-in-picture')
-    # The window keeps moving while the launcher rotates back to portrait.
-    time.sleep(3)
-    x, y, right, bottom = pinned()
-    w, h = right-x, bottom-y
-    assert_motion('pip', (x+w//5, y+h//5, right-w//5, bottom-h//5))
-    # Pausing inside the window must not stop the app from getting its own layout back.
-    shell('cmd media_session dispatch pause')
-    time.sleep(2)
-    assert pinned(), 'Pausing closed picture-in-picture'
-    shell(f'am start -n {PACKAGE}/.MainActivity')
-    until(lambda: not pinned(), 'The player did not leave picture-in-picture')
-    play = wait(PLAY, timeout=40)
-    screen('foreground')
-    tap(play)
-    assert_motion('restored-fullscreen')
 
 tv = os.environ['DEVICE'] == 'tv'
 if not tv:
@@ -157,34 +112,22 @@ try:
     time.sleep(17)
     width, height = screen('start').size
     pause()
-    switch = wait(TO_VLC, 'پخش با VLC', timeout=95)
-    screen('system')
-    tap(switch)
-    time.sleep(8)
-    screen('switched')
-    wait(TO_SYSTEM)
-    tap(wait(PLAY))
+    play = wait(PLAY, timeout=95)
+    screen('paused-start')
+    # One engine, never named: no control offers another.
+    assert not any('موتور' in label(n) for n in nodes()), 'An engine choice is still on screen'
+    tap(play)
     time.sleep(9)
-    assert_motion('vlc')
+    assert_motion('playing')
     pause()
     wait(PLAY, timeout=40)
     if not tv:
         replay()
-    back = wait(TO_SYSTEM)
     screen('paused')
     if tv:
         shell('input keyevent KEYCODE_DPAD_UP')
         screen('focused')
         assert any(n.get('focused') == 'true' and label(n) for n in nodes())
-    tap(back)
-    wait(TO_VLC)
-    play = wait(PLAY)
-    screen('restored')
-    tap(play)
-    time.sleep(8)
-    assert_motion('system')
-    if not tv:
-        picture_in_picture()
 finally:
     screen('last')
     Path('shots/crash.log').write_bytes(adb('logcat', '-b', 'crash', '-d'))

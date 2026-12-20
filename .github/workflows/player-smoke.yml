@@ -108,7 +108,7 @@ jobs:
           adb install -g build/*.apk
           sudo apt-get install -y python3-pil
           /usr/bin/python3 e2e/player/android.py
-      # iPad: VLC. iPhone: the sheets over the player, which holds the phone sideways.
+      # iPad: a moving picture and the error screen. iPhone: the sheets over the player, which holds the phone sideways.
       - name: Test the player on iOS
         if: startsWith(matrix.device, 'i')
         env:
@@ -131,9 +131,10 @@ jobs:
               picture = Image.open(next(Path('shots').rglob(name+'.png'))).convert('RGB')
               w, h = picture.size
               return picture.crop((w//8, 2*h//5, 3*w//8, 3*h//5))
-          start, playing = sample('vlc-start'), sample('vlc-playing')
-          assert max(ImageStat.Stat(playing).mean) > 12, 'Black VLC frame'
-          assert max(ImageStat.Stat(ImageChops.difference(start, playing)).mean) > 4, 'Still VLC frame'
+          frames = [sample(n) for n in ('start', 'playing-1', 'playing-2', 'playing-3')]
+          moving = [max(ImageStat.Stat(b).mean) > 12 and max(ImageStat.Stat(ImageChops.difference(a, b)).mean) > 4 for a, b in zip(frames, frames[1:])]
+          print('motion between frames:', moving)
+          assert any(moving), 'No moving picture'
           PY
       - if: always()
         uses: actions/upload-artifact@v7

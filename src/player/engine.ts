@@ -14,7 +14,7 @@ export type SurfaceProps = {
   startTime?: number;
   muted?: boolean;
 };
-export const engineLabel = { system: 'پلیر ویسپار', vlc: 'VLC', mpv: 'mpv' };
+export const engineLabel = { system: 'پلیر داخلی', vlc: 'VLC', mpv: 'mpv' };
 
 // The shared controls use seconds and normalized volume. Native views own the decoder
 // and translate their own event and command formats at the platform boundary.

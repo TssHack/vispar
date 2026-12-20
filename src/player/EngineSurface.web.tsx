@@ -11,6 +11,7 @@ declare global {
   }
 }
 export const alternative = typeof window !== 'undefined' && window.visparMpv ? 'mpv' : null;
+export const only = null;
 
 export function EngineSurface({ player, url, fit }: SurfaceProps) {
   const send = useRef<Send | null>(null);

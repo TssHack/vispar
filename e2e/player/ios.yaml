@@ -1,62 +1,41 @@
 appId: com.fazli.vispar
 ---
 - runFlow: ../ios/start.yaml
-- openLink: "vispar://settings"
-# iOS asks before it opens the first link, sometimes many seconds later: wait for the question or the page.
-- extendedWaitUntil:
-    visible: "Open|تم برنامه"
-    timeout: 120000
-- runFlow:
-    when:
-      visible: "Open"
-    commands:
-      - tapOn: "Open"
-# A slow simulator can still show the previous page here: scrolling would then move that one.
-- extendedWaitUntil:
-    visible: "تم برنامه"
-    timeout: 120000
-# Centred, because an element behind the tab bar also counts as visible.
-- scrollUntilVisible:
-    element: "سیستم"
-    direction: DOWN
-    timeout: 80000
-    centerElement: true
-- tapOn:
-    text: "VLC"
-    below: "موتور پخش"
-- takeScreenshot: vlc-preference
 - openLink: "vispar://player?title=Smoke&url=https%3A%2F%2Ftest-streams.mux.dev%2Fx36xhzz%2Fx36xhzz.m3u8"
+# iOS asks before it opens the first link, sometimes many seconds later.
+- extendedWaitUntil:
+    visible: "Open|Smoke"
+    timeout: 120000
 - runFlow:
     when:
       visible: "Open"
     commands:
       - tapOn: "Open"
-- extendedWaitUntil:
-    notVisible: "تغییر موتور به پلیر ویسپار"
-    timeout: 35000
-- takeScreenshot: vlc-start
+- takeScreenshot: start
+# A stream can take long to arrive on a CI machine. The moving picture keeps each wait at its limit,
+# so these are frames about 10, 25 and 45 seconds in; the check needs motion between two of them.
 - waitForAnimationToEnd:
     timeout: 10000
-- takeScreenshot: vlc-playing
-- assertNotVisible: "پخش با VLC ممکن نشد"
+- takeScreenshot: playing-1
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: playing-2
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: playing-3
+# One engine, never named: no control offers another.
+- assertNotVisible: "تغییر موتور.*"
+- assertNotVisible: "پخش این فایل ممکن نشد"
 - openLink: "vispar://player?title=Failure&url=http%3A%2F%2F127.0.0.1%3A9%2Fnone.mp4"
 - runFlow:
     when:
       visible: "Open"
     commands:
       - tapOn: "Open"
-# Also proves that VLC was really selected: the system player shows another error.
+# After the automatic retry, the error screen offers the external players and no other engine.
 - extendedWaitUntil:
-    visible: "پخش با VLC ممکن نشد"
-    timeout: 60000
-- takeScreenshot: vlc-error
-# The simulator sometimes cancels an injected touch. Tap again only while the VLC error is still there.
-- repeat:
-    times: 2
-    while:
-      visible: "پخش با VLC ممکن نشد"
-    commands:
-      - tapOn: "پخش با پلیر ویسپار"
-- extendedWaitUntil:
-    visible: "پخش با VLC"
-    timeout: 90000
+    visible: "پخش با پلیر دیگر"
+    timeout: 120000
+- takeScreenshot: error
+- assertNotVisible: "پخش با پلیر داخلی"
+- assertNotVisible: "پخش با VLC"
