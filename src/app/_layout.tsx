@@ -13,7 +13,7 @@ import { toast, ToastHost } from '@/components/Toast';
 import { ExternalSheetHost } from '@/external/ExternalSheet';
 import { useBackShortcuts } from '@/hooks/useBackShortcuts';
 import { startPersistLifecycle } from '@/lib/persistLifecycle';
-import { checkConnection, startMonitor, useNetStatus, usePhase } from '@/net/connectivity';
+import { checkConnection, startMonitor, useCheckedAt, useNetStatus, usePhase } from '@/net/connectivity';
 import { onNotificationTap } from '@/notifications';
 import { startContentWatcher } from '@/notifications/watcher';
 import { InstallPrompt } from '@/pwa/InstallPrompt';
@@ -52,6 +52,7 @@ function Shell() {
   const done = (fontsLoaded || !!fontError) && ready;
   const net = useNetStatus();
   const phase = usePhase();
+  const checkedAt = useCheckedAt();
   const up = useUpdates();
   const queries = useQueryClient();
   const [minShown, setMinShown] = useState(false);
@@ -127,7 +128,8 @@ function Shell() {
       deferOpen: true,
       timeoutMs: BOOT_UPDATE_FETCH_TIMEOUT_MS,
     });
-  }, [effectiveNet, phase, up.supported, up.otaSupported, up.status, up.checkNow]);
+    // `checkedAt`: while the server stays down, each new look at it is also the moment to retry a failed check.
+  }, [effectiveNet, phase, checkedAt, up.supported, up.otaSupported, up.status, up.checkNow]);
 
   // Open UpdateSheet once the splash intro finishes (or immediately if the content server is down).
   useEffect(() => {
