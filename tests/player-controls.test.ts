@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { backStep } from '../src/player/controls';
+import { backStep, hideDelay } from '../src/player/controls';
 
 const player = readFileSync('src/app/player.tsx', 'utf8');
 
@@ -26,5 +26,27 @@ describe('the Back key in the player', () => {
     const effect = player.slice(player.lastIndexOf('useEffect', player.indexOf("'hardwareBackPress'")), player.indexOf("'hardwareBackPress'"));
     expect(effect).not.toContain('isTV');
     expect(effect).toContain("if (Platform.OS !== 'android' || !focused) return;");
+  });
+});
+
+describe('controls with a screen reader', () => {
+  const watching = { playing: true, busy: false, isTV: false, screenReader: false };
+
+  it('hides them only while the film plays and nothing is open', () => {
+    expect(hideDelay(watching)).toBe(3500);
+    expect(hideDelay({ ...watching, isTV: true })).toBe(5500);
+    expect(hideDelay({ ...watching, playing: false })).toBeNull();
+    expect(hideDelay({ ...watching, busy: true })).toBeNull();
+  });
+
+  it('never hides them from a screen reader', () => {
+    expect(hideDelay({ ...watching, screenReader: true })).toBeNull();
+    expect(hideDelay({ ...watching, screenReader: true, isTV: true })).toBeNull();
+  });
+
+  it('exposes the phone seek bar as one element', () => {
+    const seekBar = readFileSync('src/player/SeekBar.tsx', 'utf8');
+    const phone = seekBar.slice(seekBar.indexOf(') : ('));
+    expect(phone.slice(0, phone.indexOf('accessibilityRole="adjustable"'))).toMatch(/^\s+accessible$/m);
   });
 });

@@ -25,6 +25,7 @@ import { explainPlaybackError, isBlockedByBrowser, playableUrl, upgradeToHttps }
 import { openExternalSheet } from '@/external/sheet';
 import { useLayout } from '@/hooks/useLayout';
 import { useRemote } from '@/hooks/useRemote';
+import { useScreenReader } from '@/hooks/useScreenReader';
 import { canResume, getProgress, progressKey, saveProgress, snapshot } from '@/library/store';
 import { faClock, faNum, shortQuality, isStreamOnly, qualityLabel } from '@/lib/format';
 import { liftLabel, liftPx, stepLift, SUBTITLE_LIFTS } from '@/lib/subtitlePosition';
@@ -34,7 +35,7 @@ import { pickSource, sortSources } from '@/lib/sources';
 import { alternatives, carryOver, diagnostic, recovery, shouldTryDecoder } from '@/player/recovery';
 import { attachHls, needsHls } from '@/player/hls';
 import { describeAudio, findAudio, getPlaybackChoice, rememberPlayback, type AudioChoice } from '@/player/choices';
-import { backStep } from '@/player/controls';
+import { backStep, hideDelay } from '@/player/controls';
 import { Decoder, engineLabel, type Engine } from '@/player/engine';
 import { EngineSurface, alternative } from '@/player/EngineSurface';
 import { enterFullscreen } from '@/player/fullscreen';
@@ -421,14 +422,14 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
     setSeekFocused(false);
     setEntry('play');
   }, [visible]);
+  const screenReader = useScreenReader();
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const poke = useCallback(() => {
     setVisible(true);
     if (hideTimer.current) clearTimeout(hideTimer.current);
-    if (isPlaying && !menu && !scrubbing) {
-      hideTimer.current = setTimeout(() => setVisible(false), isTV ? 5500 : 3500);
-    }
-  }, [isTV, isPlaying, menu, scrubbing]);
+    const delay = hideDelay({ playing: isPlaying, busy: !!menu || scrubbing, isTV, screenReader });
+    if (delay !== null) hideTimer.current = setTimeout(() => setVisible(false), delay);
+  }, [isTV, isPlaying, menu, scrubbing, screenReader]);
   useEffect(() => {
     if (!isPlaying || menu || scrubbing) {
       setVisible(true);
@@ -681,13 +682,13 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
     // A screen opened over the player has its own Back.
     if (Platform.OS !== 'android' || !focused) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      const step = backStep({ menu: !!menu, controls: visible, playing: isPlaying, ended, isTV });
+      const step = backStep({ menu: !!menu, controls: visible && !screenReader, playing: isPlaying, ended, isTV });
       if (step === 'close-menu') setMenu(null);
       else if (step === 'hide-controls') setVisible(false);
       return step !== null;
     });
     return () => sub.remove();
-  }, [focused, isTV, menu, visible, isPlaying, ended]);
+  }, [focused, isTV, menu, visible, isPlaying, ended, screenReader]);
 
   // ---------- double-tap to seek (touch) ----------
   const lastTap = useRef<{ t: number; side: 'l' | 'r' } | null>(null);
@@ -706,7 +707,7 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
       if (lastTap.current && lastTap.current.t === now) {
         lastTap.current = null;
         if (menu) setMenu(null);
-        else if (visible && isPlaying) setVisible(false);
+        else if (visible && isPlaying && !screenReader) setVisible(false);
         else poke();
       }
     }, 290);
@@ -754,6 +755,12 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
           playing={isPlaying}
           rate={playbackRate}
         />
+      ) : null}
+
+      {/* Browsers do not report a screen reader, so there the hidden controls leave this way back to them. */}
+      {Platform.OS === 'web' && !isTV && !visible ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="نمایش دکمه‌های پخش" onPress={poke} onFocus={poke}
+          style={{ position: 'absolute', top: 0, left: 0, width: 1, height: 1, overflow: 'hidden' }} />
       ) : null}
 
       {/* Tap surface: halves for double-tap seek */}
