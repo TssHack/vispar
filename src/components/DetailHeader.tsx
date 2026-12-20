@@ -6,9 +6,10 @@ import { ActivityIndicator, Platform, Share, StyleSheet, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { knownPosters } from '@/api/hooks';
-import type { Poster } from '@/api/types';
+import type { ContentType, Poster } from '@/api/types';
 import { useLayout } from '@/hooks/useLayout';
 import { toggleFavorite, useIsFavorite } from '@/library/store';
+import { genreRoute } from '@/lib/catalogRoutes';
 import { faNum, faScore, faYear, joinMeta } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
@@ -214,7 +215,7 @@ export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
           </View>
         ) : null}
       </View>
-      {big && genres.length ? <GenreChips genres={genres.map((g) => g.title)} /> : null}
+      {big && genres.length ? <GenreChips type={poster.type} genres={genres.map((g) => g.title)} /> : null}
     </View>
   );
 
@@ -289,7 +290,7 @@ export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
           )}
         </View>
 
-        {!big && genres.length ? <GenreChips genres={genres.map((g) => g.title)} /> : null}
+        {!big && genres.length ? <GenreChips type={poster.type} genres={genres.map((g) => g.title)} /> : null}
         {!big ? actionRow : null}
         {/* On wide screens too the story starts under the poster and uses the page's full width,
             instead of being squeezed into the column beside the poster. */}
@@ -306,14 +307,14 @@ export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
   );
 }
 
-function GenreChips({ genres }: { genres: string[] }) {
+function GenreChips({ type, genres }: { type: ContentType; genres: string[] }) {
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {genres.map((g) => (
         <Focusable
           key={g}
-          onPress={() => router.navigate({ pathname: '/movies', params: { genre: g } })}
+          onPress={() => router.navigate(genreRoute(type, g))}
           accessibilityRole="link"
           accessibilityLabel={`ژانر ${g}`}
           ringRadius={999}
