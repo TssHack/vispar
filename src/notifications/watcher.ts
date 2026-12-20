@@ -8,7 +8,7 @@ import { createPersistedStore } from '@/lib/persist';
 import { settingsStore } from '@/settings/store';
 
 import { notifyLocal } from '.';
-import { countEpisodes, diffEpisodes, type EpisodeCounts } from './episodes';
+import { countEpisodes, diffEpisodes, withEpisodes, type EpisodeCounts } from './episodes';
 
 type Seen = { movie: number[]; serie: number[]; lastCheck: number; seeded: boolean; episodes: EpisodeCounts; lastEpisodeCheck: number };
 
@@ -42,7 +42,7 @@ export async function checkNewContent(force = false): Promise<number> {
   }
 
   const freshMovies = movies.filter((p) => !seen.movie.includes(p.id));
-  const freshSeries = series.filter((p) => !seen.serie.includes(p.id));
+  const unseenSeries = series.filter((p) => !seen.serie.includes(p.id));
   seenStore.set({
     ...seenStore.get(),
     movie: [...new Set([...movies.map((p) => p.id), ...seen.movie])].slice(0, KEEP),
@@ -51,6 +51,8 @@ export async function checkNewContent(force = false): Promise<number> {
     seeded: true,
   });
   if (!seen.seeded) return 0;
+  // A list can name a series before any of its episodes can be played.
+  const freshSeries = await withEpisodes(unseenSeries, api.seasons);
 
   const total = freshMovies.length + freshSeries.length;
   if (!total) return 0;

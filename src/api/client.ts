@@ -1,6 +1,8 @@
 import { config } from '@/config';
 
+import { createRotation, type Endpoint } from './endpoints';
 import { parsePosterList, parseReleases, parseSearch, parseSeasons } from './parse';
+import { playablePosters, playableSeasons } from './playable';
 import type { GithubRelease, Poster, Season } from './types';
 
 export class ApiError extends Error {
@@ -21,8 +23,8 @@ type Opts = { base?: string; key?: string; fetchImpl?: typeof fetch; timeoutMs?:
  * there is no key and the Worker appends it.
  */
 export function buildUrl(segments: (string | number)[], opts: { trailingSlash?: boolean } & Opts = {}): string {
-  const base = (opts.base ?? config.apiBase).replace(/\/+$/, '');
-  const key = opts.key ?? config.apiKey;
+  const base = (opts.base ?? config.endpoints[0]!.base).replace(/\/+$/, '');
+  const key = opts.key ?? config.endpoints[0]!.key;
   const parts = segments.map((s) => encodeURIComponent(String(s)));
   if (key) parts.push(encodeURIComponent(key));
   return `${base}/${parts.join('/')}${opts.trailingSlash ? '/' : ''}`;
@@ -67,20 +69,63 @@ export async function fetchJson(url: string, opts: Opts & { headers?: Record<str
   }
 }
 
+const rotation = createRotation(config.endpoints);
+/** With another server to turn to, waiting the full time for a silent one only delays the viewer. */
+const OWN_FIRST_MS = 6_000;
+
+type Read = Opts & { trailingSlash?: boolean };
+const isList = (json: unknown) => Array.isArray(json);
+/** The catalogue is never empty, so an empty first page is a fault. Later pages end the list. */
+const isFirstPage = (json: unknown) => Array.isArray(json) && json.length > 0;
+const isSearch = (json: unknown) => Array.isArray(json) || Array.isArray((json as { posters?: unknown } | null)?.posters);
+
+/**
+ * Reads one catalogue route from the first server that answers it. `valid` recognises a real answer:
+ * a server can also say "200" to an error message, which would show as an empty catalogue.
+ */
+async function read(segments: (string | number)[], valid: (json: unknown) => boolean, o: Read = {}): Promise<{ json: unknown; own: boolean }> {
+  if (o.base !== undefined || o.key !== undefined) return { json: await fetchJson(buildUrl(segments, o), o), own: !!o.key };
+  const servers = rotation.order();
+  for (const [i, server] of servers.entries()) {
+    const last = i === servers.length - 1;
+    try {
+      const json = await fetchJson(buildUrl(segments, { ...o, ...server }), {
+        ...o,
+        timeoutMs: o.timeoutMs ?? (server.key && !last ? OWN_FIRST_MS : undefined),
+        reportNetworkFailure: last ? o.reportNetworkFailure : false,
+      });
+      if (!valid(json)) throw new ApiError('invalid response');
+      rotation.worked(server);
+      return { json, own: server.key !== '' };
+    } catch (error) {
+      // A route it does not know says nothing about the rest of the server.
+      if ((error as ApiError).status !== 404) rotation.failed(server);
+      if (last) throw error;
+    }
+  }
+  throw new ApiError('network');
+}
+
+/** The public server has already left out what cannot be played; any other answer is cleaned here. */
+async function posters(segments: (string | number)[], valid: (json: unknown) => boolean, parse: (json: unknown) => Poster[], o?: Read): Promise<Poster[]> {
+  const { json, own } = await read(segments, valid, o);
+  return own ? playablePosters(parse(json)) : parse(json);
+}
+
 export const api = {
-  movies: async (page: number, o?: Opts): Promise<Poster[]> =>
-    parsePosterList(await fetchJson(buildUrl(['movie', 'by', 'filtres', 0, 'created', page], o), o), 'movie'),
+  movies: (page: number, o?: Opts): Promise<Poster[]> => posters(['movie', 'by', 'filtres', 0, 'created', page], page ? isList : isFirstPage, (json) => parsePosterList(json, 'movie'), o),
 
-  series: async (page: number, o?: Opts): Promise<Poster[]> =>
-    parsePosterList(await fetchJson(buildUrl(['serie', 'by', 'filtres', 0, 'created', page], o), o), 'serie'),
+  series: (page: number, o?: Opts): Promise<Poster[]> => posters(['serie', 'by', 'filtres', 0, 'created', page], page ? isList : isFirstPage, (json) => parsePosterList(json, 'serie'), o),
 
-  seasons: async (seriesId: number, o?: Opts): Promise<Season[]> =>
-    parseSeasons(await fetchJson(buildUrl(['season', 'by', 'serie', seriesId], { ...o, trailingSlash: true }), o)),
+  seasons: async (seriesId: number, o?: Opts): Promise<Season[]> => {
+    const { json, own } = await read(['season', 'by', 'serie', seriesId], isList, { ...o, trailingSlash: true });
+    return own ? playableSeasons(parseSeasons(json)) : parseSeasons(json);
+  },
 
   search: async (query: string, o?: Opts): Promise<Poster[]> => {
     const q = query.trim();
     if (!q) return [];
-    return parseSearch(await fetchJson(buildUrl(['search', q], { ...o, trailingSlash: true }), o));
+    return posters(['search', q], isSearch, parseSearch, { ...o, trailingSlash: true });
   },
 
   releases: async (o?: Opts): Promise<GithubRelease[]> =>

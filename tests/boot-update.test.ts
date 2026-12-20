@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/config', () => ({
-  config: { apiBase: 'https://cdnd.ehsanjs.ir/api', apiKey: '', timeoutMs: 1000, githubRepo: 'tsshack/vispar' },
+  config: { endpoints: [{ base: 'https://cdnd.ehsanjs.ir/api', key: '' }], timeoutMs: 1000, githubRepo: 'tsshack/vispar' },
 }));
 
 import { api, setNetworkFailureHandler } from '@/api/client';
