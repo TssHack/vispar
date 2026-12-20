@@ -91,32 +91,21 @@ cd desktop && npm install && npx electron-builder
 
 ## انتشار نسخه‌ی جدید
 
-1. `version` را در `app.json` بالا ببرید (مثلاً `2.1.0`).
-2. APK بسازید: `npx eas-cli build -p android --profile production`
-3. در گیت‌هاب یک Release با تگ `v2.1.0` بسازید و فایل `.apk` را پیوست کنید. توضیحات Release همان «تغییرات این نسخه» است که در اپ نمایش داده می‌شود.
+1. شماره‌ی نسخه را در `app.json` (به‌همراه `versionCode`)، `package.json` و `desktop/package.json` بالا ببرید و تغییرات را در `CHANGELOG.md` بنویسید.
+2. تگ `v<نسخه>` را پوش کنید. ورک‌فلوهای `Android builds`، `iOS builds` و `Desktop builds` فایل‌ها را می‌سازند و به Release همان تگ اضافه می‌کنند.
 
-اپ‌های نصب‌شده در اجرای بعدی (حداکثر هر ۱۲ ساعت یک‌بار) یا با دکمه‌ی «بررسی به‌روزرسانی» در تنظیمات نسخه‌ی جدید را می‌بینند.
+توضیحات Release همان «تغییرات این نسخه» است که در اپ نمایش داده می‌شود.
 
-برای تغییرات فقط JS، به‌جای APK می‌توانید OTA بفرستید: یک‌بار `npx eas-cli init` و `npx eas-cli update:configure`، بعد `npx eas-cli update --channel production`.
+اپ‌های نصب‌شده هنگام اجرا یا با دکمه‌ی «بررسی به‌روزرسانی» در تنظیمات، نسخه‌ی جدید را می‌بینند.
 
 ## Android TV
-
-ساخت نسخه‌ی تلویزیون از همین پروژه:
 
 ```bash
 npm run prebuild:tv          # EXPO_TV=1 expo prebuild --clean
 npx expo run:android         # روی امولاتور Android TV
-# یا با EAS:
-npx eas-cli build -p android --profile production_tv
 ```
 
-Expo نسخه‌ی تلویزیون را با فورک [`react-native-tvos`](https://github.com/react-native-tvos/react-native-tvos) می‌سازد. این پروژه روی Expo SDK 58 (React Native 0.88) است و هنگام نوشتن این متن، نسخه‌ی پایدار 0.88 آن هنوز منتشر نشده بود (فقط RC). وقتی منتشر شد:
-
-```json
-"react-native": "npm:react-native-tvos@0.88-stable"
-```
-
-کدهای رابط تلویزیون (منوی کناری، فوکوس، بنر) آماده‌اند و با همان فورک کار می‌کنند.
+نسخه‌ی تلویزیون با فورک [`react-native-tvos`](https://github.com/react-native-tvos/react-native-tvos) ساخته می‌شود. ورک‌فلوی `Android builds` نسخه‌ی پایدار فورک را که دقیقاً با `react-native` پروژه یکی است انتخاب و نصب می‌کند (`scripts/tvos-version.js`).
 
 ## ساختار
 
