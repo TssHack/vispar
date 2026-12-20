@@ -192,11 +192,6 @@ export function ExternalSheetHost() {
             {Platform.OS !== 'web' ? <Row icon="share" title="اشتراک‌گذاری لینک" subtitle="ارسال به هر برنامه‌ای" onPress={() => pick(() => shareLink(req.url, req.title))} /> : null}
             <Row icon="check" title="کپی لینک" subtitle={Platform.OS === 'web' ? 'برای JDownloader یا IDM' : undefined} onPress={() => pick(() => copyLink(req.url))} />
           </ScrollView>
-          {Platform.OS === 'web' ? (
-            <Text size={11} color="muted">
-              مرورگر اجازه‌ی پخش فایل‌های HTTP را داخل صفحه نمی‌دهد؛ برای پخش درون‌برنامه‌ای، برنامه‌ی اندروید یا دسکتاپ ویسپار را نصب کنید.
-            </Text>
-          ) : null}
           <View style={{ display: Platform.OS === 'web' ? 'none' : 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
             <Text size={13} color="text2">
               انتخابم را به خاطر بسپار

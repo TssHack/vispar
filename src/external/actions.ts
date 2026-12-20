@@ -5,7 +5,6 @@ import type { ContentType, Source } from '@/api/types';
 import { canPlayInApp, containerLabel, containerOf } from '@/lib/containers';
 import { appPlatform } from '@/lib/platform';
 import { getSettings } from '@/settings/store';
-import { isDesktopApp } from '@/update/target';
 
 import { findApp } from './apps';
 import { downloadWithSystem, openInApp } from './launch';
@@ -33,9 +32,6 @@ export function playerParams(source: Source, ctx: PlayContext) {
   };
 }
 
-/** The web app is for browsing: HTTPS pages cannot load these plain-HTTP files, so playing hands off to an external player. */
-const webHandsOff = Platform.OS === 'web' && !isDesktopApp;
-
 /** Why the built-in player is not offered for this file, or undefined when it is. */
 export function unplayableNote(source: Source): string | undefined {
   if (canPlayInApp(source, appPlatform())) return undefined;
@@ -44,7 +40,7 @@ export function unplayableNote(source: Source): string | undefined {
 }
 
 export function playInternal(source: Source, ctx: PlayContext, replace = false) {
-  if (webHandsOff || !canPlayInApp(source, appPlatform())) {
+  if (!canPlayInApp(source, appPlatform())) {
     // Never hand a file the decoder cannot play to the player screen: explain and offer the others.
     openExternalSheet({ kind: 'player', url: source.url, title: ctx.title, note: unplayableNote(source) });
     return;
@@ -58,12 +54,12 @@ export function playInternal(source: Source, ctx: PlayContext, replace = false) 
 export function play(source: Source, ctx: PlayContext, opts: { forceChooser?: boolean } = {}) {
   const mode = getSettings().playerMode;
   const inApp = canPlayInApp(source, appPlatform());
-  if (opts.forceChooser || mode === 'ask' || webHandsOff || (!inApp && mode === 'internal')) {
+  if (opts.forceChooser || mode === 'ask' || (Platform.OS === 'web' && mode !== 'internal') || (!inApp && mode === 'internal')) {
     openExternalSheet({
       kind: 'player',
       url: source.url,
       title: ctx.title,
-      playInternal: webHandsOff || !inApp ? undefined : () => playInternal(source, ctx),
+      playInternal: inApp ? () => playInternal(source, ctx) : undefined,
       note: unplayableNote(source),
     });
     return;
