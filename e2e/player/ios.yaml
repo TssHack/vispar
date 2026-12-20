@@ -2,6 +2,10 @@ appId: com.fazli.vispar
 ---
 - runFlow: ../ios/start.yaml
 - openLink: "vispar://settings"
+# iOS asks before it opens the first link, sometimes many seconds later: wait for the question or the page.
+- extendedWaitUntil:
+    visible: "Open|تم برنامه"
+    timeout: 120000
 - runFlow:
     when:
       visible: "Open"
