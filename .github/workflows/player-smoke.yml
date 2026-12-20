@@ -53,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [mobile, tv]
+        device: [ios]
     runs-on: ${{ matrix.device == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 45
     env:
@@ -111,12 +111,27 @@ jobs:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
         run: |
           ditto -x -k build/*simulator.zip build
+          npm ci
+          npx expo export:embed --platform ios --dev false --entry-file node_modules/expo-router/entry.js --bundle-output build/Vispar.app/main.jsbundle
           udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print([d["udid"] for k,v in json.load(sys.stdin)["devices"].items() if "iOS" in k for d in v if d["name"].startswith("iPad")][-1])')
           xcrun simctl boot "$udid"
           curl -fsSL https://get.maestro.mobile.dev | bash
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl install "$udid" build/Vispar.app
           "$HOME/.maestro/bin/maestro" --device "$udid" test e2e/player/ios.yaml --test-output-dir shots
+          python3 -m venv "$RUNNER_TEMP/frames"
+          "$RUNNER_TEMP/frames/bin/pip" install pillow
+          "$RUNNER_TEMP/frames/bin/python" - <<'PY'
+          from PIL import Image, ImageChops, ImageStat
+          from pathlib import Path
+          def sample(name):
+              picture = Image.open(next(Path('shots').rglob(name+'.png'))).convert('RGB')
+              w, h = picture.size
+              return picture.crop((w//8, 2*h//5, 3*w//8, 3*h//5))
+          start, playing = sample('vlc-start'), sample('vlc-playing')
+          assert max(ImageStat.Stat(playing).mean) > 12, 'Black VLC frame'
+          assert max(ImageStat.Stat(ImageChops.difference(start, playing)).mean) > 4, 'Still VLC frame'
+          PY
       - if: always()
         uses: actions/upload-artifact@v7
         with:

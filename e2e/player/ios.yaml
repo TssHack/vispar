@@ -21,6 +21,9 @@ appId: com.fazli.vispar
       visible: "Open"
     commands:
       - tapOn: "Open"
+- extendedWaitUntil:
+    notVisible: "تغییر موتور به پلیر ویسپار"
+    timeout: 35000
 - takeScreenshot: vlc-start
 - waitForAnimationToEnd:
     timeout: 10000
