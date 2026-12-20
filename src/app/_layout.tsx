@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { router, Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { createQueryClient } from '@/api/queryClient';
 import { BootScreen, OfflineBanner } from '@/components/BootScreen';
 import { CrashScreen } from '@/components/CrashScreen';
 import { toast, ToastHost } from '@/components/Toast';
@@ -243,12 +244,7 @@ function Shell() {
 }
 
 export default function RootLayout() {
-  const [client] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
-      }),
-  );
+  const [client] = useState(createQueryClient);
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={client}>
