@@ -13,11 +13,12 @@ import { Focusable } from './Focusable';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
-function SquareButton({ icon, label, onPress, primary, size = 44 }: { icon: IconName; label: string; onPress: () => void; primary?: boolean; size?: number }) {
+function SquareButton({ icon, label, onPress, primary, size = 44, preferred }: { icon: IconName; label: string; onPress: () => void; primary?: boolean; size?: number; preferred?: boolean }) {
   const { colors } = useTheme();
   return (
     <Focusable
       onPress={onPress}
+      hasTVPreferredFocus={preferred}
       accessibilityRole="button"
       accessibilityLabel={label}
       ringRadius={12}
@@ -38,7 +39,7 @@ function SquareButton({ icon, label, onPress, primary, size = 44 }: { icon: Icon
 }
 
 /** One row per source: quality, label, play, "play with…" and (for files) download. */
-export function SourceList({ sources, ctx, onDone }: { sources: Source[]; ctx: PlayContext; onDone?: () => void }) {
+export function SourceList({ sources, ctx, onDone, preferFocus }: { sources: Source[]; ctx: PlayContext; onDone?: () => void; /** TV: the recommended row takes the remote's focus. */ preferFocus?: boolean }) {
   const { colors } = useTheme();
   const { isTV, width } = useLayout();
   // On the narrowest phones three 44px buttons and the badge left the label column ~30px wide; tighten the row.
@@ -91,6 +92,7 @@ export function SourceList({ sources, ctx, onDone }: { sources: Source[]; ctx: P
               icon="play"
               label={`پخش ${s.quality}`}
               primary={best}
+              preferred={preferFocus && best}
               size={btn}
               onPress={() => {
                 onDone?.();
