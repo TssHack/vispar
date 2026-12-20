@@ -48,3 +48,12 @@ export async function lookUp({ type, id, title, search, list, maxPages }: Lookup
   if (searchError) throw searchError;
   return null;
 }
+
+/** The catalogue is searched from this many letters on. */
+export const MIN_SEARCH = 2;
+
+/** Whether the answer for what is typed now is still to come: typing has not settled, or the request is out. */
+export function searchWaiting(typed: string, searched: string, isPending: boolean): boolean {
+  const text = typed.trim();
+  return text.length >= MIN_SEARCH && (text !== searched || isPending);
+}

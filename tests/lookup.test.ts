@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { detailState, lookUp } from '@/api/lookup';
+import { detailState, lookUp, searchWaiting } from '@/api/lookup';
 import type { Poster } from '@/api/types';
 
 describe('what a title page shows', () => {
@@ -65,5 +65,23 @@ describe('finding a title by its id', () => {
     const down = { ...catalogue(), search: vi.fn(async () => Promise.reject(new Error('HTTP 500'))) };
     expect((await lookUp({ type: 'movie', id: 12, title: 'x', ...down }))?.id).toBe(12);
     await expect(lookUp({ type: 'movie', id: 900, title: 'x', ...down })).rejects.toThrow('HTTP 500');
+  });
+});
+
+describe('waiting for a search', () => {
+  it('waits while typing has not settled, instead of reporting no result for a name never searched', () => {
+    expect(searchWaiting('matrix', '', true)).toBe(true);
+    expect(searchWaiting('matrix', 'matri', false)).toBe(true);
+  });
+
+  it('waits for the request, then shows its answer', () => {
+    expect(searchWaiting('matrix', 'matrix', true)).toBe(true);
+    expect(searchWaiting('matrix', 'matrix', false)).toBe(false);
+    expect(searchWaiting(' matrix ', 'matrix', false)).toBe(false);
+  });
+
+  it('does not wait when there is too little to search for', () => {
+    expect(searchWaiting('m', 'matrix', true)).toBe(false);
+    expect(searchWaiting('  ', '', true)).toBe(false);
   });
 });
