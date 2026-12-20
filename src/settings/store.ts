@@ -29,6 +29,8 @@ export type Settings = {
   density: Density;
   digits: DigitStyle;
   reduceMotion: boolean;
+  /** Yalda colours and greeting on the days around it. */
+  yaldaMood: boolean;
   showRatings: boolean;
   defaultQuality: QualityPref;
   playerMode: PlayerMode;
@@ -64,6 +66,7 @@ export const DEFAULT_SETTINGS: Settings = {
   density: 'normal',
   digits: 'fa',
   reduceMotion: false,
+  yaldaMood: true,
   showRatings: true,
   defaultQuality: 'best',
   playerMode: 'internal',
@@ -93,6 +96,7 @@ export function migrateSettings(saved: unknown): Settings {
   if (![10, 15, 30].includes(out.skipSeconds)) out.skipSeconds = 10;
   if (!['auto', 'system', 'vlc', 'mpv'].includes(out.playbackEngine)) out.playbackEngine = 'auto';
   if (!['contain', 'cover', 'fill'].includes(out.videoFit)) out.videoFit = 'contain';
+  if (typeof out.yaldaMood !== 'boolean') out.yaldaMood = DEFAULT_SETTINGS.yaldaMood;
   // Subtitle settings arrived in 2.3; an older blob has none of them, and a hand-edited or corrupt
   // value must fall back rather than reach the renderer.
   if (typeof out.subtitlesEnabled !== 'boolean') out.subtitlesEnabled = DEFAULT_SETTINGS.subtitlesEnabled;

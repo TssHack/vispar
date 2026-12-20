@@ -10,6 +10,8 @@ import { useSetting } from '@/settings/store';
 import { useTheme } from '@/theme/ThemeProvider';
 import { getBootSteps, type BootStepState } from '@/update/boot';
 import { useUpdates } from '@/update/UpdateProvider';
+import { Seeds } from '@/yalda/Seeds';
+import { GREETING } from '@/yalda/text';
 
 import { Button } from './Button';
 import { Icon } from './Icon';
@@ -88,7 +90,7 @@ function StepRow({ label, state, highlight }: { label: string; state: BootStepSt
  * / server-down page with update notifications (when available), Retry and "continue offline".
  */
 export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<NetStatus, 'online'>; onRetry: () => void; onContinue: () => void }) {
-  const { colors } = useTheme();
+  const { colors, yalda } = useTheme();
   const insets = useSafeAreaInsets();
   const reduce = useSetting('reduceMotion');
   const phase = usePhase();
@@ -122,7 +124,8 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
   const dash = draw.interpolate({ inputRange: [0, 1], outputRange: [V_LENGTH, 0] });
   const gx = drift.interpolate({ inputRange: [0, 1], outputRange: [-40, 40] });
   const gy = drift.interpolate({ inputRange: [0, 1], outputRange: [20, -20] });
-  const tint = failed ? colors.danger : '#F2B544';
+  const festive = yalda !== 'off';
+  const tint = failed ? colors.danger : festive ? '#E8385C' : '#F2B544';
   const risen = { opacity: rise, transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] };
   const err = failed ? ERR[status as 'offline' | 'server'] : null;
 
@@ -146,10 +149,12 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
           <Glow size={560} color={tint} opacity={0.22} />
         </View>
         <View style={{ position: 'absolute', bottom: '-12%', left: '-22%' }}>
-          <Glow size={520} color={failed ? '#FF6B6B' : '#DB8520'} opacity={0.16} />
+          <Glow size={520} color={failed ? '#FF6B6B' : festive ? '#9C0F35' : '#DB8520'} opacity={0.16} />
         </View>
         <Glow size={380} color={tint} opacity={0.2} />
       </Animated.View>
+
+      {festive && !failed && !reduce ? <Seeds /> : null}
 
       <ScrollView
         style={{ flex: 1 }}
@@ -332,8 +337,8 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
               <Text size={44} weight={800} align="center" line={1.2} accessibilityRole="header">
                 ویسپار
               </Text>
-              <Text size={14} color="text2" align="center">
-                فیلم و سریال، هر جا و هر دستگاه
+              <Text size={festive ? 18 : 14} weight={festive ? 700 : 400} color={festive ? 'accentText' : 'text2'} align="center">
+                {yalda === 'off' ? 'فیلم و سریال، هر جا و هر دستگاه' : GREETING[yalda].title}
               </Text>
               <View style={{ gap: 10, marginTop: 28 }}>
                 {steps.map((step) => (

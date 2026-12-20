@@ -188,7 +188,7 @@ function LinkRow({ icon, title, subtitle, url }: { icon: IconName; title: string
 }
 
 export default function Settings() {
-  const { colors, preference, setPreference } = useTheme();
+  const { colors, preference, setPreference, yaldaDays } = useTheme();
   usePageMeta({ title: 'تنظیمات', path: null });
   const { gutter, isTV, isWide, width } = useLayout();
   const insets = useSafeAreaInsets();
@@ -309,6 +309,10 @@ export default function Settings() {
           })}
         </View>
       </View>
+
+      {yaldaDays ? (
+        <Toggle label="حال‌وهوای شب یلدا" hint="رنگ اناری و تبریک یلدا؛ بعد از یکم دی رنگ خودتان برمی‌گردد" value={s.yaldaMood} onChange={(v) => setSetting('yaldaMood', v)} />
+      ) : null}
 
       <Field label="اندازه‌ی پوسترها">
         <Chip label="کوچک" selected={s.density === 'compact'} onPress={() => setSetting('density', 'compact')} />
