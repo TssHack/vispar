@@ -184,7 +184,7 @@ describe('androidIntentUrl', () => {
   });
 });
 
-import { countEpisodes, diffEpisodes } from '@/notifications/episodes';
+import { countEpisodes, diffEpisodes, withEpisodes } from '@/notifications/episodes';
 
 describe('episode alerts', () => {
   it('records a series the first time without announcing it', () => {
@@ -225,5 +225,19 @@ describe('shortQuality', () => {
     expect(shortQuality('')).toBe('');
     expect(shortQuality(null)).toBe('');
     expect(shortQuality(undefined)).toBe('');
+  });
+});
+
+describe('announcing new series', () => {
+  it('leaves out a series with nothing to watch, or whose episodes cannot be read, and asks about a few only', async () => {
+    const asked: number[] = [];
+    const load = async (id: number) => {
+      asked.push(id);
+      if (id === 2) throw new Error('offline');
+      return id === 3 ? [] : [{ episodes: [{}] }];
+    };
+    const series = [1, 2, 3, 4, 5, 6, 7, 8].map((id) => ({ id }));
+    expect((await withEpisodes(series, load)).map((s) => s.id)).toEqual([1, 4, 5, 6]);
+    expect(asked).toEqual([1, 2, 3, 4, 5, 6]);
   });
 });

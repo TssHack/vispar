@@ -13,11 +13,10 @@ const extra = (Constants.expoConfig?.extra ?? {}) as Extra;
 export const DEFAULT_API_BASE = 'https://cdnd.ehsanjs.ir/api';
 
 /**
- * API access has two modes:
- * - Proxy (recommended, and required on web): EXPO_PUBLIC_API_BASE points at the Worker in
- *   /proxy, which adds the key server-side and sends CORS headers. No key ships in the app.
- * - Direct: also set EXPO_PUBLIC_API_KEY and the base to the upstream API. The key is then
- *   embedded in the bundle, the same as the current Android app.
+ * Without settings the app uses the public proxy. EXPO_PUBLIC_API_BASE replaces it:
+ * - Alone: another proxy, which keeps the key on its side and sends CORS headers for the web.
+ * - With EXPO_PUBLIC_API_KEY: installed apps ask that server themselves and keep the public proxy in
+ *   reserve. The key is then part of the app and can be read out of it, so do not set it for a web build.
  */
 /** Public HTTPS media relay for plain-HTTP video streams on the web. */
 export const DEFAULT_MEDIA_BASE = 'https://cdnd.ehsanjs.ir';
