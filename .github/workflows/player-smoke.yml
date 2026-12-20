@@ -53,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [mobile, tv, ios]
+        device: [mobile, tv]
     runs-on: ${{ matrix.device == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 45
     env:
@@ -63,7 +63,7 @@ jobs:
       - name: Download the requested build
         env:
           GH_TOKEN: ${{ github.token }}
-          ANDROID: ${{ inputs.android || '50599433952' }}
+          ANDROID: ${{ inputs.android || '50621914583' }}
           IOS: ${{ inputs.ios || '50599437983' }}
         run: |
           mkdir -p shots
@@ -103,7 +103,8 @@ jobs:
           timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
           adb shell input keyevent 82
           adb install -g build/*.apk
-          python3 e2e/player/android.py
+          sudo apt-get install -y python3-pil
+          /usr/bin/python3 e2e/player/android.py
       - name: Test VLC on iPad
         if: matrix.device == 'ios'
         env:

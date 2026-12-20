@@ -6,6 +6,7 @@ import subprocess
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from PIL import Image, ImageChops, ImageStat
 
 def adb(*args):
     return subprocess.check_output(['adb', *map(str, args)], timeout=25)
@@ -26,10 +27,32 @@ def pause():
     time.sleep(1)
 
 def nodes():
-    shell('uiautomator dump /sdcard/window.xml >/dev/null')
-    data = adb('exec-out', 'cat', '/sdcard/window.xml')
+    # Never read the previous screen if UI Automator times out during animation.
+    name = f'/sdcard/window-{time.monotonic_ns()}.xml'
+    if 'dumped to' not in shell('uiautomator', 'dump', name):
+        return []
+    data = adb('exec-out', 'cat', name)
     Path('shots/window.xml').write_bytes(data)
     return list(ET.fromstring(data).iter('node'))
+
+def assert_motion():
+    previous = None
+    for index in range(6):
+        time.sleep(3)
+        name = f'vlc-{index}'
+        w, h = screen(name)
+        # Ignore the timeline, center spinner, outer system bars and title.
+        with Image.open(f'shots/{name}.png') as image:
+            frame = image.crop((w//8, h//3, w//4, 2*h//3)).convert('RGB')
+            if max(ImageStat.Stat(frame).mean) < 12:
+                continue
+            if previous is not None:
+                delta = ImageStat.Stat(ImageChops.difference(frame, previous)).mean
+                if max(delta) > 4:
+                    print('Decoded frames changed', delta, flush=True)
+                    return
+            previous = frame
+    raise AssertionError('No moving VLC picture')
 
 def label(node):
     return node.get('content-desc') or node.get('text') or ''
@@ -42,6 +65,8 @@ def wait(*options, timeout=50):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         items = nodes()
+        if not items:
+            continue
         for item in items:
             if label(item) in options:
                 print('Found', label(item), flush=True)
@@ -70,11 +95,10 @@ try:
     tap(switch)
     time.sleep(8)
     screen('switched')
-    play = wait('پخش', 'توقف')
-    if label(play) == 'پخش':
-        tap(play)
+    wait('تغییر موتور به پلیر ویسپار')
+    tap(wait('پخش'))
     time.sleep(9)
-    screen('vlc')
+    assert_motion()
     pause()
     wait('پخش', timeout=15)
     back = wait('تغییر موتور به پلیر ویسپار')
@@ -85,9 +109,20 @@ try:
         assert any(n.get('focused') == 'true' and label(n) for n in nodes())
     tap(back)
     wait('تغییر موتور به VLC')
-    wait('پخش')
+    play = wait('پخش')
     screen('restored')
+    if not tv:
+        tap(play)
+        time.sleep(8)
+        shell('input keyevent KEYCODE_HOME')
+        time.sleep(3)
+        screen('home')
+        tasks = shell('dumpsys activity activities')
+        assert any('com.fazli.vispar' in line and 'mode=pinned' in line for line in tasks.splitlines())
+        shell('am start -n com.fazli.vispar/.MainActivity')
+        time.sleep(3)
+        screen('foreground')
 finally:
     screen('last')
     Path('shots/crash.log').write_bytes(adb('logcat', '-b', 'crash', '-d'))
-    Path('shots/player.log').write_bytes(adb('logcat', '-d', 'ReactNativeJS:E', 'VLC:E', '*:S'))
+    Path('shots/player.log').write_bytes(adb('logcat', '-d', 'ReactNativeJS:E', 'VLC:W', '*:S'))
