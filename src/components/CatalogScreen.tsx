@@ -15,12 +15,12 @@ import { EmptyState } from './States';
 export function CatalogScreen({ type, title }: { type: ContentType; title: string }) {
   const c = useFilteredCatalog(type);
   const [open, setOpen] = useState(false);
-  const { genre } = useLocalSearchParams<{ genre?: string }>();
+  const { genre, at } = useLocalSearchParams<{ genre?: string; at?: string }>();
   usePageMeta({ title, description: `تازه‌ترین ${title} با زیرنویس فارسی و دوبله، در ویسپار.`, path: type === 'serie' ? '/series' : '/movies' });
   useEffect(() => {
-    // Opened from a genre chip on the home screen.
+    // Opened from a genre chip on the home screen or a title page.
     if (genre) c.setFilters({ ...EMPTY_FILTERS, genres: [genre] });
-  }, [genre]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [genre, at]); // eslint-disable-line react-hooks/exhaustive-deps
   const q = c.query;
   const filtering = activeCount(c.filters) > 0;
 

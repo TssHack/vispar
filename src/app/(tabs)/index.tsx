@@ -14,6 +14,7 @@ import { Icon } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
 import { ContinueRail, Rail } from '@/components/Rail';
 import { optionsFrom } from '@/filters/filters';
+import { genreRoute } from '@/lib/catalogRoutes';
 import { useLayout } from '@/hooks/useLayout';
 import { useDragScroll } from '@/hooks/useDragScroll';
 import { continueWatching, useFavorites, useProgressMap } from '@/library/store';
@@ -88,7 +89,7 @@ export default function Home() {
           {genres.length > 0 && !isTV ? (
             <ScrollView ref={genreDrag} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: gutter, paddingTop: 18 }} accessibilityLabel="ژانرها">
               {genres.slice(0, 12).map((g) => (
-                <Chip key={g} label={g} onPress={() => router.navigate({ pathname: '/movies', params: { genre: g } })} />
+                <Chip key={g} label={g} onPress={() => router.navigate(genreRoute('movie', g))} />
               ))}
             </ScrollView>
           ) : null}

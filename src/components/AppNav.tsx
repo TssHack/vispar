@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useState } from 'react';
 
 import { useLayout } from '@/hooks/useLayout';
+import { searchRoute } from '@/lib/catalogRoutes';
 import { railMetrics, SIDE_RAIL_WIDTH } from '@/lib/tvLayout';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -146,7 +147,7 @@ export function TopNav() {
             placeholderTextColor={colors.muted}
             accessibilityLabel="جستجوی فیلم و سریال"
             returnKeyType="search"
-            onSubmitEditing={() => router.navigate({ pathname: '/search', params: { q } })}
+            onSubmitEditing={() => router.navigate(searchRoute(q))}
             style={{ flex: 1, color: colors.text, fontFamily: 'Arad-Regular', fontSize: 14, textAlign: 'right', outlineStyle: 'none' } as object}
           />
         </View>
