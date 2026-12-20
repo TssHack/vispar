@@ -44,11 +44,11 @@ export async function hasInternet(ms = 4500): Promise<boolean> {
  * catalog page: any HTTP answer below 500 proves the server is up (a proxy without `/health`
  * simply says 404), so a slow link or a big upstream response cannot make the splash fail.
  */
-async function apiReachable(): Promise<boolean> {
+async function answers(base: string): Promise<boolean> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 15_000);
   try {
-    const res = await fetch(`${config.apiBase}/health`, { headers: { Accept: 'application/json' }, signal: ctrl.signal, cache: 'no-store' });
+    const res = await fetch(`${base}/health`, { headers: { Accept: 'application/json' }, signal: ctrl.signal, cache: 'no-store' });
     return res.status < 500;
   } catch {
     return false;
@@ -56,6 +56,15 @@ async function apiReachable(): Promise<boolean> {
     clearTimeout(timer);
   }
 }
+
+/** True as soon as any of the catalogue servers answers. */
+const apiReachable = (): Promise<boolean> =>
+  new Promise((resolve) => {
+    const all = config.endpoints.map(async ({ base }) => {
+      if (await answers(base)) resolve(true);
+    });
+    void Promise.all(all).then(() => resolve(false));
+  });
 
 let inflight: Promise<NetStatus> | null = null;
 

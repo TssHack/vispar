@@ -1,5 +1,7 @@
 import Constants from 'expo-constants';
 
+import { endpointsFor } from '@/api/endpoints';
+
 type Extra = {
   githubRepo?: string;
   developer?: { name?: string; nameEn?: string; website?: string };
@@ -34,10 +36,12 @@ function resolveMediaBase(): string {
   return q && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(q) ? q.replace(/\/+$/, '') : fromEnv;
 }
 
+/** A page in a browser, as opposed to the installed apps (the desktop app is Electron). */
+const inBrowser = typeof document !== 'undefined' && typeof navigator !== 'undefined' && !/Electron\//.test(navigator.userAgent);
+
 export const config = {
   mediaBase: resolveMediaBase(),
-  apiBase: (process.env.EXPO_PUBLIC_API_BASE || DEFAULT_API_BASE).replace(/\/+$/, ''),
-  apiKey: process.env.EXPO_PUBLIC_API_KEY ?? '',
+  endpoints: endpointsFor({ base: process.env.EXPO_PUBLIC_API_BASE, key: process.env.EXPO_PUBLIC_API_KEY }, DEFAULT_API_BASE, inBrowser),
   timeoutMs: 30_000,
   githubRepo: extra.githubRepo ?? 'tsshack/vispar',
   developer: {

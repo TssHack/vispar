@@ -2,7 +2,7 @@ name: iOS builds
 
 # Builds the iOS Simulator app and an UNSIGNED device IPA (iPhone and iPad) on a macOS runner.
 # Run it by hand (optionally naming a release tag to attach the files to), push a v* tag, or change
-# this file in a pull request to verify the pipeline. No secrets are needed.
+# this file in a pull request to verify the pipeline. Without the catalogue secrets the app uses the public server.
 #
 # The IPA is unsigned: Apple only installs signed apps. Re-sign it with AltStore, Sideloadly or your
 # own certificate and provisioning profile to put it on a device.
@@ -25,6 +25,9 @@ jobs:
   ios:
     runs-on: macos-latest
     timeout-minutes: 90
+    env:
+      EXPO_PUBLIC_API_BASE: ${{ secrets.EXPO_PUBLIC_API_BASE }}
+      EXPO_PUBLIC_API_KEY: ${{ secrets.EXPO_PUBLIC_API_KEY }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/config', () => ({
-  config: { apiBase: 'https://hostinnegar.com/api', apiKey: '', timeoutMs: 1000, githubRepo: 'tsshack/vispar' },
+  config: { endpoints: [{ base: 'https://hostinnegar.com/api', key: '' }], timeoutMs: 1000, githubRepo: 'tsshack/vispar' },
 }));
 
 import { ApiError, api, buildUrl } from '@/api/client';
@@ -31,7 +31,7 @@ describe('client errors', () => {
     await expect(api.movies(0, { fetchImpl, base: BASE, key: KEY })).rejects.toMatchObject({ name: 'ApiError', status: 403 });
   });
   it('parses a successful page', async () => {
-    const fetchImpl = vi.fn(async () => Response.json([{ id: 1, title: 'A', type: 'movie' }])) as unknown as typeof fetch;
+    const fetchImpl = vi.fn(async () => Response.json([{ id: 1, title: 'A', type: 'movie', sources: [{ url: 'https://a.test/a.mp4', quality: '720p' }] }])) as unknown as typeof fetch;
     const items = await api.movies(0, { fetchImpl, base: BASE, key: KEY });
     expect(items[0].title).toBe('A');
     expect(ApiError).toBeDefined();
