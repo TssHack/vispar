@@ -79,7 +79,8 @@ def wait(*options, timeout=50, reveal=True):
         if not items:
             continue
         for item in items:
-            if label(item) in options:
+            # React Native appends the value of an adjustable control to its label.
+            if label(item).split(',')[0] in options:
                 print('Found', label(item), flush=True)
                 return item
         offline = next((i for i in items if 'ادامه بدون اتصال' in label(i)), None)
