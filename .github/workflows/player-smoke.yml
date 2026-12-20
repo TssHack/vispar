@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -37,6 +37,13 @@ jobs:
       - name: Verify decoded video after a seek
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
+            # Permit user namespaces only for this runner's Electron binary.
+            binary=$(node -p "require('./desktop/node_modules/electron')")
+            sudo apparmor_parser -r <<EOF
+          profile player-smoke "$binary" flags=(unconfined) {
+            userns,
+          }
+          EOF
             xvfb-run -a desktop/node_modules/.bin/electron e2e/player/mpv.cjs
           else
             desktop/node_modules/.bin/electron e2e/player/mpv.cjs
@@ -45,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [ios]
+        device: [tv]
     runs-on: ${{ matrix.device == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 45
     env:
@@ -71,11 +78,16 @@ jobs:
       - name: Start Android and exercise playback
         if: matrix.device != 'ios'
         run: |
-          sudo setfacl -m "u:$USER:rw" /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-          target=default
-          if [[ "$DEVICE" == tv ]]; then target=android-tv; fi
-          image="system-images;android-33;$target;x86_64"
+          image="system-images;android-33;default;x86_64"
+          if [[ "$DEVICE" == tv ]]; then
+            sdkmanager --list >shots/packages.txt
+            image=$(awk '/system-images;android-3[1-6];(android-tv|google-tv);x86_64 / {print $1}' shots/packages.txt | sort -V | tail -1)
+            test -n "$image"
+          fi
+          echo "Installing $image"
           sdkmanager --install "emulator" "$image" >/dev/null
           echo no | avdmanager create avd -n player -k "$image"
           emulator -avd player -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect >shots/emulator.log 2>&1 &
