@@ -5,7 +5,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { createQueryClient } from '@/api/queryClient';
 import { BootScreen, OfflineBanner } from '@/components/BootScreen';
@@ -15,6 +15,7 @@ import { ExternalSheetHost } from '@/external/ExternalSheet';
 import { useBackShortcuts } from '@/hooks/useBackShortcuts';
 import { startPersistLifecycle } from '@/lib/persistLifecycle';
 import { checkConnection, startMonitor, useCheckedAt, useNetStatus, usePhase } from '@/net/connectivity';
+import { isCutOff } from '@/net/connectivity-rules';
 import { onNotificationTap } from '@/notifications';
 import { startContentWatcher } from '@/notifications/watcher';
 import { InstallPrompt } from '@/pwa/InstallPrompt';
@@ -81,6 +82,9 @@ function Shell() {
       waitTimedOut: updateWaitDone,
     });
   if ((net === 'online' && minShown && !waitingForUpdate) || offlineOk) booted.current = true;
+  const cutOff = useRef(false);
+  cutOff.current = isCutOff(cutOff.current, net);
+  const insets = useSafeAreaInsets();
 
   // The connection check doesn't need the fonts: start it right away, in parallel with them.
   useEffect(() => {
@@ -175,6 +179,8 @@ function Shell() {
     booting ||
     (!booted.current && (net === 'offline' || net === 'server'));
 
+  const banner = !showBoot && cutOff.current && pathname !== '/player';
+
   const retryBoot = () => {
     void checkConnection();
     if (effectiveNet !== 'offline') {
@@ -194,7 +200,7 @@ function Shell() {
       style={{ flex: 1, backgroundColor: colors.bg }}
       {...(Platform.OS === 'web' ? ({ dir: 'rtl', lang: 'fa' } as object) : {})}
     >
-      <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={name === 'dark' || banner ? 'light' : 'dark'} />
       {showBoot ? (
         <BootScreen
           status={
@@ -209,29 +215,32 @@ function Shell() {
         />
       ) : (
         <>
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.bg },
-              animation: Platform.isTV ? 'fade' : 'default',
-            }}
-          >
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="movie/[id]" />
-            <Stack.Screen name="series/[id]" />
-            {/*
-              iOS: not a native modal. Everything the app shows on top of a screen lives in this root view
-              (the "play with…" sheet, toasts, the update sheet), and iOS cannot present a sheet while a
-              modal is up, nor draw root views over it: the sheet only appeared after leaving the player,
-              and the player's toasts never showed (#91). A plain full-screen push behaves the same for
-              the user. Android and the web never made it a separate window anyway.
-            */}
-            <Stack.Screen
-              name="player"
-              options={{ animation: 'fade', presentation: Platform.OS === 'ios' ? 'card' : 'fullScreenModal', gestureEnabled: Platform.OS !== 'ios' }}
-            />
-          </Stack>
-          {pathname !== '/player' ? <OfflineBanner status={net} onRetry={() => void checkConnection()} /> : null}
+          {banner ? <OfflineBanner status={net} onRetry={() => void checkConnection()} /> : null}
+          {/* Under the banner a page starts below the status bar already. */}
+          <SafeAreaInsetsContext.Provider value={banner ? { ...insets, top: 0 } : insets}>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.bg },
+                animation: Platform.isTV ? 'fade' : 'default',
+              }}
+            >
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="movie/[id]" />
+              <Stack.Screen name="series/[id]" />
+              {/*
+                iOS: not a native modal. Everything the app shows on top of a screen lives in this root view
+                (the "play with…" sheet, toasts, the update sheet), and iOS cannot present a sheet while a
+                modal is up, nor draw root views over it: the sheet only appeared after leaving the player,
+                and the player's toasts never showed (#91). A plain full-screen push behaves the same for
+                the user. Android and the web never made it a separate window anyway.
+              */}
+              <Stack.Screen
+                name="player"
+                options={{ animation: 'fade', presentation: Platform.OS === 'ios' ? 'card' : 'fullScreenModal', gestureEnabled: Platform.OS !== 'ios' }}
+              />
+            </Stack>
+          </SafeAreaInsetsContext.Provider>
           <InstallPrompt />
           <ExternalSheetHost />
         </>

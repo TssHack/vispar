@@ -21,6 +21,12 @@ export function statusFor(internet: boolean, server: ServerAnswer): Exclude<NetS
   return internet || server === 'down' ? 'server' : 'offline';
 }
 
+/**
+ * Whether the app is cut off, for the strip above it. A check that is running does not answer that: the
+ * strip stays until there is an answer, with the retry button the viewer has just pressed.
+ */
+export const isCutOff = (before: boolean, status: NetStatus): boolean => (status === 'checking' ? before : status !== 'online');
+
 export const REPORT_GAP_MS = 10_000;
 
 /** Whether a failure report should start a probe: only while online, and at most once per gap. Pure for tests. */
