@@ -35,11 +35,11 @@ def nodes():
     Path('shots/window.xml').write_bytes(data)
     return list(ET.fromstring(data).iter('node'))
 
-def assert_motion():
+def assert_motion(engine):
     previous = None
     for index in range(6):
         time.sleep(3)
-        name = f'vlc-{index}'
+        name = f'{engine}-{index}'
         w, h = screen(name)
         # Ignore the timeline, center spinner, outer system bars and title.
         with Image.open(f'shots/{name}.png') as image:
@@ -55,7 +55,7 @@ def assert_motion():
             previous = frame
     pause()
     print([label(n) for n in nodes() if label(n)], flush=True)
-    raise AssertionError('No moving VLC picture')
+    raise AssertionError(f'No moving picture from {engine}')
 
 def label(node):
     return node.get('content-desc') or node.get('text') or ''
@@ -101,7 +101,7 @@ try:
     wait('تغییر موتور به پلیر ویسپار')
     tap(wait('پخش'))
     time.sleep(9)
-    assert_motion()
+    assert_motion('vlc')
     pause()
     wait('پخش', timeout=15)
     back = wait('تغییر موتور به پلیر ویسپار')
@@ -117,11 +117,21 @@ try:
     if not tv:
         tap(play)
         time.sleep(8)
+        assert_motion('system')
         shell('input keyevent KEYCODE_HOME')
-        time.sleep(6)
+        # Launcher transitions and orientation changes can take several seconds.
+        pinned = False
+        for _ in range(12):
+            time.sleep(1)
+            tasks = shell('dumpsys activity activities')
+            lines = [line for line in tasks.splitlines() if 'com.fazli.vispar' in line and 'Task{' in line]
+            print(lines, flush=True)
+            if any('mode=pinned' in line for line in lines):
+                pinned = True
+                break
+        time.sleep(2)
         screen('home')
-        tasks = shell('dumpsys activity activities')
-        assert any('com.fazli.vispar' in line and 'mode=pinned' in line for line in tasks.splitlines())
+        assert pinned, 'The system player did not enter picture-in-picture'
         shell('am start -n com.fazli.vispar/.MainActivity')
         time.sleep(3)
         screen('foreground')

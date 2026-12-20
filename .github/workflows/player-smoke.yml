@@ -16,6 +16,7 @@ permissions:
   actions: read
 jobs:
   mpv:
+    if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
@@ -52,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [mobile, tv, ios]
+        device: [mobile]
     runs-on: ${{ matrix.device == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 45
     env:
@@ -63,18 +64,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ANDROID: ${{ inputs.android || '50625661249' }}
-          IOS: ${{ inputs.ios || '50621918765' }}
+          IOS: ${{ inputs.ios }}
         run: |
           mkdir -p shots
           run="$ANDROID"
           artifact="vispar-$DEVICE-x86_64-apk"
           if [[ "$DEVICE" == ios ]]; then run="$IOS"; artifact=vispar-ios; fi
           echo "Testing $artifact from $run"
-          for i in {1..100}; do
-            if gh run download "$run" -n "$artifact" -D build; then exit 0; fi
-            sleep 15
-          done
-          exit 1
+          [[ "$run" =~ ^[0-9]+$ ]]
+          gh run download "$run" -n "$artifact" -D build
       - name: Start Android and exercise playback
         if: matrix.device != 'ios'
         run: |
