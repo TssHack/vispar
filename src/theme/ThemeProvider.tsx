@@ -89,6 +89,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [preference, ready]);
 
+  // Desktop app: the title bar and the window's own background follow the choice too.
+  useEffect(() => {
+    if (!ready || Platform.OS !== 'web') return;
+    (globalThis as { visparShell?: { setTheme: (p: ThemePreference) => void } }).visparShell?.setTheme(preference);
+  }, [preference, ready]);
+
   const value = useMemo(
     () => ({ preference, setPreference, name, colors, ready, digits, yalda, yaldaDays }),
     [preference, setPreference, name, colors, ready, digits, yalda, yaldaDays],

@@ -51,3 +51,7 @@ contextBridge.exposeInMainWorld('visparMpv', {
     };
   },
 });
+const setTheme = choice => ipcRenderer.send('theme', choice);
+contextBridge.exposeInMainWorld('visparShell', { setTheme });
+// The saved choice, before the page paints: the window must not flash in the other theme.
+setTheme(localStorage.getItem('vispar.theme'));
