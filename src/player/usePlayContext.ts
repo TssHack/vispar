@@ -5,6 +5,7 @@ import type { ContentType, Episode, Poster, Source } from '@/api/types';
 import type { PlayContext } from '@/external/actions';
 import { findSaved, type EpisodeRef, type SavedPoster } from '@/library/store';
 import { faNum } from '@/lib/format';
+import { lookupState, type Lookup } from './lookup';
 
 export type ResolvedPlay = {
   poster: Poster | SavedPoster | null;
@@ -14,14 +15,16 @@ export type ResolvedPlay = {
   subtitle: string;
 };
 
+type PlayLookup = { lookup: Lookup; error: unknown; retry: () => void };
+
 /** Works out what is playing (sources, episode, the next episode) from the route params. */
-export function usePlayContext(type: ContentType | undefined, id: number, s?: number, e?: number): ResolvedPlay {
+export function usePlayContext(type: ContentType | undefined, id: number, s?: number, e?: number): ResolvedPlay & PlayLookup {
   const isEpisode = type === 'serie' && s !== undefined && e !== undefined;
   const seasons = useSeasons(isEpisode ? id : null);
   // Cached list item, library snapshot, or a fetch of the first pages (deep links / reloads).
   const detail = usePoster(type ?? 'movie', type ? id : 0);
 
-  return useMemo(() => {
+  const resolved = useMemo<ResolvedPlay>(() => {
     const poster = type ? (detail.data ?? findSaved(type, id)) : null;
     if (!isEpisode) {
       return { poster, sources: poster?.sources ?? [], episode: null, next: null, subtitle: '' };
@@ -52,4 +55,7 @@ export function usePlayContext(type: ContentType | undefined, id: number, s?: nu
       subtitle: ep ? `${seasonTitle(s!)} · قسمت ${faNum(e! + 1)}${ep.title ? ` · ${faNum(ep.title)}` : ''}` : '',
     };
   }, [type, id, s, e, isEpisode, seasons.data, detail.data]);
+
+  const request = isEpisode ? seasons : detail;
+  return { ...resolved, lookup: lookupState(resolved.sources.length > 0, request), error: request.error, retry: () => void request.refetch() };
 }
