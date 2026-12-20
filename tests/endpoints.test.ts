@@ -17,7 +17,39 @@ describe('which catalogue servers a build uses', () => {
     expect(endpointsFor({}, PUBLIC.base, false)).toEqual([PUBLIC]);
     expect(endpointsFor({ base: '', key: '' }, PUBLIC.base, false)).toEqual([PUBLIC]);
     expect(endpointsFor({ key: 'k' }, PUBLIC.base, false)).toEqual([PUBLIC]);
-    expect(endpointsFor({ base: PUBLIC.base, key: 'k' }, PUBLIC.base, false)).toEqual([PUBLIC]);
+    expect(endpointsFor({ base: ' ', key: 'k' }, PUBLIC.base, false)).toEqual([PUBLIC]);
+  });
+  it('never gives the public server a key, however its address is written', () => {
+    for (const base of [PUBLIC.base, 'https://public.test', 'http://PUBLIC.test/api/']) expect(endpointsFor({ base, key: 'k' }, PUBLIC.base, false)).toEqual([PUBLIC]);
+  });
+  it('treats a server without a key as a private proxy, also in a browser', () => {
+    for (const browser of [true, false]) expect(endpointsFor({ base: OWN.base, key: '' }, PUBLIC.base, browser)).toEqual([{ base: OWN.base, key: '' }]);
+  });
+  it('trims what a secret store may add', () => {
+    expect(endpointsFor({ base: ' https://own.test/api/\n', key: 'k/1\n' }, PUBLIC.base, false)).toEqual([OWN, PUBLIC]);
+  });
+  it('rests a server twice as long after each failure in a row', () => {
+    let now = 0;
+    const r = createRotation([OWN, PUBLIC], () => now);
+    const [own] = r.order();
+    for (const minutes of [3, 6, 12, 24, 48, 48]) {
+      r.failed(own!);
+      r.failed(own!); // a request that was under way at the same time
+      now += minutes * 60_000 - 1;
+      expect(r.order()[0]).not.toBe(own);
+      now += 1;
+      expect(r.order()[0]).toBe(own);
+    }
+  });
+  it('starts with the one that worked last when all of them failed', () => {
+    let now = 1;
+    const r = createRotation([OWN, PUBLIC], () => now);
+    const [own, shared] = r.order();
+    r.worked(shared!);
+    r.failed(own!);
+    now = 2;
+    r.failed(shared!);
+    expect(r.order()).toEqual([shared, own]);
   });
   it('asks a server that failed last, for three minutes', () => {
     let now = 0;
@@ -58,6 +90,9 @@ describe('reading the catalogue', () => {
     ['no answer', refuse],
     ['an error status', () => new Response('no', { status: 403 })],
     ['a page that is not JSON', () => new Response('<html>')],
+    ['an error told with status 200', () => Response.json({ error: 'expired' })],
+    ['null', () => Response.json(null)],
+    ['an empty first page', () => Response.json([])],
   ])('turns to the next server after %s, and stays there for a while', async (_, own) => {
     const failure = vi.fn();
     client.setNetworkFailureHandler(failure);
@@ -67,6 +102,39 @@ describe('reading the catalogue', () => {
     expect(f.mock.calls.map(([u]) => new URL(u).host)).toEqual(['own.test', 'public.test', 'public.test']);
     expect(f.mock.calls.slice(1).every(([u]) => !u.includes('k%2F1'))).toBe(true);
     expect(failure).not.toHaveBeenCalled();
+  });
+
+  it('ends a list at an empty later page, and accepts a search without results', async () => {
+    const f = serve(() => Response.json([]), refuse);
+    expect(await api.series(7, { fetchImpl: f })).toEqual([]);
+    expect(await api.search('abc', { fetchImpl: serve(() => Response.json({ posters: [] }), refuse) })).toEqual([]);
+  });
+
+  it('asks the reserve about one unknown series without leaving the server', async () => {
+    const f = serve(() => new Response('no', { status: 404 }), () => Response.json([]));
+    await api.seasons(5, { fetchImpl: f });
+    await api.seasons(6, { fetchImpl: f });
+    expect(f.mock.calls.map(([u]) => new URL(u).host)).toEqual(['own.test', 'public.test', 'own.test', 'public.test']);
+  });
+
+  it('gives up on a silent server of its own after six seconds, and lets a slow public one finish', async () => {
+    vi.useFakeTimers();
+    try {
+      const started = Date.now();
+      const hang = (init?: RequestInit) => new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))));
+      const f = vi.fn((url: string, init?: RequestInit) => (url.startsWith(OWN.base) ? hang(init) : new Promise<Response>((done) => setTimeout(() => done(Response.json([film(2)])), 800)))) as unknown as typeof fetch;
+      const times: number[] = [];
+      for (let i = 0; i < 4; i++) {
+        const at = Date.now();
+        const wait = api.movies(i, { fetchImpl: f });
+        await vi.advanceTimersByTimeAsync(7_000);
+        expect((await wait).length).toBe(1);
+        times.push(at - started);
+      }
+      expect((f as unknown as { mock: { calls: [string][] } }).mock.calls.filter(([u]) => u.startsWith(OWN.base))).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reports a lost connection only when nobody answers', async () => {
@@ -79,6 +147,7 @@ describe('reading the catalogue', () => {
   it('leaves out notices only from its own server, where nobody else did', async () => {
     const list = () => Response.json([film(1), { ...film(2), sources: [] }, { ...film(3), title: 'نسخه جدید' }]);
     expect((await api.movies(0, { fetchImpl: serve(list, refuse) })).map((p) => p.id)).toEqual([1]);
+    expect((await api.movies(1, { fetchImpl: serve(refuse, list) })).map((p) => p.id)).toEqual([1, 2, 3]);
   });
 });
 

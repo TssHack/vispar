@@ -25,9 +25,6 @@ jobs:
   ios:
     runs-on: macos-latest
     timeout-minutes: 90
-    env:
-      EXPO_PUBLIC_API_BASE: ${{ secrets.EXPO_PUBLIC_API_BASE }}
-      EXPO_PUBLIC_API_KEY: ${{ secrets.EXPO_PUBLIC_API_KEY }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -51,6 +48,10 @@ jobs:
           xcodebuild -list -workspace "$WS" | head -30
 
       - name: Build for the iOS Simulator (arm64 + x86_64)
+        # Only the steps that bundle the app see these, and builds of pull requests go without.
+        env:
+          EXPO_PUBLIC_API_BASE: ${{ github.event_name != 'pull_request' && secrets.EXPO_PUBLIC_API_BASE || '' }}
+          EXPO_PUBLIC_API_KEY: ${{ github.event_name != 'pull_request' && secrets.EXPO_PUBLIC_API_KEY || '' }}
         run: |
           set -o pipefail
           xcodebuild -workspace "${{ steps.proj.outputs.ws }}" -scheme "${{ steps.proj.outputs.scheme }}" \
@@ -59,6 +60,10 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tail -n 40
 
       - name: Build for devices (iPhone and iPad), unsigned
+        # Only the steps that bundle the app see these, and builds of pull requests go without.
+        env:
+          EXPO_PUBLIC_API_BASE: ${{ github.event_name != 'pull_request' && secrets.EXPO_PUBLIC_API_BASE || '' }}
+          EXPO_PUBLIC_API_KEY: ${{ github.event_name != 'pull_request' && secrets.EXPO_PUBLIC_API_KEY || '' }}
         run: |
           set -o pipefail
           xcodebuild -workspace "${{ steps.proj.outputs.ws }}" -scheme "${{ steps.proj.outputs.scheme }}" \
