@@ -26,10 +26,13 @@ describe('the date of Yalda', () => {
     [new Date(2026, 11, 21, 15, 0), 'night'],
     [new Date(2026, 11, 22, 4, 59), 'night'],
     [new Date(2026, 11, 22, 5, 0), 'after'],
-    [new Date(2026, 11, 22, 23, 59), 'after'],
+    // The local evening of 1 Dey is already past the end west of Tehran: noon is before it everywhere.
+    [new Date(2026, 11, 22, 12, 0), 'after'],
     [new Date(2026, 11, 23, 0, 0), 'off'],
     [new Date(2027, 0, 1), 'off'],
-    [new Date(2028, 11, 20, 20, 0), 'night'],
+    // Shown this once: from 2 Dey 1405 in Tehran, never again.
+    [new Date(2027, 11, 21, 20, 0), 'off'],
+    [new Date(2028, 11, 20, 20, 0), 'off'],
   ])('%s is %s', (now, phase) => expect(yaldaPhase(now)).toBe(phase));
 });
 
@@ -101,5 +104,29 @@ describe('falling snow and seeds', () => {
     expect(snowCount(960, true)).toBe(12);
     expect(snowCount(320, false)).toBe(16);
     expect(snowCount(5120, false)).toBe(44);
+  });
+});
+
+describe('the end of Yalda in the app', () => {
+  it('is midnight at the start of 2 Dey 1405 in Tehran, whatever the device time zone', async () => {
+    const { YALDA_ENDS } = await import('../src/yalda/date');
+    expect(new Date(YALDA_ENDS).toISOString()).toBe('2026-12-22T20:30:00.000Z');
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat('en-u-ca-persian', { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Tehran' })
+        .formatToParts(new Date(YALDA_ENDS))
+        .map((p) => [p.type, p.value]),
+    );
+    expect([parts.year, parts.month, parts.day, parts.hour, parts.minute]).toEqual(['1405', '10', '2', '00', '00']);
+    expect(yaldaPhase(new Date(YALDA_ENDS - 1))).not.toBe('off');
+    expect(yaldaPhase(new Date(YALDA_ENDS))).toBe('off');
+  });
+});
+
+describe('the signed greeting on the start screen', () => {
+  it('wishes the people of Iran a happy Yalda in every phase, and is signed', async () => {
+    const { SPLASH_WISH, SPLASH_HOPE, SPLASH_SIGNATURE } = await import('../src/yalda/text');
+    for (const wish of Object.values(SPLASH_WISH)) expect(wish).toMatch(/یلدا بر همه‌ی مردم ایران مبارک$/);
+    expect(SPLASH_HOPE).toMatch(/شادی و خوشبختی/);
+    expect(SPLASH_SIGNATURE).toBe('احسان فضلی');
   });
 });
