@@ -1,0 +1,38 @@
+# A film that cannot be played, then "play with another player". The player locks an iPhone to landscape,
+# and iOS closes an app that presents a window without that orientation. An iPad allows every orientation.
+appId: com.fazli.vispar
+---
+- runFlow: ../ios/start.yaml
+- openLink: "vispar://player?title=Failure&url=http%3A%2F%2F127.0.0.1%3A9%2Fnone.mp4"
+- extendedWaitUntil:
+    visible: "Open|پخش با پلیر دیگر"
+    timeout: 120000
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "پخش با پلیر دیگر"
+    timeout: 120000
+# The picture has turned, but the simulated phone is still upright, and taps would miss.
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: error-screen
+- tapOn: "پخش با پلیر دیگر"
+- extendedWaitUntil:
+    visible: "پخش با…"
+    timeout: 30000
+- takeScreenshot: sheet
+- scrollUntilVisible:
+    element: "کپی لینک.*"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "کپی لینک.*"
+# The sheet closes and the player is still there.
+- extendedWaitUntil:
+    notVisible: "پخش با…"
+    timeout: 15000
+- assertVisible: "پخش با پلیر دیگر"
+- takeScreenshot: after-sheet

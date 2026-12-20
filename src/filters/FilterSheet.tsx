@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ContentType, Poster } from '@/api/types';
@@ -7,6 +7,7 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Focusable } from '@/components/Focusable';
 import { Icon } from '@/components/Icon';
+import { SheetModal } from '@/components/SheetModal';
 import { Text } from '@/components/Text';
 import { useLayout } from '@/hooks/useLayout';
 import { faNum } from '@/lib/format';
@@ -50,7 +51,7 @@ export function FilterSheet({ visible, onClose, value, onApply, options, type, i
   const side = isWide || isTV;
 
   return (
-    <Modal visible={visible} transparent animationType={side ? 'fade' : 'slide'} onRequestClose={onClose} statusBarTranslucent>
+    <SheetModal visible={visible} animationType={side ? 'fade' : 'slide'} onRequestClose={onClose}>
       <View style={{ flex: 1, flexDirection: 'row', justifyContent: side ? 'flex-start' : undefined, alignItems: side ? 'stretch' : 'flex-end' }}>
         <Pressable tabIndex={-1} accessibilityLabel="بستن" onPress={onClose} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(4,4,7,0.7)' }} />
         <View
@@ -140,6 +141,6 @@ export function FilterSheet({ visible, onClose, value, onApply, options, type, i
           </View>
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }

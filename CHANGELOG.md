@@ -4,6 +4,10 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Fixed
+
+- **iPhone: "play with another player" no longer closes the app.** The player turns the phone to landscape, and the sheets of the app allowed portrait only. All of them now open in any orientation.
+
 ## [2.6.0] - 2026-12-21
 
 ### Added
