@@ -12,11 +12,12 @@ appId: com.fazli.vispar
       visible: "Open"
     commands:
       - tapOn: "Open"
+# The picture turns, but the simulated phone stays upright: buttons outside its frame count as hidden
+# and taps would miss. Turn it as a viewer would.
+- setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible: "پخش با پلیر دیگر"
     timeout: 120000
-# The picture has turned, but the simulated phone is still upright, and taps would miss.
-- setOrientation: LANDSCAPE_LEFT
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: error-screen

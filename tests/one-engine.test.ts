@@ -24,3 +24,15 @@ describe('one engine in the installed apps', () => {
     expect(read('src/app/(tabs)/settings.tsx')).toContain("{alternative && !only && s.playerMode === 'internal' ? (");
   });
 });
+
+describe('what the engine reports', () => {
+  it('names no cause it cannot know, so a failure is not called a codec problem', async () => {
+    const { failureKind } = await import('@/player/recovery');
+    const { explainPlaybackError } = await import('@/lib/playbackError');
+    for (const message of ['Playback could not open the file', 'Playback stopped early', 'Playback request failed']) {
+      expect(failureKind(message)).toBe('unknown');
+      expect(explainPlaybackError(message).title).toBe('پخش این فایل ممکن نشد');
+    }
+    expect(read('src/player/vlc.ts')).toContain("setStatus('error', 'Playback could not open the file')");
+  });
+});

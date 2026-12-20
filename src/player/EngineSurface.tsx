@@ -22,7 +22,7 @@ export function EngineSurface({ player, url, fit, hls, startPaused = false, star
   const [silent, setSilent] = useState(startPaused);
   const [props, update] = useState<Partial<PlayerProps>>({});
   const [session] = useState(() => {
-    const run = (request?: Promise<void>) => void request?.catch(() => player.setStatus('error', 'VLC playback failed'));
+    const run = (request?: Promise<void>) => void request?.catch(() => player.setStatus('error', 'Playback request failed'));
     return new VlcSession(player, {
       play: () => run(ref.current?.play()),
       pause: () => run(ref.current?.pause()),
