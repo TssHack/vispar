@@ -1,0 +1,45 @@
+appId: com.fazli.vispar
+---
+- runFlow: ../ios/start.yaml
+- openLink: "vispar://settings"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- scrollUntilVisible:
+    element: "سیستم"
+    direction: DOWN
+    timeout: 80000
+- tapOn:
+    text: "VLC"
+    below: "موتور پخش"
+- takeScreenshot: vlc-preference
+- openLink: "vispar://player?title=Smoke&url=https%3A%2F%2Ftest-streams.mux.dev%2Fx36xhzz%2Fx36xhzz.m3u8"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    notVisible: "تغییر موتور به پلیر ویسپار"
+    timeout: 35000
+- takeScreenshot: vlc-start
+- waitForAnimationToEnd:
+    timeout: 10000
+- takeScreenshot: vlc-playing
+- assertNotVisible: "پخش با VLC ممکن نشد"
+- openLink: "vispar://player?title=Failure&url=http%3A%2F%2F127.0.0.1%3A9%2Fnone.mp4"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "پخش با VLC ممکن نشد"
+    timeout: 60000
+- takeScreenshot: vlc-error
+- tapOn: "پخش با پلیر ویسپار"
+- extendedWaitUntil:
+    visible: "پخش با VLC"
+    timeout: 90000

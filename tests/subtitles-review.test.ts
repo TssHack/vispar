@@ -6,7 +6,7 @@ vi.mock('@react-native-async-storage/async-storage', () => {
 });
 
 import { decodeCp1256, decodeSubtitleBytes, isValidUtf8, persianise } from '@/lib/subtitles/encoding';
-import { loadSubtitle, sidecarCandidates } from '@/lib/subtitles/load';
+import { loadSubtitle, probeSidecar, sidecarCandidates } from '@/lib/subtitles/load';
 import { planSidecar } from '@/lib/subtitles/plan';
 import { selectChoice, setSubtitleChoice, subtitleStore } from '@/lib/subtitles/store';
 
@@ -57,6 +57,14 @@ describe('loading a cp1256 subtitle file', () => {
 });
 
 describe('sidecar probing order', () => {
+  it('uses the desktop relay for the request and preserves the original subtitle URL', async () => {
+    const fetch = vi.fn(async () => new Response('1\n00:00:00,000 --> 00:00:01,000\nسلام\n'));
+    vi.stubGlobal('fetch', fetch);
+    const route = (url: string) => 'app://vispar/_media?u=' + encodeURIComponent(url);
+    const result = await probeSidecar('http://x.test/a.mkv', 2, route);
+    expect(fetch).toHaveBeenCalledWith(route('http://x.test/a.fa.srt'), expect.anything());
+    expect(result).toMatchObject({ ok: true, url: 'http://x.test/a.fa.srt' });
+  });
   it('puts the bare .srt within the two default attempts', () => {
     const first = sidecarCandidates('http://x.test/a/Movie.2024.mkv').slice(0, 2);
     expect(first).toEqual(['http://x.test/a/Movie.2024.fa.srt', 'http://x.test/a/Movie.2024.srt']);

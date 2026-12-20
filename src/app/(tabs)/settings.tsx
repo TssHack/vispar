@@ -14,6 +14,8 @@ import { toast } from '@/components/Toast';
 import { config, repoUrl } from '@/config';
 import { appsFor, detectInstalled } from '@/external/launch';
 import { useLayout } from '@/hooks/useLayout';
+import { alternative } from '@/player/EngineSurface';
+import { engineLabel } from '@/player/engine';
 import { usePageMeta } from '@/lib/pageMeta';
 import { getPermission, notificationsSupported, notifyLocal, requestPermission } from '@/notifications';
 import { checkNewContent, checkNewEpisodes } from '@/notifications/watcher';
@@ -383,6 +385,13 @@ export default function Settings() {
           <Chip key={a.id} label={appLabel(a.id, a.name)} selected={s.playerMode === a.id} onPress={() => setSetting('playerMode', a.id)} />
         ))}
       </Field>
+      {alternative && s.playerMode === 'internal' ? (
+        <Field label="موتور پخش" hint="در حالت خودکار، اگر دستگاه قالب ویدیو را نخواند، موتور دوم امتحان می‌شود.">
+          <Chip label="خودکار" selected={s.playbackEngine !== 'system' && s.playbackEngine !== alternative} onPress={() => setSetting('playbackEngine', 'auto')} />
+          <Chip label="سیستم" selected={s.playbackEngine === 'system'} onPress={() => setSetting('playbackEngine', 'system')} />
+          <Chip label={engineLabel[alternative]} selected={s.playbackEngine === alternative} onPress={() => setSetting('playbackEngine', alternative ?? 'auto')} />
+        </Field>
+      ) : null}
       <Field label="نمای تصویر" hint="می‌توانید حین پخش هم عوضش کنید">
         <Chip label="اصلی" selected={s.videoFit === 'contain'} onPress={() => setSetting('videoFit', 'contain')} />
         <Chip label="پر کردن صفحه" selected={s.videoFit === 'cover'} onPress={() => setSetting('videoFit', 'cover')} />

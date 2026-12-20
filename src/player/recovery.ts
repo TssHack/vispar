@@ -8,6 +8,11 @@ export function failureKind(message = '') {
   return 'unknown';
 }
 
+export function shouldTryDecoder(message: string, failures: number) {
+  if (failures >= 2 || /\b40[134]\b|cleartext|network|timeout/i.test(message)) return false;
+  return /decoder|decode|codec|format|unsupported|not_supported|not supported|demuxer|exceeds/i.test(message);
+}
+
 // Do not spend the viewer's data on a higher resolution or replace a trailer with a movie.
 export function alternatives(current: Source, sources: Source[], failed: string[]) {
   const seen = new Set([...failed, current.url]);

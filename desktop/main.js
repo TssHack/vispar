@@ -108,8 +108,9 @@ function createWindow() {
     icon: path.join(__dirname, 'build', 'icon.png'),
     autoHideMenuBar: true,
     show: false,
-    webPreferences: { contextIsolation: true, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
   });
+  require('./mpv').registerMpv(win, require('electron').sharedTexture);
   win.once('ready-to-show', () => win.show());
   win.loadURL(`${ORIGIN}/`);
 
@@ -118,8 +119,9 @@ function createWindow() {
     if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith(ORIGIN)) {
+  win.webContents.on('will-navigate', e => {
+    const { url } = e;
+    if (!url.startsWith(ORIGIN + '/')) {
       e.preventDefault();
       if (/^https?:/.test(url)) shell.openExternal(url);
     }
