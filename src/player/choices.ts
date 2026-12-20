@@ -1,9 +1,14 @@
+import type { Source } from '@/api/types';
+import { isTrailer } from '@/lib/containers';
 import { createPersistedStore } from '@/lib/persist';
+import { appPlatform } from '@/lib/platform';
+import { pickSource } from '@/lib/sources';
+import { getSettings } from '@/settings/store';
 
 /** Enough to find the same sound again in another file or in another engine's track list. */
 export type AudioChoice = { language: string; label: string };
 /** What the viewer chose for a title. A series has one entry for all of its episodes. */
-export type PlaybackChoice = { audio?: AudioChoice; rate?: number };
+export type PlaybackChoice = { audio?: AudioChoice; rate?: number; quality?: string };
 export type PlaybackChoices = Record<string, PlaybackChoice>;
 
 type Track = { language?: string; label?: string; name?: string };
@@ -61,7 +66,8 @@ export function migrateChoices(saved: unknown): PlaybackChoices {
     const choice: PlaybackChoice = {};
     if (audio && typeof audio.language === 'string' && typeof audio.label === 'string') choice.audio = { language: audio.language, label: audio.label };
     if (isRate(value?.rate)) choice.rate = value.rate;
-    if (choice.audio || choice.rate) out[key] = choice;
+    if (value?.quality && typeof value.quality === 'string') choice.quality = value.quality;
+    if (choice.audio || choice.rate || choice.quality) out[key] = choice;
   }
   return out;
 }
@@ -78,4 +84,14 @@ export function rememberPlayback(key: string | null, patch: PlaybackChoice): voi
     const entries = Object.entries({ ...rest, [key]: { ...previous, ...patch } });
     return Object.fromEntries(entries.slice(-MAX_ENTRIES));
   });
+}
+
+/** Remembers the quality picked by hand. A trailer says nothing about the film. */
+export function rememberQuality(key: string | null, source: Source): void {
+  if (source.quality && !isTrailer(source)) rememberPlayback(key, { quality: source.quality });
+}
+
+/** The file to play when none was asked for: like the one picked by hand for this title, or else the default quality. */
+export function sourceFor(key: string | null, sources: Source[]): Source | null {
+  return pickSource(sources, getSettings().defaultQuality, { platform: appPlatform(), like: getPlaybackChoice(key).quality });
 }

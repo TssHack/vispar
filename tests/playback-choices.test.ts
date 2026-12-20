@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { describeAudio, findAudio, getPlaybackChoice, migrateChoices, playbackChoices, rememberPlayback } from '../src/player/choices';
+import { readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describeAudio, findAudio, getPlaybackChoice, migrateChoices, playbackChoices, rememberPlayback, rememberQuality, sourceFor } from '../src/player/choices';
+
+const settings = vi.hoisted(() => ({ defaultQuality: 'best' }));
+vi.mock('@/settings/store', () => ({ getSettings: () => settings }));
+vi.mock('@/lib/platform', () => ({ appPlatform: () => 'android' }));
 
 const fa = { id: '1', language: 'fa', label: 'Persian' };
 const en = { id: '2', language: 'en', label: 'English' };
@@ -62,9 +67,66 @@ describe('remembering a title', () => {
   it('drops damaged values', () => {
     expect(migrateChoices(null)).toEqual({});
     expect(migrateChoices([1])).toEqual({});
-    expect(migrateChoices({ a: null, b: { rate: 90 }, c: { rate: 1.5, audio: { language: 4 } }, d: { audio: { language: 'fa', label: '' } } })).toEqual({
+    expect(migrateChoices({ a: null, b: { rate: 90 }, c: { rate: 1.5, audio: { language: 4 }, quality: 720 }, e: { quality: '720p' }, d: { audio: { language: 'fa', label: '' } } })).toEqual({
       c: { rate: 1.5 },
+      e: { quality: '720p' },
       d: { audio: { language: 'fa', label: '' } },
     });
+  });
+});
+
+describe('the quality of the next episode', () => {
+  const file = (quality: string, url = quality) => ({ id: 1, type: 'mkv', quality, url: `https://example.org/${encodeURIComponent(url)}.mkv` });
+  const episode = [file('1080p'), file('720p'), file('480p')];
+  const KEY = 'serie:700';
+  beforeEach(() => {
+    settings.defaultQuality = 'best';
+    playbackChoices.set({});
+  });
+
+  it('is the default until the viewer picks another one', () => {
+    expect(sourceFor(KEY, episode)?.quality).toBe('1080p');
+    rememberQuality(KEY, episode[1]!);
+    expect(sourceFor(KEY, episode)?.quality).toBe('720p');
+    expect(sourceFor('serie:701', episode)?.quality).toBe('1080p');
+    expect(sourceFor(null, episode)?.quality).toBe('1080p');
+  });
+
+  it('follows the choice upwards too', () => {
+    settings.defaultQuality = '480';
+    rememberQuality(KEY, episode[0]!);
+    expect(sourceFor(KEY, episode)?.quality).toBe('1080p');
+  });
+
+  it('steps down to the nearest one when the next episode lacks it', () => {
+    rememberQuality(KEY, episode[1]!);
+    expect(sourceFor(KEY, [file('1080p'), file('480p')])?.quality).toBe('480p');
+    expect(sourceFor(KEY, [file('1080p')])?.quality).toBe('1080p');
+  });
+
+  it('tells two files of one resolution apart by their label', () => {
+    const both = [file('1080 دوبله'), file('720 دوبله'), file('720 زیرنویس')];
+    rememberQuality(KEY, both[2]!);
+    expect(sourceFor(KEY, both)).toBe(both[2]);
+    expect(sourceFor(KEY, [file('1080p'), file('720 x265')])?.quality).toBe('720 x265');
+  });
+
+  it('keeps the default for a label without a resolution that is gone', () => {
+    settings.defaultQuality = '720';
+    rememberQuality(KEY, file('خودکار'));
+    expect(sourceFor(KEY, episode)?.quality).toBe('720p');
+  });
+
+  it('is not changed by a trailer', () => {
+    rememberQuality(KEY, episode[1]!);
+    rememberQuality(KEY, file('تیزر'));
+    expect(sourceFor(KEY, episode)?.quality).toBe('720p');
+  });
+
+  it('is remembered from the quality menu alone, never after an automatic change', () => {
+    const player = readFileSync('src/app/player.tsx', 'utf8');
+    expect(player.split('rememberQuality(titleKey')).toHaveLength(2);
+    expect(player.slice(player.indexOf("menu === 'quality'"))).toContain('rememberQuality(titleKey, s)');
+    expect(player).toContain('const src = sourceFor(titleKey, ctx.next.sources)');
   });
 });

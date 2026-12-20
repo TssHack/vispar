@@ -32,11 +32,11 @@ import { faClock, faNum, shortQuality, isStreamOnly, qualityLabel } from '@/lib/
 import { liftLabel, liftPx, stepLift, SUBTITLE_LIFTS } from '@/lib/subtitlePosition';
 import { canPlayInApp, containerLabel, containerOf, isTrailer, likelyUnsupportedOn } from '@/lib/containers';
 import { appPlatform } from '@/lib/platform';
-import { pickSource, sortSources } from '@/lib/sources';
+import { sortSources } from '@/lib/sources';
 import { alternatives, carryOver, diagnostic, recovery, shouldTryDecoder } from '@/player/recovery';
 import { attachHls, needsHls } from '@/player/hls';
 import { needsScreen, ScreenAwake } from '@/player/awake';
-import { describeAudio, findAudio, getPlaybackChoice, rememberPlayback, type AudioChoice } from '@/player/choices';
+import { describeAudio, findAudio, getPlaybackChoice, rememberPlayback, rememberQuality, sourceFor, type AudioChoice } from '@/player/choices';
 import { backStep, hideDelay } from '@/player/controls';
 import { Decoder, engineLabel, type Engine } from '@/player/engine';
 import { EngineSurface, alternative } from '@/player/EngineSurface';
@@ -191,16 +191,15 @@ function useSessionSource(params: PlayerParams, attempt: Attempt | null) {
   const [current, setCurrent] = useState<Source | null>(() =>
     attempt?.source ?? ctx.sources.find(s => s.url === fallbackSource?.url) ?? fallbackSource,
   );
-  useEffect(() => {
-    // Opened without a URL (e.g. from "continue watching"): use the default quality once known.
-    if (!current && ctx.sources.length) setCurrent(pickSource(ctx.sources, getSettings().defaultQuality, { platform: appPlatform() }));
-  }, [current, ctx.sources]);
-
   const title = ctx.poster?.title ?? params.title ?? '';
   /** Where progress is kept. A trailer has none: it would overwrite the position of the film. */
   const key = type && !(current && isTrailer(current)) ? progressKey(type, id, ctx.episode?.episodeId) : null;
-  /** Sound and speed belong to the whole series, not to one episode. */
+  /** Sound, speed and quality belong to the whole series, not to one episode. */
   const titleKey = type ? progressKey(type, id) : null;
+  useEffect(() => {
+    // Opened without a URL (e.g. from "continue watching"): use the usual quality once known.
+    if (!current && ctx.sources.length) setCurrent(sourceFor(titleKey, ctx.sources));
+  }, [current, ctx.sources, titleKey]);
 
   const [https, setHttps] = useState<string | false>();
   const needsUpgrade = !!current && isBlockedByBrowser(current.url);
@@ -572,13 +571,13 @@ function Playback({ session, attempt, change, awake }: PlaybackProps & { session
   // ---------- end of video / next episode ----------
   const goNext = useCallback(() => {
     if (!ctx.next) return;
-    const src = pickSource(ctx.next.sources, getSettings().defaultQuality, { platform: appPlatform() });
+    const src = sourceFor(titleKey, ctx.next.sources);
     if (!src) {
       toast('برای قسمت بعد لینکی ثبت نشده', 'alert');
       return;
     }
     playInternal(src, ctx.next.ctx, true);
-  }, [ctx.next]);
+  }, [ctx.next, titleKey]);
   useEventListener(player, 'playToEnd', () => {
     // An empty player reports the end at once: "continue watching" opens the player before its URL is
     // resolved, and the end screen then covered the film, its controls and the resume prompt (#86).
@@ -1016,7 +1015,12 @@ function Playback({ session, attempt, change, awake }: PlaybackProps & { session
                       sub={[qualityLabel(s.quality), s.type.toUpperCase(), isStreamOnly(s) ? 'پخش آنلاین' : null].filter(Boolean).join(' · ')}
                       selected={current?.url === s.url}
                       preferred={isTV && current?.url === s.url}
-                      onPress={() => (current?.url === s.url ? setMenu(null) : switchSource(s))}
+                      onPress={() => {
+                        // Only this choice counts: the player may also step down by itself after a failure.
+                        if (type === 'serie') rememberQuality(titleKey, s);
+                        if (current?.url === s.url) setMenu(null);
+                        else switchSource(s);
+                      }}
                     />
                   ))
                 : (

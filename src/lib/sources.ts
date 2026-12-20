@@ -36,16 +36,21 @@ function candidatesFor(sources: Source[], platform?: PlayerPlatform): Source[] {
  * Source for the user's default quality: the exact resolution if present, otherwise the closest
  * one below it, otherwise the lowest above it. "best" means the highest available.
  * Pass `platform` to skip containers the built-in player cannot decode (see `candidatesFor`).
+ * `like` is the label of a file picked by hand, such as "720 زیرنویس": the same label wins, then its
+ * resolution takes the place of `pref`.
  */
 export function pickSource(
   sources: Source[],
   pref: 'best' | '2160' | '1080' | '720' | '480' = 'best',
-  opts: { platform?: PlayerPlatform } = {},
+  opts: { platform?: PlayerPlatform; like?: string } = {},
 ): Source | null {
   const sorted = sortSources(candidatesFor(sources, opts.platform));
   if (!sorted.length) return null;
-  if (pref === 'best') return sorted[0];
-  const target = Number(pref);
+  const same = opts.like && sorted.find((s) => s.quality === opts.like);
+  if (same) return same;
+  const liked = qualityRank(opts.like ?? '');
+  if (!liked && pref === 'best') return sorted[0];
+  const target = liked || Number(pref);
   const atOrBelow = sorted.find((s) => qualityRank(s.quality) > 0 && qualityRank(s.quality) <= target);
   return atOrBelow ?? sorted[sorted.length - 1];
 }
