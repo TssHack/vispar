@@ -125,7 +125,9 @@ def replay():
     wait(PLAY, timeout=40)
 
 def picture_in_picture():
-    helper = 'PictureInPictureHelperFragment' in shell(f'dumpsys activity {PACKAGE}/.MainActivity')
+    # Release builds shorten the class name, so recognize its <class>_<uuid> tag. Without this
+    # fragment expo-video has no activity and cannot enter picture-in-picture.
+    helper = bool(re.search(r'mTag=\w+_[0-9a-f]{8}-[0-9a-f-]{27}', shell(f'dumpsys activity {PACKAGE}/.MainActivity')))
     print('expo-video attached to the activity:', helper, shell(f'cmd appops get {PACKAGE} PICTURE_IN_PICTURE'))
     shell('input keyevent KEYCODE_HOME')
     until(pinned, 'The system player did not enter picture-in-picture')
