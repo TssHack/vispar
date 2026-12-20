@@ -28,10 +28,10 @@ import { useRemote } from '@/hooks/useRemote';
 import { canResume, getProgress, progressKey, saveProgress, snapshot } from '@/library/store';
 import { faClock, faNum, shortQuality, isStreamOnly, qualityLabel } from '@/lib/format';
 import { liftLabel, liftPx, stepLift, SUBTITLE_LIFTS } from '@/lib/subtitlePosition';
-import { canPlayInApp, containerLabel, containerOf, likelyUnsupportedOn } from '@/lib/containers';
+import { canPlayInApp, containerLabel, containerOf, isTrailer, likelyUnsupportedOn } from '@/lib/containers';
 import { appPlatform } from '@/lib/platform';
 import { pickSource, sortSources } from '@/lib/sources';
-import { alternatives, diagnostic, recovery, shouldTryDecoder } from '@/player/recovery';
+import { alternatives, carryOver, diagnostic, recovery, shouldTryDecoder } from '@/player/recovery';
 import { attachHls, needsHls } from '@/player/hls';
 import { describeAudio, findAudio, getPlaybackChoice, rememberPlayback, type AudioChoice } from '@/player/choices';
 import { Decoder, engineLabel, type Engine } from '@/player/engine';
@@ -200,7 +200,8 @@ function useSessionSource(params: PlayerParams, attempt: Attempt | null) {
   }, [current, ctx.sources]);
 
   const title = ctx.poster?.title ?? params.title ?? '';
-  const key = type ? progressKey(type, id, ctx.episode?.episodeId) : null;
+  /** Where progress is kept. A trailer has none: it would overwrite the position of the film. */
+  const key = type && !(current && isTrailer(current)) ? progressKey(type, id, ctx.episode?.episodeId) : null;
   /** Sound and speed belong to the whole series, not to one episode. */
   const titleKey = type ? progressKey(type, id) : null;
 
@@ -482,14 +483,16 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
       engine: target,
       manualEngine: (!automatic && target !== engine) || !!attempt?.manualEngine,
       failed: automatic ? [...(attempt?.failed ?? []), current.url] : [],
-      position: Number.isFinite(live) && live > 0 ? live : position.current,
       playing: ready && !automatic ? player.playing : wantsPlay.current,
       rate: started.current ? player.playbackRate : attempt?.rate ?? 1,
       muted: started.current ? player.muted : attempt?.muted ?? false,
       volume: started.current ? player.volume : attempt?.volume ?? 1,
-      resumed: resumeChecked.current,
-      // Until the wanted sound is found, keep looking for it rather than for the default.
-      audio: audioSettled.current && player.audioTrack ? describeAudio(player.audioTrack) : wantedAudio,
+      ...carryOver(current, source, {
+        position: Number.isFinite(live) && live > 0 ? live : position.current,
+        resumed: resumeChecked.current,
+        // Until the wanted sound is found, keep looking for it rather than for the default.
+        audio: audioSettled.current && player.audioTrack ? describeAudio(player.audioTrack) : wantedAudio,
+      }),
       fit,
       full,
     });
@@ -539,7 +542,7 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
   // ---------- progress saving ----------
   const lastSaved = useRef(0);
   const save = useCallback(() => {
-    if (!started.current || !ctx.poster || !player.duration || player.status === 'error') return;
+    if (!key || !started.current || !ctx.poster || !player.duration || player.status === 'error') return;
     if ((position.current > 0 && !player.currentTime) || (type === 'serie' && !ctx.episode)) return;
     saveProgress({
       poster: snapshot(ctx.poster),
@@ -549,7 +552,7 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
       position: player.currentTime,
       duration: player.duration,
     });
-  }, [ctx.poster, ctx.episode, player, type]);
+  }, [key, ctx.poster, ctx.episode, player, type]);
   useEffect(() => {
     if (Math.abs(currentTime - lastSaved.current) >= 5) {
       lastSaved.current = currentTime;
