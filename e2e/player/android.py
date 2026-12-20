@@ -118,6 +118,8 @@ try:
         tap(play)
         time.sleep(8)
         assert_motion('system')
+        print([line.strip() for line in shell('dumpsys activity activities').splitlines() if 'pictureinpicture' in line.lower()][:10])
+        print(shell('cmd appops get com.fazli.vispar PICTURE_IN_PICTURE'))
         shell('input keyevent KEYCODE_HOME')
         # Launcher transitions and orientation changes can take several seconds.
         pinned = False
@@ -125,7 +127,7 @@ try:
             time.sleep(1)
             tasks = shell('dumpsys activity activities')
             lines = [line for line in tasks.splitlines() if 'com.fazli.vispar' in line and 'Task{' in line]
-            print(lines, flush=True)
+            print(lines[:1], flush=True)
             if any('mode=pinned' in line for line in lines):
                 pinned = True
                 break
