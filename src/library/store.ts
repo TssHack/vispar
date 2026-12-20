@@ -56,12 +56,12 @@ export const isFavorite = (type: ContentType, id: number) =>
 
 export function toggleFavorite(p: Poster | SavedPoster): boolean {
   const on = isFavorite(p.type, p.id);
-  libraryStore.set((l) => ({
-    ...l,
-    favorites: on
-      ? l.favorites.filter((f) => !(f.poster.type === p.type && f.poster.id === p.id))
-      : [{ poster: snapshot(p), addedAt: Date.now() }, ...l.favorites],
-  }));
+  const entry = { poster: snapshot(p), addedAt: Date.now() };
+  libraryStore.set((l) => {
+    // Filtered either way: a change made before the library was read runs again on top of what was saved.
+    const others = l.favorites.filter((f) => !(f.poster.type === p.type && f.poster.id === p.id));
+    return { ...l, favorites: on ? others : [entry, ...others] };
+  });
   return !on;
 }
 
