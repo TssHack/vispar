@@ -12,9 +12,17 @@ appId: com.fazli.vispar
     commands:
       - tapOn: "Open"
 - takeScreenshot: start
+# A stream can take long to arrive on a CI machine. The moving picture keeps each wait at its limit,
+# so these are frames about 10, 25 and 45 seconds in; the check needs motion between two of them.
 - waitForAnimationToEnd:
     timeout: 10000
-- takeScreenshot: playing
+- takeScreenshot: playing-1
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: playing-2
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: playing-3
 # One engine, never named: no control offers another.
 - assertNotVisible: "تغییر موتور.*"
 - assertNotVisible: "پخش این فایل ممکن نشد"

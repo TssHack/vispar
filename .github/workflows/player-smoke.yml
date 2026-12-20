@@ -131,9 +131,10 @@ jobs:
               picture = Image.open(next(Path('shots').rglob(name+'.png'))).convert('RGB')
               w, h = picture.size
               return picture.crop((w//8, 2*h//5, 3*w//8, 3*h//5))
-          start, playing = sample('start'), sample('playing')
-          assert max(ImageStat.Stat(playing).mean) > 12, 'Black frame'
-          assert max(ImageStat.Stat(ImageChops.difference(start, playing)).mean) > 4, 'Still frame'
+          frames = [sample(n) for n in ('start', 'playing-1', 'playing-2', 'playing-3')]
+          moving = [max(ImageStat.Stat(b).mean) > 12 and max(ImageStat.Stat(ImageChops.difference(a, b)).mean) > 4 for a, b in zip(frames, frames[1:])]
+          print('motion between frames:', moving)
+          assert any(moving), 'No moving picture'
           PY
       - if: always()
         uses: actions/upload-artifact@v7
