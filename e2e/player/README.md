@@ -1,6 +1,6 @@
 # Player checks
 
-Run **Android builds** and **iOS builds** on the revision to test. Leave the release tag empty. Once both builds finish, open **Test player builds** in Actions, select the same revision and enter the two numeric run IDs. The workflow downloads the x86_64 APKs and the iOS simulator app from this repository. It also runs the Electron preload against the host's libmpv on macOS and Linux.
+Run **Android builds** and **iOS builds** on the revision to test, with **checks** (or **both**) as the files to build. Leave the release tag empty. A version tag builds only what is released. Once both builds finish, open **Test player builds** in Actions, select the same revision and enter the two numeric run IDs. The workflow downloads the x86_64 APKs and the iOS simulator app from this repository. It also runs the Electron preload against the host's libmpv on macOS and Linux.
 
 - Android and TV switch from the system player to VLC while paused. The test samples a video region away from the controls, checks that the pixels change, pauses, switches back and checks the system picture again. TV exercises the D-pad.
 - Mobile also seeks to the end in VLC and replays the title. It then presses Home with the system player running, waits for Android to pin the activity, checks for motion inside the picture-in-picture window, pauses there and returns to full screen. The controls and a moving picture must come back.

@@ -9,6 +9,11 @@ on:
         description: Release tag to attach the APKs to (leave empty to only keep them as artifacts)
         required: false
         type: string
+      files:
+        description: What to build. The player checks need the x86_64 APKs (checks).
+        type: choice
+        options: [release, checks, both]
+        default: release
   push:
     tags: ['v*']
 
@@ -21,7 +26,8 @@ jobs:
       fail-fast: false
       matrix:
         variant: [mobile, tv]
-        abi: [universal, x86_64]
+        # x86_64 is for the emulator checks only. A tag builds what is released and nothing else.
+        abi: ${{ fromJSON(inputs.files == 'both' && '["universal","x86_64"]' || inputs.files == 'checks' && '["x86_64"]' || '["universal"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
