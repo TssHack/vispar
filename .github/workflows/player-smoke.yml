@@ -8,15 +8,11 @@ on:
       ios:
         description: iOS build run ID
         required: true
-  push:
-    branches: [feat/player-engines]
-    paths: ['e2e/player/**', '.github/workflows/player-smoke.yml']
 permissions:
   contents: read
   actions: read
 jobs:
   mpv:
-    if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
@@ -53,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [mobile]
+        device: [mobile, tv, ios]
     runs-on: ${{ matrix.device == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 45
     env:
@@ -63,7 +59,7 @@ jobs:
       - name: Download the requested build
         env:
           GH_TOKEN: ${{ github.token }}
-          ANDROID: ${{ inputs.android || '50625661249' }}
+          ANDROID: ${{ inputs.android }}
           IOS: ${{ inputs.ios }}
         run: |
           mkdir -p shots
@@ -73,23 +69,6 @@ jobs:
           echo "Testing $artifact from $run"
           [[ "$run" =~ ^[0-9]+$ ]]
           gh run download "$run" -n "$artifact" -D build
-      - name: Load the current JavaScript bundle on the emulator
-        if: matrix.device != 'ios'
-        run: |
-          npm ci
-          if [[ "$DEVICE" == tv ]]; then
-            export EXPO_TV=1
-            npm install "react-native@npm:react-native-tvos@$(node scripts/tvos-version.js)" --no-save --legacy-peer-deps
-            node scripts/patch-tvos-lists.js
-          fi
-          mkdir -p assets
-          npx expo export:embed --platform android --dev false --entry-file node_modules/expo-router/entry.js --bundle-output assets/index.android.bundle
-          export PATH="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1):$PATH"
-          apk=$(ls build/*.apk)
-          zip -q "$apk" assets/index.android.bundle
-          zipalign -P 16 -f 4 "$apk" emulator.apk
-          keytool -genkeypair -keystore emulator.jks -storepass changeit -keypass changeit -alias emulator -dname "CN=Emulator" -keyalg RSA
-          apksigner sign --ks emulator.jks --ks-pass pass:changeit emulator.apk
       - name: Start Android and exercise playback
         if: matrix.device != 'ios'
         run: |
@@ -116,7 +95,7 @@ jobs:
           timeout 180 adb wait-for-device
           timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
           adb shell input keyevent 82
-          adb install -g emulator.apk
+          adb install -g build/*.apk
           sudo apt-get install -y python3-pil
           /usr/bin/python3 e2e/player/android.py
       - name: Test VLC on iPad
