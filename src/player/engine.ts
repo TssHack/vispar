@@ -9,6 +9,7 @@ export type SurfaceProps = {
   player: Decoder;
   url: string;
   fit: VideoFit;
+  hls?: boolean;
   startPaused?: boolean;
   startTime?: number;
   muted?: boolean;

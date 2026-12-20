@@ -7,14 +7,17 @@ import type { Engine, SurfaceProps } from './engine';
 // Older OTA runtimes and Expo Go do not include the native view.
 export const alternative: Engine | null = requireOptionalNativeModule('ExpoLibVlcPlayer') ? 'vlc' : null;
 const Vlc = alternative ? (require('expo-libvlc-player') as typeof import('expo-libvlc-player')).LibVlcPlayerView : null;
-const androidOptions = ['--codec=avcodec,all', '--avcodec-hw=none', '--verbose=2'];
+// Android's accelerated VLC path can keep advancing audio while the HLS picture
+// stays frozen after a rendition change. Keep the system engine as the fast path.
+const androidHlsOptions = ['--codec=avcodec,all', '--avcodec-hw=none'];
 
-export function EngineSurface({ player, url, fit, startPaused = false, startTime = 0, muted = false }: SurfaceProps) {
+export function EngineSurface({ player, url, fit, hls, startPaused = false, startTime = 0, muted = false }: SurfaceProps) {
   const ref = useRef<LibVlcPlayerViewRef>(null);
   // Starting adaptive streams paused can leave VLC without a decoded frame after a seek.
   // Let VLC establish its clock silently before freezing the preview.
   const preview = useRef(startPaused);
-  const pendingSeek = useRef(Platform.OS === 'android' ? startTime : 0);
+  const deferSeek = Platform.OS === 'android' && hls;
+  const pendingSeek = useRef(deferSeek ? startTime : 0);
   const [silent, setSilent] = useState(startPaused);
   const [props, update] = useState<Partial<PlayerProps>>({});
   useLayoutEffect(() => {
@@ -43,8 +46,8 @@ export function EngineSurface({ player, url, fit, startPaused = false, startTime
   if (!Vlc) return null;
   return (
     <Vlc ref={ref} style={{ width: '100%', height: '100%' }} source={url} contentFit={fit}
-      options={Platform.OS === 'android' ? androidOptions : undefined}
-      autoplay startTime={Platform.OS === 'android' ? 0 : Math.round(startTime * 1000)}
+      options={deferSeek ? androidHlsOptions : undefined}
+      autoplay startTime={deferSeek ? 0 : Math.round(startTime * 1000)}
       {...props} mute={silent || (props.mute ?? muted)}
       onLengthChanged={({ value }) => {
         if (value > 0) player.duration = value / 1000;
