@@ -40,7 +40,7 @@ jobs:
           New-Item -ItemType Directory -Force .zwork/mpv | Out-Null
           Invoke-WebRequest 'https://github.com/zhongfly/mpv-winbuild/releases/download/2026-12-18-af46702b05/mpv-dev-lgpl-x86_64-20261218-git-af46702b05.7z' -OutFile .zwork/mpv.7z
           if ((Get-FileHash .zwork/mpv.7z).Hash -ne '250c39f30a5d6ac61b0a962936dfe34661c867790eb5263b6a0d039b3afdb504') { throw 'libmpv checksum mismatch' }
-          7z x .zwork/mpv.7z -o.zwork/mpv libmpv-2.dll
+          tar.exe -xf .zwork/mpv.7z -C .zwork/mpv libmpv-2.dll
           if (!(Test-Path .zwork/mpv/libmpv-2.dll)) { throw 'libmpv DLL missing' }
       - name: Package desktop app
         working-directory: desktop
