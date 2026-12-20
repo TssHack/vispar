@@ -125,6 +125,8 @@ function registerMpv(win, sharedTexture, createPlayer = options => new (require(
       player.property('pause', true);
       player.property('keep-open', 'yes');
       player.property('ytdl', false);
+      // Older libmpv packages, including those on Linux, accept any certificate by default.
+      player.property('tls-verify', true);
       if (process.platform === 'win32') {
         const roots = path.join(path.dirname(libmpvPath), 'roots.pem');
         if (fs.existsSync(roots)) player.property('tls-ca-file', roots);

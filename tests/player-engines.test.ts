@@ -75,6 +75,7 @@ describe('Electron mpv bridge', () => {
     expect(create).not.toHaveBeenCalled();
     expect(open({ senderFrame: wc.mainFrame }, 2, url)).toBe(true);
     expect(create).toHaveBeenCalledOnce();
+    expect(player.property).toHaveBeenCalledWith('tls-verify', true);
     wc.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true });
     wc.emit('did-start-navigation', { isMainFrame: false, isSameDocument: false });
     expect(player.destroy).not.toHaveBeenCalled();
