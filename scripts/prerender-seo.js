@@ -37,7 +37,8 @@ const hostOf = (u) => {
   }
 };
 const reason = (err) => [err && err.message, err && err.cause && (err.cause.code || err.cause.message)].filter(Boolean).join(': ');
-const MAX_PAGES = Number(process.env.SEO_MAX_PAGES || 300);
+const { maxPages, PAGE_PAUSE_MS } = require('./lib/crawl');
+const MAX_PAGES = maxPages(process.env);
 const TIMEOUT_MS = 15000;
 
 /** `getJson` with retries: the public proxy answers 502 for a while when its upstream is down. */
@@ -70,6 +71,7 @@ async function getJson(url, key = KEY) {
 async function fetchAll(kind) {
   const seen = new Map();
   for (let page = 0; page < MAX_PAGES; page++) {
+    if (page) await new Promise((r) => setTimeout(r, PAGE_PAUSE_MS));
     let list;
     try {
       list = await getJsonRetry(`${API}/${kind}/by/filtres/0/created/${page}`);
@@ -128,7 +130,9 @@ async function main() {
   let movies = [];
   let series = [];
   if (reachable) try {
-    [movies, series] = await Promise.all([fetchAll('movie'), fetchAll('serie')]);
+    // One after the other: the catalogue server drops our proxy's connections after a flood.
+    movies = await fetchAll('movie');
+    series = await fetchAll('serie');
   } catch (err) {
     console.warn(`seo: catalogue failed (${reason(err)}); writing the static pages and sitemap only`);
   }
