@@ -4,6 +4,11 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Fixed
+
+- **The end screen no longer covers a film that is playing** ([#142](https://github.com/TssHack/vispar/issues/142)). Pressing play or seeking after the end closes the end screen and stops the next-episode countdown.
+- **Fullscreen works in Safari on iPhone** ([#142](https://github.com/TssHack/vispar/issues/142)), where only the video itself may fill the screen.
+
 ## [2.5.7] - 2026-12-10
 
 ### Added
