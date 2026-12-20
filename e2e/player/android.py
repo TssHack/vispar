@@ -17,7 +17,9 @@ def screen(name):
 
 def nodes():
     shell('uiautomator dump /sdcard/window.xml >/dev/null')
-    return list(ET.fromstring(adb('exec-out', 'cat', '/sdcard/window.xml')).iter('node'))
+    data = adb('exec-out', 'cat', '/sdcard/window.xml')
+    Path('shots/window.xml').write_bytes(data)
+    return list(ET.fromstring(data).iter('node'))
 
 def label(node):
     return node.get('content-desc') or node.get('text') or ''
@@ -40,7 +42,7 @@ def wait(*options, timeout=50):
         elif any('Smoke' in label(i) for i in items):
             print([label(i) for i in items if label(i)], flush=True)
         else:
-            shell('input keyevent KEYCODE_DPAD_UP' if tv else 'input tap 55 130')
+            shell('input keyevent KEYCODE_DPAD_CENTER' if tv else 'input tap 330 540; sleep 0.6; input tap 1080 540')
     raise AssertionError(options)
 
 tv = os.environ['DEVICE'] == 'tv'
@@ -49,16 +51,24 @@ if not tv:
     shell('wm density 320')
 try:
     shell("am start -W -a android.intent.action.VIEW -d 'vispar://player?title=Smoke&url=https%3A%2F%2Ftest-streams.mux.dev%2Fx36xhzz%2Fx36xhzz.m3u8' com.fazli.vispar")
-    time.sleep(3)
+    # Pause before querying accessibility. UI Automator can take longer than the overlay timeout.
+    time.sleep(17)
+    screen('start')
+    shell('input keyevent KEYCODE_DPAD_CENTER' if tv else 'input tap 330 540; sleep 0.6; input tap 1080 540')
     switch = wait('تغییر موتور به VLC', 'پخش با VLC', timeout=95)
     screen('system')
     tap(switch)
-    pause = wait('توقف')
+    time.sleep(8)
+    screen('switched')
+    play = wait('پخش', 'توقف')
+    if label(play) == 'پخش':
+        tap(play)
+    time.sleep(9)
     screen('vlc')
     if tv:
-        shell('input keyevent KEYCODE_MEDIA_PLAY_PAUSE')
+        shell('input keyevent KEYCODE_DPAD_CENTER')
     else:
-        tap(pause)
+        shell('input tap 330 540; sleep 0.6; input tap 1080 540')
     wait('پخش', timeout=15)
     back = wait('تغییر موتور به پلیر ویسپار')
     screen('paused')

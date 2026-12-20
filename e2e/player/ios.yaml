@@ -7,13 +7,30 @@ appId: com.fazli.vispar
       visible: "Open"
     commands:
       - tapOn: "Open"
+- waitForAnimationToEnd:
+    timeout: 6000
+- runFlow:
+    when:
+      notVisible: "توقف"
+    commands:
+      - tapOn:
+          point: "25%,50%"
+- tapOn:
+    point: "50%,50%"
+- assertVisible: "پخش"
 - tapOn: "تغییر موتور به VLC"
-- extendedWaitUntil:
-    visible: "توقف"
-    timeout: 30000
-- tapOn: "توقف"
 - assertVisible: "تغییر موتور به پلیر ویسپار"
 - takeScreenshot: vlc-paused
+- tapOn: "پخش"
+- extendedWaitUntil:
+    notVisible: "توقف"
+    timeout: 30000
+- takeScreenshot: vlc-playing
+- tapOn:
+    point: "25%,50%"
+- tapOn:
+    point: "50%,50%"
+- assertVisible: "پخش"
 - tapOn: "تغییر موتور به پلیر ویسپار"
 - assertVisible: "پخش"
 - takeScreenshot: system-paused

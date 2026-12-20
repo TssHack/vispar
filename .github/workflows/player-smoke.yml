@@ -16,6 +16,7 @@ permissions:
   actions: read
 jobs:
   mpv:
+    if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
@@ -52,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [mobile, tv]
+        device: [mobile, tv, ios]
     runs-on: ${{ matrix.device == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 45
     env:
@@ -82,12 +83,12 @@ jobs:
           sudo chmod g+rw /dev/kvm
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
-          export ANDROID_USER_HOME="$RUNNER_TEMP/android"
-          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          mkdir -p "$ANDROID_AVD_HOME" "$HOME/.android"
+          adb start-server
           image="system-images;android-33;default;x86_64"
           if [[ "$DEVICE" == tv ]]; then
             sdkmanager --list >shots/packages.txt
-            image=$(awk '/system-images;android-3[1-6];(android-tv|google-tv);x86_64 / {print $1}' shots/packages.txt | sort -V | tail -1)
+            image=$(awk '/system-images;android-3[1-6];android-tv;x86_64 / {print $1}' shots/packages.txt | sort -V | tail -1)
             test -n "$image"
           fi
           echo "Installing $image"
