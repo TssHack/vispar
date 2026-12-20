@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { backStep, hideDelay } from '../src/player/controls';
+import { backStep, hideDelay, isRevealClick, MouseWake } from '../src/player/controls';
 
 const player = readFileSync('src/app/player.tsx', 'utf8');
 
@@ -48,5 +48,44 @@ describe('controls with a screen reader', () => {
     const seekBar = readFileSync('src/player/SeekBar.tsx', 'utf8');
     const phone = seekBar.slice(seekBar.indexOf(') : ('));
     expect(phone.slice(0, phone.indexOf('accessibilityRole="adjustable"'))).toMatch(/^\s+accessible$/m);
+  });
+});
+
+describe('moving the mouse over the film', () => {
+  it('brings the controls back, at most four times a second', () => {
+    const mouse = new MouseWake();
+    expect(mouse.moved('mouse', 10, 10, 1000)).toBe(false);
+    expect(mouse.moved('mouse', 20, 10, 1010)).toBe(true);
+    expect(mouse.moved('mouse', 40, 10, 1100)).toBe(false);
+    expect(mouse.moved('mouse', 60, 10, 1300)).toBe(true);
+  });
+
+  it('ignores a resting pointer and a trembling one', () => {
+    const mouse = new MouseWake();
+    mouse.moved('mouse', 10, 10, 1000);
+    for (let i = 1; i < 20; i++) expect(mouse.moved('mouse', 10 + (i % 2), 10, 1000 + i * 300)).toBe(false);
+  });
+
+  it('sees a slow move', () => {
+    const mouse = new MouseWake();
+    const woke = Array.from({ length: 10 }, (_, i) => mouse.moved('mouse', 10 + i, 10, 1000 + i * 300));
+    expect(woke).toContain(true);
+  });
+
+  it('leaves fingers and pens to the tap surface', () => {
+    const mouse = new MouseWake();
+    for (const pointer of ['touch', 'pen', '']) {
+      mouse.moved(pointer, 10, 10, 1000);
+      expect(mouse.moved(pointer, 200, 10, 2000)).toBe(false);
+    }
+  });
+});
+
+describe('clicking the film', () => {
+  it('does not hide the controls that the same reach for the mouse has shown', () => {
+    expect(isRevealClick(5000, 5300)).toBe(true);
+    expect(isRevealClick(5000, 7000)).toBe(false);
+    // Never shown by a mouse: touch screens.
+    expect(isRevealClick(0, Date.now())).toBe(false);
   });
 });
