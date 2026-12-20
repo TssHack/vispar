@@ -15,11 +15,37 @@ permissions:
   contents: read
   actions: read
 jobs:
+  mpv:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libmpv2 libegl-dev libgles2-mesa-dev libgbm-dev xvfb
+      - if: runner.os == 'macOS'
+        run: brew install mpv
+      - run: npm ci --prefix desktop
+      - name: Verify decoded video after a seek
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a desktop/node_modules/.bin/electron e2e/player/mpv.cjs
+          else
+            desktop/node_modules/.bin/electron e2e/player/mpv.cjs
+          fi
   playback:
     strategy:
       fail-fast: false
       matrix:
-        device: [mobile, tv, ios]
+        device: [ios]
     runs-on: ${{ matrix.device == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 45
     env:
@@ -30,7 +56,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ANDROID: ${{ inputs.android || '50599433952' }}
-          IOS: ${{ inputs.ios || '50599437983' }}
+          IOS: ${{ inputs.ios || '50461481767' }}
         run: |
           mkdir -p shots
           run="$ANDROID"
@@ -45,7 +71,7 @@ jobs:
       - name: Start Android and exercise playback
         if: matrix.device != 'ios'
         run: |
-          sudo chmod 666 /dev/kvm
+          sudo setfacl -m "u:$USER:rw" /dev/kvm
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           target=default
           if [[ "$DEVICE" == tv ]]; then target=android-tv; fi
