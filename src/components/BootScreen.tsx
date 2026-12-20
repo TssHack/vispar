@@ -4,13 +4,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { repoUrl } from '@/config';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { faVersion } from '@/lib/format';
 import { usePhase, type NetStatus } from '@/net/connectivity';
-import { useSetting } from '@/settings/store';
 import { useTheme } from '@/theme/ThemeProvider';
 import { getBootSteps, type BootStepState } from '@/update/boot';
 import { useUpdates } from '@/update/UpdateProvider';
-import { Seeds } from '@/yalda/Seeds';
+import { Falling } from '@/yalda/Falling';
+import { Ornaments } from '@/yalda/Ornaments';
+import { particles } from '@/yalda/particles';
+import { useStill } from '@/yalda/useStill';
 import { GREETING } from '@/yalda/text';
 
 import { Button } from './Button';
@@ -18,6 +21,7 @@ import { Icon } from './Icon';
 import { Text } from './Text';
 
 const native = Platform.OS !== 'web';
+const YALDA_SKY = [...particles('snow', Platform.isTV ? 10 : 20), ...particles('seed', Platform.isTV ? 5 : 9), ...particles('pomegranate', 3)];
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const V_LENGTH = 106;
 
@@ -90,9 +94,10 @@ function StepRow({ label, state, highlight }: { label: string; state: BootStepSt
  * / server-down page with update notifications (when available), Retry and "continue offline".
  */
 export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<NetStatus, 'online'>; onRetry: () => void; onContinue: () => void }) {
-  const { colors, yalda } = useTheme();
+  const { colors, name, yalda } = useTheme();
   const insets = useSafeAreaInsets();
-  const reduce = useSetting('reduceMotion');
+  const reduce = useReducedMotion();
+  const still = useStill();
   const phase = usePhase();
   const up = useUpdates();
   const failed = status !== 'checking';
@@ -107,7 +112,7 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
   const sweep = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (reduce) return;
+    if (reduce) return [draw, pop, rise].forEach((v) => v.setValue(1));
     Animated.sequence([
       Animated.timing(draw, { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
       Animated.spring(pop, { toValue: 1, friction: 5, tension: 120, useNativeDriver: native }),
@@ -154,7 +159,12 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
         <Glow size={380} color={tint} opacity={0.2} />
       </Animated.View>
 
-      {festive && !failed && !reduce ? <Seeds /> : null}
+      {festive && !failed ? (
+        <>
+          {still ? null : <Falling pieces={YALDA_SKY} snow={name === 'dark' ? '#F4F1FF' : '#A9B8D4'} />}
+          <Ornaments />
+        </>
+      ) : null}
 
       <ScrollView
         style={{ flex: 1 }}

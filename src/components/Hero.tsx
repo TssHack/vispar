@@ -6,6 +6,7 @@ import type { Poster } from '@/api/types';
 import { play } from '@/external/actions';
 import { useDragSwipe } from '@/hooks/useDragScroll';
 import { useLayout } from '@/hooks/useLayout';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { toggleFavorite, useIsFavorite } from '@/library/store';
 import { parseDescription } from '@/lib/description';
 import { faNum, faYear, joinMeta } from '@/lib/format';
@@ -79,7 +80,7 @@ function HeroSlide({ poster, preferredFocus }: { poster: Poster; preferredFocus?
 export function HeroCarousel({ items, loading, preferredFocus }: { items: Poster[]; loading?: boolean; preferredFocus?: boolean }) {
   const { colors } = useTheme();
   const { isWide, isTV, gutter, width, height: winH } = useLayout();
-  const reduceMotion = useSetting('reduceMotion');
+  const reduceMotion = useReducedMotion();
   const heroAuto = useSetting('heroAuto');
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);

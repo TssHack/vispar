@@ -22,6 +22,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { isDesktopApp } from '@/update/target';
 import { YaldaBanner } from '@/yalda/Banner';
 import { familyPicks } from '@/yalda/family';
+import { YaldaSnow } from '@/yalda/Snow';
 
 function HeaderButton({ icon, label, onPress }: { icon: 'search' | 'settings'; label: string; onPress: () => void }) {
   const { colors } = useTheme();
@@ -69,63 +70,66 @@ export default function Home() {
   const phone = bp === 'phone' || bp === 'tablet';
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: phone ? insets.top : 0, paddingBottom: 40 }}>
-      {phone ? (
-        <View style={{ height: 60, paddingHorizontal: gutter, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Logo size={30} />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <HeaderButton icon="settings" label="تنظیمات" onPress={() => router.navigate('/settings')} />
-            <HeaderButton icon="search" label="جستجو" onPress={() => router.navigate('/search')} />
+    <View style={{ flex: 1 }}>
+      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: phone ? insets.top : 0, paddingBottom: 40 }}>
+        {phone ? (
+          <View style={{ height: 60, paddingHorizontal: gutter, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Logo size={30} />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <HeaderButton icon="settings" label="تنظیمات" onPress={() => router.navigate('/settings')} />
+              <HeaderButton icon="search" label="جستجو" onPress={() => router.navigate('/search')} />
+            </View>
           </View>
+        ) : null}
+
+        <View style={{ width: '100%', maxWidth: isWide ? maxContent : undefined, alignSelf: 'center' }}>
+          <HeroCarousel items={featured} loading={movies.isLoading} preferredFocus={isTV} />
+
+          {genres.length > 0 && !isTV ? (
+            <ScrollView ref={genreDrag} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: gutter, paddingTop: 18 }} accessibilityLabel="ژانرها">
+              {genres.slice(0, 12).map((g) => (
+                <Chip key={g} label={g} onPress={() => router.navigate({ pathname: '/movies', params: { genre: g } })} />
+              ))}
+            </ScrollView>
+          ) : null}
+
+          <YaldaBanner />
+          {family.length >= 4 ? <Rail title="شب یلدا، دور هم" subtitle="انیمیشن و خانوادگی، از میان تازه‌ها" items={family} showType /> : null}
+
+          {sections.continueWatching ? <ContinueRail title="ادامه‌ی تماشا" items={cont} seeAll="/library" /> : null}
+          {sections.myList && myList.length ? <Rail title="لیست من" items={myList} seeAll="/library" showType /> : null}
+
+          {sections.movies ? (
+            <Rail
+              title="تازه‌ترین فیلم‌ها"
+              items={movieList}
+              loading={movies.isLoading}
+              error={movies.error}
+              onRetry={() => movies.refetch()}
+              seeAll="/movies"
+              firstFocused={false}
+              onEndReached={() => movies.hasNextPage && !movies.isFetchingNextPage && movies.fetchNextPage()}
+            />
+          ) : null}
+          {sections.series ? (
+            <Rail
+              title="سریال‌های جدید"
+              items={seriesList}
+              loading={series.isLoading}
+              error={series.error}
+              onRetry={() => series.refetch()}
+              seeAll="/series"
+              onEndReached={() => series.hasNextPage && !series.isFetchingNextPage && series.fetchNextPage()}
+            />
+          ) : null}
+          {sections.topRated && topRated.length >= 4 ? <Rail title="برترین‌ها از نظر IMDb" subtitle="از میان فیلم‌ها و سریال‌های تازه" items={topRated} showType /> : null}
+          {sections.genres ? genreRails.map((r) => <Rail key={r.g} title={r.g} items={r.items} showType />) : null}
         </View>
-      ) : null}
 
-      <View style={{ width: '100%', maxWidth: isWide ? maxContent : undefined, alignSelf: 'center' }}>
-        <HeroCarousel items={featured} loading={movies.isLoading} preferredFocus={isTV} />
-
-        {genres.length > 0 && !isTV ? (
-          <ScrollView ref={genreDrag} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: gutter, paddingTop: 18 }} accessibilityLabel="ژانرها">
-            {genres.slice(0, 12).map((g) => (
-              <Chip key={g} label={g} onPress={() => router.navigate({ pathname: '/movies', params: { genre: g } })} />
-            ))}
-          </ScrollView>
-        ) : null}
-
-        <YaldaBanner />
-        {family.length >= 4 ? <Rail title="شب یلدا، دور هم" subtitle="انیمیشن و خانوادگی، از میان تازه‌ها" items={family} showType /> : null}
-
-        {sections.continueWatching ? <ContinueRail title="ادامه‌ی تماشا" items={cont} seeAll="/library" /> : null}
-        {sections.myList && myList.length ? <Rail title="لیست من" items={myList} seeAll="/library" showType /> : null}
-
-        {sections.movies ? (
-          <Rail
-            title="تازه‌ترین فیلم‌ها"
-            items={movieList}
-            loading={movies.isLoading}
-            error={movies.error}
-            onRetry={() => movies.refetch()}
-            seeAll="/movies"
-            firstFocused={false}
-            onEndReached={() => movies.hasNextPage && !movies.isFetchingNextPage && movies.fetchNextPage()}
-          />
-        ) : null}
-        {sections.series ? (
-          <Rail
-            title="سریال‌های جدید"
-            items={seriesList}
-            loading={series.isLoading}
-            error={series.error}
-            onRetry={() => series.refetch()}
-            seeAll="/series"
-            onEndReached={() => series.hasNextPage && !series.isFetchingNextPage && series.fetchNextPage()}
-          />
-        ) : null}
-        {sections.topRated && topRated.length >= 4 ? <Rail title="برترین‌ها از نظر IMDb" subtitle="از میان فیلم‌ها و سریال‌های تازه" items={topRated} showType /> : null}
-        {sections.genres ? genreRails.map((r) => <Rail key={r.g} title={r.g} items={r.items} showType />) : null}
-      </View>
-
-      {/* The footer is the website's: download links and install prompts mean nothing inside the installed desktop app. */}
-      {isWeb && isWide && !isDesktopApp ? <Footer /> : null}
-    </ScrollView>
+        {/* The footer is the website's: download links and install prompts mean nothing inside the installed desktop app. */}
+        {isWeb && isWide && !isDesktopApp ? <Footer /> : null}
+      </ScrollView>
+      <YaldaSnow />
+    </View>
   );
 }

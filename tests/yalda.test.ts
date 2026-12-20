@@ -5,6 +5,7 @@ import { accents, palettes, withAccent, type ThemeName } from '../src/theme/toke
 import { yaldaDay, yaldaPhase } from '../src/yalda/date';
 import { familyPicks } from '../src/yalda/family';
 import { drawVerse, VERSES } from '../src/yalda/hafez';
+import { particles, snowCount } from '../src/yalda/particles';
 import { withYalda } from '../src/yalda/theme';
 
 const persian = new Intl.DateTimeFormat('en-u-ca-persian', { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC' });
@@ -73,5 +74,32 @@ describe('family picks', () => {
     const items = [poster(1, 'انیمیشن', 'کمدی'), poster(2, 'درام'), poster(3, 'خانوادگی'), poster(4, 'انیمیشن', 'ترسناک'), poster(5)];
     expect(familyPicks(items).map((p) => p.id)).toEqual([1, 3]);
     expect(familyPicks(items, 1)).toHaveLength(1);
+  });
+});
+
+describe('falling snow and seeds', () => {
+  it.each(['snow', 'seed', 'pomegranate'] as const)('spreads %s over the whole width, already under way', (kind) => {
+    const all = particles(kind, 40);
+    expect(particles(kind, 40)).toEqual(all);
+    for (const p of all) {
+      for (const share of [p.left, p.start]) {
+        expect(share).toBeGreaterThanOrEqual(0);
+        expect(share).toBeLessThan(1);
+      }
+      expect(p.duration).toBeGreaterThan(5000);
+      expect(p.opacity).toBeLessThanOrEqual(1);
+    }
+    // No quarter of the screen is empty or crowded.
+    for (let q = 0; q < 4; q++) {
+      const inside = all.filter((p) => Math.floor(p.left * 4) === q).length;
+      expect(inside).toBeGreaterThanOrEqual(8);
+      expect(inside).toBeLessThanOrEqual(12);
+    }
+  });
+
+  it('stays light on a TV and bounded on a large monitor', () => {
+    expect(snowCount(960, true)).toBe(12);
+    expect(snowCount(320, false)).toBe(16);
+    expect(snowCount(5120, false)).toBe(44);
   });
 });
