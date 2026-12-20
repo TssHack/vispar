@@ -2,16 +2,16 @@ import { useIsFocused } from 'expo-router';
 import { useMemo } from 'react';
 
 import { useLayout } from '@/hooks/useLayout';
-import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { Falling } from './Falling';
 import { particles, snowCount } from './particles';
+import { useStill } from './useStill';
 
 /** Snow over the home screen on the Yalda days, only while that screen is the one being looked at. */
 export function YaldaSnow() {
   const { yalda, name } = useTheme();
-  const still = useReducedMotion();
+  const still = useStill();
   const focused = useIsFocused();
   const { width, isTV } = useLayout();
   const count = snowCount(width, isTV);

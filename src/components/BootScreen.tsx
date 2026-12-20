@@ -13,6 +13,7 @@ import { useUpdates } from '@/update/UpdateProvider';
 import { Falling } from '@/yalda/Falling';
 import { Ornaments } from '@/yalda/Ornaments';
 import { particles } from '@/yalda/particles';
+import { useStill } from '@/yalda/useStill';
 import { GREETING } from '@/yalda/text';
 
 import { Button } from './Button';
@@ -96,6 +97,7 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
   const { colors, name, yalda } = useTheme();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
+  const still = useStill();
   const phase = usePhase();
   const up = useUpdates();
   const failed = status !== 'checking';
@@ -159,7 +161,7 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
 
       {festive && !failed ? (
         <>
-          {reduce ? null : <Falling pieces={YALDA_SKY} snow={name === 'dark' ? '#F4F1FF' : '#A9B8D4'} />}
+          {still ? null : <Falling pieces={YALDA_SKY} snow={name === 'dark' ? '#F4F1FF' : '#A9B8D4'} />}
           <Ornaments />
         </>
       ) : null}
