@@ -8,11 +8,11 @@ import { createPersistedStore } from '@/lib/persist';
 import { settingsStore } from '@/settings/store';
 
 import { notifyLocal } from '.';
-import { countEpisodes, diffEpisodes, withEpisodes, type EpisodeCounts } from './episodes';
+import { countEpisodes, diffEpisodes, pickSeries, withEpisodes, type EpisodeCounts } from './episodes';
 
-type Seen = { movie: number[]; serie: number[]; lastCheck: number; seeded: boolean; episodes: EpisodeCounts; lastEpisodeCheck: number };
+type Seen = { movie: number[]; serie: number[]; lastCheck: number; seeded: boolean; episodes: EpisodeCounts; lastEpisodeCheck: number; /** When each series was last looked up, by id. */ episodeChecks: Record<string, number> };
 
-const seenStore = createPersistedStore<Seen>('vispar.notify', { movie: [], serie: [], lastCheck: 0, seeded: false, episodes: {}, lastEpisodeCheck: 0 });
+const seenStore = createPersistedStore<Seen>('vispar.notify', { movie: [], serie: [], lastCheck: 0, seeded: false, episodes: {}, lastEpisodeCheck: 0, episodeChecks: {} });
 
 const MIN_GAP = 30 * 60_000;
 const KEEP = 80;
@@ -68,11 +68,9 @@ export async function checkNewContent(force = false): Promise<number> {
   return total;
 }
 
-const MAX_WATCHED = 8;
-
 /**
  * Tells the user when a series in "my list" (or one they are watching) gets new episodes.
- * Only the first few series are checked each time, and the first look just records the count.
+ * Only a few series are checked each time (see `pickSeries`), and the first look just records the count.
  */
 export async function checkNewEpisodes(force = false): Promise<number> {
   await Promise.all([seenStore.ready, settingsStore.ready, libraryStore.ready]);
@@ -82,14 +80,20 @@ export async function checkNewEpisodes(force = false): Promise<number> {
 
   const lib = libraryStore.get();
   const ids = new Map<number, string>();
-  for (const f of lib.favorites) if (f.poster.type === 'serie') ids.set(f.poster.id, f.poster.title);
-  for (const p of Object.values(lib.progress)) if (p.poster.type === 'serie' && !ids.has(p.poster.id)) ids.set(p.poster.id, p.poster.title);
-  const watched = [...ids.entries()].slice(0, MAX_WATCHED);
+  const activity = new Map<number, number>();
+  const add = ({ type, id, title }: { type: string; id: number; title: string }, at: number) => {
+    if (type !== 'serie') return;
+    if (!ids.has(id)) ids.set(id, title);
+    activity.set(id, Math.max(activity.get(id) ?? 0, at));
+  };
+  for (const f of lib.favorites) add(f.poster, f.addedAt);
+  for (const p of Object.values(lib.progress)) add(p.poster, p.updatedAt);
+  const watched = pickSeries(activity, seen.episodeChecks);
   if (!watched.length) return 0;
 
   const counts: Record<number, number> = {};
   await Promise.all(
-    watched.map(async ([id]) => {
+    watched.map(async (id) => {
       try {
         counts[id] = countEpisodes(await api.seasons(id));
       } catch {
@@ -98,7 +102,11 @@ export async function checkNewEpisodes(force = false): Promise<number> {
     }),
   );
   const { fresh, next } = diffEpisodes(seen.episodes ?? {}, counts);
-  seenStore.set({ ...seenStore.get(), episodes: next, lastEpisodeCheck: Date.now() });
+  const now = Date.now();
+  // Offline nobody had a turn. Otherwise a series that cannot be read gives its place to the next one.
+  const turns = Object.keys(counts).length ? Object.fromEntries(watched.map((id) => [id, now])) : {};
+  const episodeChecks = Object.fromEntries(Object.entries({ ...seen.episodeChecks, ...turns }).filter(([id]) => ids.has(Number(id))));
+  seenStore.set({ ...seenStore.get(), episodes: next, lastEpisodeCheck: now, episodeChecks });
 
   for (const f of fresh) {
     const title = ids.get(f.id) ?? 'سریال';

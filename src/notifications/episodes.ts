@@ -21,6 +21,20 @@ export function diffEpisodes(previous: EpisodeCounts, current: Record<number, nu
   return { fresh, next };
 }
 
+/** Looked up every time, and taking turns: eight in all, so one check stays small. */
+const RECENT = 4;
+const TURNS = 4;
+
+/**
+ * Which series to look up now: the ones watched or saved last, then those that have waited longest.
+ * `activity` and `checked` hold times by series id; a series that was never checked goes first.
+ */
+export function pickSeries(activity: Map<number, number>, checked: Record<string, number>): number[] {
+  const ids = [...activity.keys()].sort((a, b) => activity.get(b)! - activity.get(a)!);
+  const waiting = ids.slice(RECENT).sort((a, b) => (checked[a] ?? 0) - (checked[b] ?? 0));
+  return [...ids.slice(0, RECENT), ...waiting.slice(0, TURNS)];
+}
+
 /** Counts every episode across the seasons of one series. */
 export function countEpisodes(seasons: { episodes: unknown[] }[]): number {
   return seasons.reduce((n, s) => n + s.episodes.length, 0);
