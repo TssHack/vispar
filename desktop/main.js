@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { fullScreenKeys } = require('./keys');
+const { background, followTheme } = require('./theme');
 
 /**
  * How this copy was installed, so the in-app updater offers the same format. The AppImage runtime
@@ -98,19 +99,19 @@ function allowApiCors() {
 }
 
 function createWindow() {
-  nativeTheme.themeSource = 'dark';
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
     minWidth: 360,
     minHeight: 560,
-    backgroundColor: '#08080C',
+    backgroundColor: background(nativeTheme),
     title: 'ویسپار',
     icon: path.join(__dirname, 'build', 'icon.png'),
     autoHideMenuBar: true,
     show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
   });
+  followTheme(win, nativeTheme);
   require('./mpv').registerMpv(win, require('electron').sharedTexture);
   win.once('ready-to-show', () => win.show());
   win.loadURL(`${ORIGIN}/`);
