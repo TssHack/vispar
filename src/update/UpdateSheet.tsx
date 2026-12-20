@@ -99,17 +99,37 @@ export function UpdateSheet() {
             </Focusable>
           </View>
 
-          {notes ? (
-            <View style={{ borderRadius: 16, backgroundColor: colors.surface2, padding: 14, maxHeight: 260 }}>
-              <Text size={13} weight={700} color="text2" style={{ marginBottom: 6 }}>
-                تغییرات این نسخه
-              </Text>
-              <ScrollView>
-                <Text size={14} color="text2" line={1.9}>
-                  {notes}
-                </Text>
-              </ScrollView>
-            </View>
+          {notes || (target === 'ios' && asset) || assetKind ? (
+            // Only this part gives way on a short screen: the buttons below always stay in view.
+            <ScrollView style={{ flexGrow: 0, flexShrink: 1, maxHeight: 340, borderRadius: 16 }} contentContainerStyle={{ gap: 10 }}>
+              {target === 'ios' && asset ? (
+                <View style={{ borderRadius: 14, backgroundColor: colors.surface2, padding: 12, gap: 4 }}>
+                  <Text size={12} color="muted">
+                    فایل ‎.ipa در برنامه‌ی Files ذخیره می‌شود. آن را مثل نسخه‌ی قبلی با AltStore، SideStore یا Sideloadly نصب کنید؛ تاریخچه و کتابخانه‌ی شما می‌ماند.
+                  </Text>
+                </View>
+              ) : null}
+              {assetKind && asset ? (
+                <View style={{ borderRadius: 14, backgroundColor: colors.surface2, padding: 12, gap: 4 }}>
+                  <Text size={12} color="muted">
+                    {assetKind === 'appimage' ? 'بعد از دانلود، فایل قبلی را با این فایل جایگزین و اجرایی کنید:' : 'بعد از دانلود، ترمینال را در پوشه‌ی دانلود باز کنید و بزنید:'}
+                  </Text>
+                  <Text selectable size={13} weight={600} color="text2" style={{ writingDirection: 'ltr', textAlign: 'left' }}>
+                    {installCommand(asset.name, assetKind)}
+                  </Text>
+                </View>
+              ) : null}
+              {notes ? (
+                <View style={{ borderRadius: 16, backgroundColor: colors.surface2, padding: 14 }}>
+                  <Text size={13} weight={700} color="text2" style={{ marginBottom: 6 }}>
+                    تغییرات این نسخه
+                  </Text>
+                  <Text size={14} color="text2" line={1.9}>
+                    {notes}
+                  </Text>
+                </View>
+              ) : null}
+            </ScrollView>
           ) : null}
 
           <View style={{ gap: 10 }}>
@@ -124,23 +144,6 @@ export function UpdateSheet() {
               onPress={install}
               hasTVPreferredFocus
             />
-            {target === 'ios' && asset ? (
-              <View style={{ borderRadius: 14, backgroundColor: colors.surface2, padding: 12, gap: 4 }}>
-                <Text size={12} color="muted">
-                  فایل ‎.ipa در برنامه‌ی Files ذخیره می‌شود. آن را مثل نسخه‌ی قبلی با AltStore، SideStore یا Sideloadly نصب کنید؛ تاریخچه و کتابخانه‌ی شما می‌ماند.
-                </Text>
-              </View>
-            ) : null}
-            {assetKind && asset ? (
-              <View style={{ borderRadius: 14, backgroundColor: colors.surface2, padding: 12, gap: 4 }}>
-                <Text size={12} color="muted">
-                  {assetKind === 'appimage' ? 'بعد از دانلود، فایل قبلی را با این فایل جایگزین و اجرایی کنید:' : 'بعد از دانلود، ترمینال را در پوشه‌ی دانلود باز کنید و بزنید:'}
-                </Text>
-                <Text selectable size={13} weight={600} color="text2" style={{ writingDirection: 'ltr', textAlign: 'left' }}>
-                  {installCommand(asset.name, assetKind)}
-                </Text>
-              </View>
-            ) : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               <Button label="بعداً" variant="surface" onPress={dismiss} style={{ flexGrow: 1 }} />
               <Button label="رد شدن از این نسخه" variant="ghost" onPress={skipThisVersion} style={{ flexGrow: 1 }} />
