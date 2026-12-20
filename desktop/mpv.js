@@ -34,14 +34,14 @@ function control(player, key, value) {
 
 function libraryPath() {
   const name = { win32: 'libmpv-2.dll', darwin: 'libmpv.2.dylib', linux: 'libmpv.so.2' }[process.platform];
-  const bundled = path.join(process.resourcesPath, name);
-  if (fs.existsSync(bundled)) return bundled;
+  const bundled = process.resourcesPath && path.join(process.resourcesPath, name);
+  if (bundled && fs.existsSync(bundled)) return bundled;
   if (process.platform === 'win32') return path.join(__dirname, '../.zwork/mpv', name);
   if (process.platform === 'darwin') return ['/opt/homebrew/lib', '/usr/local/lib'].map(dir => path.join(dir, name)).find(file => fs.existsSync(file)) || name;
   return name;
 }
 
-function registerMpv(win, sharedTexture) {
+function registerMpv(win, sharedTexture, createPlayer = options => new (require('electron-libmpv'))(options)) {
   const wc = win.webContents;
   let current;
   const trusted = e => e.senderFrame === wc.mainFrame && /^app:\/\/vispar\//.test(wc.getURL());
@@ -54,7 +54,7 @@ function registerMpv(win, sharedTexture) {
       if (!old.pending) old.player.destroy();
     }
   }
-  wc.on('did-start-navigation', (_event, details) => {
+  wc.on('did-start-navigation', details => {
     if (details.isMainFrame && !details.isSameDocument) close();
   });
   wc.on('render-process-gone', close);
@@ -74,8 +74,7 @@ function registerMpv(win, sharedTexture) {
       if (current === session && !wc.isDestroyed()) wc.send('mpv:event', id, data);
     };
     try {
-      const Mpv = require('electron-libmpv');
-      const player = new Mpv({
+      const player = createPlayer({
         libmpvPath: libraryPath(),
         onEvent(event) {
           if (current !== session || event.type === 'log-message') return;

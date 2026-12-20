@@ -1,10 +1,11 @@
 import { createRequire } from 'node:module';
+import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import { Decoder } from '@/player/engine';
 import { shouldTryDecoder } from '@/player/recovery';
 
 vi.mock('expo', async () => ({ EventEmitter: (await import('node:events')).EventEmitter }));
-const { mediaUrl, control } = createRequire(import.meta.url)('../desktop/mpv.js');
+const { mediaUrl, control, registerMpv } = createRequire(import.meta.url)('../desktop/mpv.js');
 
 describe('decoder selection and transport', () => {
   it('only tries an alternative decoder for format errors within the recovery budget', () => {
@@ -57,6 +58,30 @@ describe('decoder selection and transport', () => {
 });
 
 describe('Electron mpv bridge', () => {
+  it('keeps playback on in-page navigation and releases it on main frame replacement', () => {
+    const ipc = Object.assign(new EventEmitter(), { handle: vi.fn() });
+    const wc = Object.assign(new EventEmitter(), {
+      ipc, mainFrame: {}, getURL: () => 'app://vispar/player',
+    });
+    const player = {
+      initialize: () => ({ ok: true }), command: () => 0,
+      observeProperty: vi.fn(), property: vi.fn(), destroy: vi.fn(),
+    };
+    const create = vi.fn(() => player);
+    registerMpv({ webContents: wc }, undefined, create);
+    const open = ipc.handle.mock.calls[0][1];
+    const url = 'https://movies.example/file.mp4';
+    expect(open({ senderFrame: {} }, 1, url)).toBe(false);
+    expect(create).not.toHaveBeenCalled();
+    expect(open({ senderFrame: wc.mainFrame }, 2, url)).toBe(true);
+    expect(create).toHaveBeenCalledOnce();
+    wc.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true });
+    wc.emit('did-start-navigation', { isMainFrame: false, isSameDocument: false });
+    expect(player.destroy).not.toHaveBeenCalled();
+    wc.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false });
+    wc.emit('destroyed');
+    expect(player.destroy).toHaveBeenCalledOnce();
+  });
   it('rejects files, command protocols, credentials and local address literals', () => {
     for (const input of ['file:///tmp/file', 'av://lavfi', 'http://localhost/test', 'https://user:pass@movies.org', 'http://127.1', 'https://192.168.0.2', 'http://[::1]', undefined]) {
       expect(mediaUrl(input)).toBeNull();

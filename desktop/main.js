@@ -119,8 +119,9 @@ function createWindow() {
     if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith(ORIGIN)) {
+  win.webContents.on('will-navigate', e => {
+    const { url } = e;
+    if (!url.startsWith(ORIGIN + '/')) {
       e.preventDefault();
       if (/^https?:/.test(url)) shell.openExternal(url);
     }
