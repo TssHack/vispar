@@ -39,14 +39,14 @@ Vispar is a Persian-first (right-to-left) streaming client. It is built to feel 
 | | |
 | --- | --- |
 | **Splash with a connection test** | The logo draws itself while two real checks run: the internet, then the content server. If either fails you get a clear page with *Retry* and *Continue offline* (your library still works). A banner appears if the connection drops later and clears itself when it returns. |
-| **A real player** | Subtitles (embedded tracks and `.srt`/`.vtt` files, Persian-first, with sync and styling), seek bar, ±10/15/30 s skip, double-tap to seek, playback speed, in-player quality switch, fit/fill/stretch, resume where you left off, autoplay next episode, background playback and picture-in-picture. A second engine is one tap away when a file will not play: VLC on Android, Android TV and iOS, mpv on desktop. |
+| **A real player** | Subtitles (embedded tracks and `.srt`/`.vtt` files, Persian-first, with sync and styling), seek bar, ±10/15/30 s skip, double-tap to seek, playback speed, in-player quality switch, fit/fill/stretch, resume where you left off, autoplay next episode, and picture-in-picture on phones and tablets. A second engine is one tap away when a file will not play: VLC on Android, Android TV and iOS, mpv on desktop. |
 | **External players and downloaders** | VLC, MX Player, mpv, Just Player, Kodi, KMPlayer, XPlayer, nPlayer, Infuse, Outplayer; ADM, 1DM, FDM, system download manager. Installed apps are detected on Android. On the web an `.m3u` playlist is generated. |
 | **Discovery** | Home slider, continue watching, my list, top rated, genre rails, multi-filter (genre, decade, country, IMDb, quality), sorting, search and similar titles. |
 | **Library** | My list, continue watching and full history, stored on the device. |
 | **Personal** | System/light/dark theme, five accent colors, poster size, Persian or Latin digits, reduced motion, choose which home sections you see, default quality and player. |
 | **Notifications** | Opt in to local alerts when new movies or series appear, and when a series in your list gets **new episodes**. No push server involved. |
 | **Installable web app** | A PWA with offline shell. On iPhone and iPad a step-by-step *Add to Home Screen* guide appears; on Chrome and Edge the native install prompt is used. |
-| **Updates from GitHub Releases** | Android and the desktop apps check [Releases](https://github.com/TssHack/vispar/releases), show the notes, and download the right installer for your platform. JS-only changes can ship over the air. |
+| **Updates from GitHub Releases** | Android, iOS and the desktop apps check [Releases](https://github.com/TssHack/vispar/releases), show the notes, and download the right file for your platform. JS-only changes can ship over the air. |
 
 ## Screenshots
 
@@ -89,7 +89,7 @@ Vispar is a Persian-first (right-to-left) streaming client. It is built to feel 
   <img src="docs/screenshots/tv-home.jpg" width="100%" alt="Android TV home with side rail">
 </p>
 
-Preview the TV layout in any browser with `?tv=1`, the iOS install guide with `?ios=1`, and the splash states with `?splash=hold` or `?splash=offline`, and the iOS container rules (MKV hand-off to external players) with `?platform=ios`.
+Preview the TV layout in any browser with `?tv=1`, the iOS install guide with `?ios=1`, the splash states with `?splash=hold` or `?splash=offline`, and the hints iOS viewers get when a file does not play with `?platform=ios`.
 
 ## Platforms
 
