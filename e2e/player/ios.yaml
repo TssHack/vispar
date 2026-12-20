@@ -7,10 +7,16 @@ appId: com.fazli.vispar
       visible: "Open"
     commands:
       - tapOn: "Open"
+# A slow simulator can still show the previous page here: scrolling would then move that one.
+- extendedWaitUntil:
+    visible: "تم برنامه"
+    timeout: 120000
+# Centred, because an element behind the tab bar also counts as visible.
 - scrollUntilVisible:
     element: "سیستم"
     direction: DOWN
     timeout: 80000
+    centerElement: true
 - tapOn:
     text: "VLC"
     below: "موتور پخش"
@@ -35,11 +41,18 @@ appId: com.fazli.vispar
       visible: "Open"
     commands:
       - tapOn: "Open"
+# Also proves that VLC was really selected: the system player shows another error.
 - extendedWaitUntil:
     visible: "پخش با VLC ممکن نشد"
     timeout: 60000
 - takeScreenshot: vlc-error
-- tapOn: "پخش با پلیر ویسپار"
+# The simulator sometimes cancels an injected touch. Tap again only while the VLC error is still there.
+- repeat:
+    times: 2
+    while:
+      visible: "پخش با VLC ممکن نشد"
+    commands:
+      - tapOn: "پخش با پلیر ویسپار"
 - extendedWaitUntil:
     visible: "پخش با VLC"
     timeout: 90000
