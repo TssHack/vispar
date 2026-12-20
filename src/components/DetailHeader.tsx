@@ -20,6 +20,7 @@ import { Button } from './Button';
 import { Focusable } from './Focusable';
 import { Icon } from './Icon';
 import { Rail } from './Rail';
+import { ErrorState } from './States';
 import { Text } from './Text';
 import { toast } from './Toast';
 
@@ -70,18 +71,37 @@ export function BackButton() {
   );
 }
 
-/** Loading state of a movie or series page: a spinner, with the top bar and back button already in place. */
-export function DetailLoading() {
+/** A movie or series page without its title yet: the top bar and back button are already in place. */
+function DetailPlaceholder({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
   const { isWeb, isWide } = useLayout();
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {isWeb && isWide ? <TopNav /> : null}
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={colors.accent} />
+        {children}
         <BackButton />
       </View>
     </View>
+  );
+}
+
+/** Loading state of a movie or series page. */
+export function DetailLoading() {
+  const { colors } = useTheme();
+  return (
+    <DetailPlaceholder>
+      <ActivityIndicator color={colors.accent} />
+    </DetailPlaceholder>
+  );
+}
+
+/** The title could not be fetched, which is not the same as a title that does not exist. */
+export function DetailError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  return (
+    <DetailPlaceholder>
+      <ErrorState error={error} onRetry={onRetry} />
+    </DetailPlaceholder>
   );
 }
 
