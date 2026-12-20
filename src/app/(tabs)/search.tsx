@@ -24,7 +24,7 @@ export default function Search() {
   usePageMeta({ title: 'جستجو', path: null });
   const [query, setQuery] = useState(params.q ?? '');
   const [filter, setFilter] = useState<Filter>('all');
-  const search = useSearch(query);
+  const { search, waiting } = useSearch(query);
   const recent = recentStore.use((l) => l);
 
   useEffect(() => {
@@ -124,7 +124,7 @@ export default function Search() {
       title="جستجو"
       header={header}
       items={ready ? items : []}
-      loading={ready && search.isLoading}
+      loading={waiting}
       error={search.error}
       onRefresh={() => search.refetch()}
       showType

@@ -6,8 +6,8 @@ import { findSaved, type SavedPoster } from '@/library/store';
 import { useNetStatus } from '@/net/connectivity';
 
 import { api } from './client';
+import { lookUp, MIN_SEARCH, searchWaiting } from './lookup';
 import { fetchNewest, isDue } from './newest';
-import { lookUp } from './lookup';
 import type { ContentType, Poster } from './types';
 
 /**
@@ -138,12 +138,13 @@ export function useDebounced<T>(value: T, ms = 350) {
 
 export function useSearch(query: string) {
   const q = useDebounced(query.trim());
-  return useQuery({
+  const search = useQuery({
     queryKey: ['search', q],
-    enabled: q.length >= 2,
+    enabled: q.length >= MIN_SEARCH,
     queryFn: async () => remember(await api.search(q)),
     staleTime: 60_000,
   });
+  return { search, waiting: searchWaiting(query, q, search.isPending) };
 }
 
 /** Detail lookup: cached item first, then a search by its saved name, then a few list pages. */
