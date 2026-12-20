@@ -113,7 +113,7 @@ export function ExternalSheetHost() {
   return (
     <Modal visible transparent animationType={centered ? 'fade' : 'slide'} onRequestClose={close} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: centered ? 'center' : 'flex-end', alignItems: 'center' }}>
-        <Pressable accessibilityLabel="بستن" onPress={close} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(4,4,7,0.72)' }} />
+        <Pressable tabIndex={-1} accessibilityLabel="بستن" onPress={close} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(4,4,7,0.72)' }} />
         <View
           accessibilityViewIsModal
           style={{

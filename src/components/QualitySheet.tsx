@@ -1,4 +1,4 @@
-import { Modal, Pressable, View } from 'react-native';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Source } from '@/api/types';
@@ -29,11 +29,12 @@ export function QualitySheet({ visible, onClose, title, subtitle, sources, ctx }
   return (
     <Modal visible={visible} transparent animationType={centered ? 'fade' : 'slide'} onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: centered ? 'center' : 'flex-end', alignItems: 'center' }}>
-        <Pressable accessibilityLabel="بستن" onPress={onClose} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(4,4,7,0.72)' }} />
+        <Pressable tabIndex={-1} accessibilityLabel="بستن" onPress={onClose} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(4,4,7,0.72)' }} />
         <View
           accessibilityViewIsModal
           style={{
             width: centered ? 560 : '100%',
+            maxHeight: '88%',
             backgroundColor: colors.surface,
             borderTopLeftRadius: 28,
             borderTopRightRadius: 28,
@@ -62,7 +63,9 @@ export function QualitySheet({ visible, onClose, title, subtitle, sources, ctx }
           <Text size={13} weight={700} color="text2">
             کیفیت یا برنامه‌ی پخش را انتخاب کنید
           </Text>
-          <SourceList sources={sources} ctx={ctx} onDone={onClose} />
+          <ScrollView style={{ flexGrow: 0, flexShrink: 1 }}>
+            <SourceList sources={sources} ctx={ctx} onDone={onClose} preferFocus={isTV} />
+          </ScrollView>
         </View>
       </View>
     </Modal>

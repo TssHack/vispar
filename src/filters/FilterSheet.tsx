@@ -52,7 +52,7 @@ export function FilterSheet({ visible, onClose, value, onApply, options, type, i
   return (
     <Modal visible={visible} transparent animationType={side ? 'fade' : 'slide'} onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, flexDirection: 'row', justifyContent: side ? 'flex-start' : undefined, alignItems: side ? 'stretch' : 'flex-end' }}>
-        <Pressable accessibilityLabel="بستن" onPress={onClose} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(4,4,7,0.7)' }} />
+        <Pressable tabIndex={-1} accessibilityLabel="بستن" onPress={onClose} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(4,4,7,0.7)' }} />
         <View
           accessibilityViewIsModal
           style={{

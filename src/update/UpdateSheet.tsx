@@ -60,6 +60,7 @@ export function UpdateSheet() {
     <Modal visible={sheetOpen} transparent animationType="fade" onRequestClose={dismiss} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: centered ? 'center' : 'flex-end', alignItems: 'center' }}>
         <Pressable
+          tabIndex={-1}
           accessibilityLabel="بستن"
           onPress={dismiss}
           style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(4,4,7,0.72)' }}
