@@ -214,7 +214,7 @@ function useSessionSource(params: PlayerParams, attempt: Attempt | null) {
   const uri = current && !blocked && canPlayInApp(current, appPlatform()) ? playableUrl(https || current.url) : null;
   const hls = !!current && containerOf(current) === 'm3u8';
   const useMse = useMemo(() => hls && needsHls(), [hls]);
-  return { type, id, sIdx, ctx, sources, current, title, key, blocked, checkingHttps, uri, hls, useMse };
+  return { type, id, sIdx, ctx, sources, current, title, key, blocked, checkingHttps, uri, hls, useMse, manifest: https || current?.url };
 }
 
 type PlaybackProps = { attempt: Attempt | null; change: (next: Attempt) => void };
@@ -308,11 +308,11 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
         return;
       }
       // hls.js handles recoverable errors itself. Only a fatal error should replace it.
-      return attachHls(video, uri, setFatal);
+      return attachHls(video, session.manifest ?? uri, setFatal, playableUrl);
     }
     // Expo can miss an error that predates the VideoView mount effect (#60).
     return observeWebVideoError({ getVideo, onError: setWebError });
-  }, [decoder, getVideo, useMse, uri]);
+  }, [decoder, getVideo, useMse, uri, session.manifest]);
 
   const effectiveStatus = fatal || webError ? 'error' : status;
   const effectiveError = fatal || webError ? { message: fatal || webError } : error;
