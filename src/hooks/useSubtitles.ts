@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import type { Source } from '@/api/types';
 import { containerOf } from '@/lib/containers';
 import { playableUrl } from '@/lib/media';
+import { isDesktopApp } from '@/update/target';
 import { httpRangeFetcher, readMkvIndex, readMkvTrack, retrying, type MkvIndex, type MkvTextTrack, type RangeFetcher } from '@/lib/subtitles/mkv';
 import { getSubtitleChoice, setSubtitleChoice, useSubtitleChoice } from '@/lib/subtitles/store';
 import { loadSubtitle, probeSidecar } from '@/lib/subtitles/load';
@@ -66,6 +67,7 @@ const toInfo = (list: RawTrack[] | undefined): TrackInfo[] =>
 
 /** Tracks read from the MKV file itself get ids `mkv:<track number>`, so they never collide with native ids. */
 const MKV_PREFIX = 'mkv:';
+const subtitleRoute = isDesktopApp ? playableUrl : undefined;
 const mkvInfo = (t: MkvTextTrack): TrackInfo => ({ id: `${MKV_PREFIX}${t.number}`, language: t.language, label: t.name || t.language, name: t.name, isDefault: t.isDefault });
 
 type MkvState = { status: 'none' | 'loading' | 'ready' | 'failed'; tracks: MkvTextTrack[] };
@@ -364,7 +366,7 @@ export function useSubtitles(options: {
     async (url: string) => {
       const mine = ++request.current;
       setStatus('loading');
-      const result = await loadSubtitle(url);
+      const result = await loadSubtitle(url, subtitleRoute);
       if (mine !== request.current) return false; // superseded by a newer request or a title change
       if (!result.ok) {
         setStatus('missing');
@@ -399,7 +401,7 @@ export function useSubtitles(options: {
       probedFor.current = source.url;
       const mine = ++request.current;
       setStatus('loading');
-      void probeSidecar(source.url).then((result) => {
+      void probeSidecar(source.url, 2, subtitleRoute).then((result) => {
         if (mine !== request.current) return;
         if (result.ok) showCues(result.cues, result.url);
         else setStatus('missing');

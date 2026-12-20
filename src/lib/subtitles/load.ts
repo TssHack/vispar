@@ -55,11 +55,11 @@ async function readCapped(res: Response): Promise<Uint8Array | null> {
 }
 
 /** Fetches and parses one subtitle URL. Never throws. */
-export async function loadSubtitle(url: string): Promise<LoadResult> {
+export async function loadSubtitle(url: string, route?: (url: string) => string): Promise<LoadResult> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(url, { signal: ctrl.signal, cache: 'force-cache' });
+    const res = await fetch(route ? route(url) : url, { signal: ctrl.signal, cache: 'force-cache' });
     if (!res.ok) return { ok: false, reason: 'unreachable' };
     const bytes = await readCapped(res);
     if (bytes === null) return { ok: false, reason: 'too-large' };
@@ -106,9 +106,9 @@ export function sidecarCandidates(videoUrl: string): string[] {
  * Sequential on purpose: firing five requests at a slow CDN to save a few hundred milliseconds is a
  * poor trade, and the first hit wins in the common case anyway.
  */
-export async function probeSidecar(videoUrl: string, attempts = 2): Promise<LoadResult> {
+export async function probeSidecar(videoUrl: string, attempts = 2, route?: (url: string) => string): Promise<LoadResult> {
   for (const url of sidecarCandidates(videoUrl).slice(0, attempts)) {
-    const result = await loadSubtitle(url);
+    const result = await loadSubtitle(url, route);
     if (result.ok) return result;
   }
   return { ok: false, reason: 'unreachable' };
