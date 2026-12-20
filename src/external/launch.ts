@@ -113,6 +113,10 @@ export async function openInApp(app: ExternalApp, url: string, title: string): P
       return true;
     }
   } catch {
+    if (Platform.OS === 'ios' && !app.ios?.appStoreId) {
+      toast(`${app.name} نصب نیست؛ آن را از App Store نصب کنید`, 'alert');
+      return false;
+    }
     toast(`${app.name} نصب نیست؛ صفحه‌ی دانلودش باز می‌شود`, 'download');
     await openStore(app);
   }

@@ -62,3 +62,25 @@ describe('installed apps on Android', () => {
     expect(native.icon.mock.calls.length).toBeGreaterThan(first);
   });
 });
+
+describe('a missing player on iOS', () => {
+  const open = async (id: string) => {
+    const { openInApp, findApp } = await load('ios');
+    native.openURL.mockImplementation(async (url) => (url.startsWith('https://apps.apple.com') ? true : Promise.reject(new Error('no handler'))));
+    expect(await openInApp(findApp(id)!, 'https://example.test/a.mp4', 'a')).toBe(false);
+    return { said: native.toast.mock.calls[0][0] as string, pages: native.openURL.mock.calls.filter(([url]) => url.startsWith('https://apps.apple.com')) };
+  };
+
+  it.each(['nplayer', 'outplayer'])('does not promise a page for %s, which has none here', async (id) => {
+    const { said, pages } = await open(id);
+    expect(pages).toEqual([]);
+    expect(said).toContain('نصب نیست');
+    expect(said).not.toContain('باز می‌شود');
+  });
+
+  it('still opens the page it knows', async () => {
+    const { said, pages } = await open('vlc');
+    expect(pages).toHaveLength(1);
+    expect(said).toContain('باز می‌شود');
+  });
+});
