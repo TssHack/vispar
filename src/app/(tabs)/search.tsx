@@ -19,7 +19,7 @@ type Filter = 'all' | 'movie' | 'serie';
 export default function Search() {
   const { colors } = useTheme();
   const { isTV } = useLayout();
-  const params = useLocalSearchParams<{ q?: string }>();
+  const params = useLocalSearchParams<{ q?: string; at?: string }>();
   // Result pages are not canonical content.
   usePageMeta({ title: 'جستجو', path: null });
   const [query, setQuery] = useState(params.q ?? '');
@@ -29,7 +29,7 @@ export default function Search() {
 
   useEffect(() => {
     if (params.q !== undefined) setQuery(params.q);
-  }, [params.q]);
+  }, [params.q, params.at]);
 
   // Remember a search once it has sat still and found something, so half-typed words never land in the list.
   useEffect(() => {
