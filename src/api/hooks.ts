@@ -7,6 +7,7 @@ import { useNetStatus } from '@/net/connectivity';
 
 import { api } from './client';
 import { fetchNewest, isDue } from './newest';
+import { lookUp } from './lookup';
 import type { ContentType, Poster } from './types';
 
 /**
@@ -145,7 +146,7 @@ export function useSearch(query: string) {
   });
 }
 
-/** Detail lookup: cached item first; if a deep link lands cold, try a few list pages. */
+/** Detail lookup: cached item first, then a search by its saved name, then a few list pages. */
 export function usePoster(type: ContentType, id: number) {
   const saved = findSaved(type, id);
   const found = findPoster(type, id) ?? (saved ? fromSaved(saved) : null);
@@ -155,15 +156,15 @@ export function usePoster(type: ContentType, id: number) {
     queryKey: [type, id, 'detail'],
     initialData: cached ?? undefined,
     enabled: !cached && !!id,
-    queryFn: async () => {
-      for (let page = 0; page < PAGE_HINT; page++) {
-        const items = remember(type === 'movie' ? await api.movies(page) : await api.series(page));
-        const hit = items.find((p) => p.id === id);
-        if (hit) return hit;
-        if (items.length === 0) break;
-      }
-      return null;
-    },
+    queryFn: () =>
+      lookUp({
+        type,
+        id,
+        title: found?.title,
+        search: async (title) => remember(await api.search(title)),
+        list: async (page) => remember(type === 'movie' ? await api.movies(page) : await api.series(page)),
+        maxPages: PAGE_HINT,
+      }),
     staleTime: Infinity,
   });
 }
