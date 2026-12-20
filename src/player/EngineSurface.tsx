@@ -1,6 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
 import type { LibVlcPlayerViewRef, MediaTracks, PlayerProps } from 'expo-libvlc-player';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 import type { Engine, SurfaceProps } from './engine';
 
 // Older OTA runtimes and Expo Go do not include the native view.
@@ -12,6 +13,7 @@ export function EngineSurface({ player, url, fit, startPaused = false, startTime
   // Starting adaptive streams paused can leave VLC without a decoded frame after a seek.
   // Let VLC establish its clock silently before freezing the preview.
   const preview = useRef(startPaused);
+  const pendingSeek = useRef(Platform.OS === 'android' ? startTime : 0);
   const [silent, setSilent] = useState(startPaused);
   const [props, update] = useState<Partial<PlayerProps>>({});
   useLayoutEffect(() => {
@@ -24,7 +26,10 @@ export function EngineSurface({ player, url, fit, startPaused = false, startTime
           if (!value) setSilent(false);
           void (value ? ref.current?.pause() : ref.current?.play())?.catch(fail);
           break;
-        case 'seek': void ref.current?.setTime(Math.round(value * 1000)).catch(fail); break;
+        case 'seek':
+          pendingSeek.current = 0;
+          void ref.current?.setTime(Math.round(value * 1000)).catch(fail);
+          break;
         case 'speed': update(p => ({ ...p, rate: value })); break;
         case 'mute': update(p => ({ ...p, mute: !!value })); break;
         case 'volume': update(p => ({ ...p, volume: Math.round(value * 100) })); break;
@@ -37,7 +42,8 @@ export function EngineSurface({ player, url, fit, startPaused = false, startTime
   if (!Vlc) return null;
   return (
     <Vlc ref={ref} style={{ width: '100%', height: '100%' }} source={url} contentFit={fit}
-      autoplay startTime={Math.round(startTime * 1000)} {...props} mute={silent || (props.mute ?? muted)}
+      autoplay startTime={Platform.OS === 'android' ? 0 : Math.round(startTime * 1000)}
+      {...props} mute={silent || (props.mute ?? muted)}
       onLengthChanged={({ value }) => {
         if (value > 0) player.duration = value / 1000;
       }}
@@ -50,6 +56,11 @@ export function EngineSurface({ player, url, fit, startPaused = false, startTime
         else if (player.playing) player.setStatus('loading');
       }}
       onTimeChanged={({ value }) => {
+        // An early Android HLS seek can abort the segment that initializes video output.
+        if (pendingSeek.current > 0) {
+          if (value >= 500) player.currentTime = pendingSeek.current;
+          return;
+        }
         player.tick(value / 1000);
         if (preview.current && value > 0) player.pause();
       }}

@@ -44,6 +44,7 @@ def assert_motion():
         # Ignore the timeline, center spinner, outer system bars and title.
         with Image.open(f'shots/{name}.png') as image:
             frame = image.crop((w//8, h//3, w//4, 2*h//3)).convert('RGB')
+            print('Frame', index, ImageStat.Stat(frame).mean, flush=True)
             if max(ImageStat.Stat(frame).mean) < 12:
                 continue
             if previous is not None:
@@ -52,6 +53,8 @@ def assert_motion():
                     print('Decoded frames changed', delta, flush=True)
                     return
             previous = frame
+    pause()
+    print([label(n) for n in nodes() if label(n)], flush=True)
     raise AssertionError('No moving VLC picture')
 
 def label(node):
@@ -125,4 +128,9 @@ try:
 finally:
     screen('last')
     Path('shots/crash.log').write_bytes(adb('logcat', '-b', 'crash', '-d'))
-    Path('shots/player.log').write_bytes(adb('logcat', '-d', 'ReactNativeJS:E', 'VLC:W', '*:S'))
+    Path('shots/player.log').write_bytes(adb('logcat', '-d', 'ReactNativeJS:W', 'VLC:V', '*:S'))
+    for image_path in Path('shots').glob('*.png'):
+        with Image.open(image_path) as shot:
+            shot.thumbnail((840, 480))
+            shot.convert('RGB').save(image_path.with_suffix('.jpg'))
+        image_path.unlink()
