@@ -4,6 +4,7 @@ const { app, BrowserWindow, Menu, protocol, net, session, shell, nativeTheme } =
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { fullScreenKeys } = require('./keys');
 
 /**
  * How this copy was installed, so the in-app updater offers the same format. The AppImage runtime
@@ -126,16 +127,7 @@ function createWindow() {
       if (/^https?:/.test(url)) shell.openExternal(url);
     }
   });
-  // F11 toggles full screen, Esc leaves it.
-  win.webContents.on('before-input-event', (e, input) => {
-    if (input.type !== 'keyDown') return;
-    if (input.key === 'F11') {
-      win.setFullScreen(!win.isFullScreen());
-      e.preventDefault();
-    } else if (input.key === 'Escape' && win.isFullScreen() && !input.isAutoRepeat) {
-      win.setFullScreen(false);
-    }
-  });
+  win.webContents.on('before-input-event', fullScreenKeys(win));
   return win;
 }
 
