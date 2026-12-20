@@ -35,6 +35,7 @@ import { alternatives, diagnostic, recovery, shouldTryDecoder } from '@/player/r
 import { attachHls, needsHls } from '@/player/hls';
 import { Decoder, engineLabel, type Engine } from '@/player/engine';
 import { EngineSurface, alternative } from '@/player/EngineSurface';
+import { enterFullscreen } from '@/player/fullscreen';
 import { SeekBar } from '@/player/SeekBar';
 import { usePlayContext } from '@/player/usePlayContext';
 import { observeWebVideoError } from '@/player/webVideoError';
@@ -417,24 +418,37 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
   }, []);
 
   // ---------- actions ----------
-  const toggle = useCallback(() => {
-    wantsPlay.current = !player.playing;
-    if (wantsPlay.current) player.play();
-    else player.pause();
-  }, [player]);
+  const [ended, setEnded] = useState(false);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const leaveEnd = useCallback(() => {
+    setEnded(false);
+    setCountdown(null);
+  }, []);
+  // React to a new start, not to `isPlaying`: a player can report the end before it reports the stop.
+  useEventListener(player, 'playingChange', (e) => {
+    if (e.isPlaying) leaveEnd();
+  });
   const seekTo = useCallback(
     (t: number) => {
+      leaveEnd();
       position.current = Math.max(0, duration ? Math.min(t, duration - 1) : t);
       player.currentTime = position.current;
     },
-    [player, duration],
+    [player, duration, leaveEnd],
   );
+  const toggle = useCallback(() => {
+    wantsPlay.current = !player.playing;
+    if (!wantsPlay.current) return player.pause();
+    if (ended) seekTo(0);
+    player.play();
+  }, [player, ended, seekTo]);
   const seekBy = useCallback(
     (d: number) => {
+      leaveEnd();
       player.seekBy(d);
       poke();
     },
-    [player, poke],
+    [player, poke, leaveEnd],
   );
   const resumeChecked = useRef(attempt?.resumed ?? false);
   const switchSource = useCallback((source: Source, automatic = false, target: Engine = engine) => {
@@ -525,8 +539,6 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
   useEffect(() => () => save(), [save]);
 
   // ---------- end of video / next episode ----------
-  const [ended, setEnded] = useState(false);
-  const [countdown, setCountdown] = useState<number | null>(null);
   const goNext = useCallback(() => {
     if (!ctx.next) return;
     const src = pickSource(ctx.next.sources, getSettings().defaultQuality, { platform: appPlatform() });
@@ -568,8 +580,9 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
   );
   const toggleFull = () => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-      else document.documentElement.requestFullscreen().catch(() => {});
+      if (document.fullscreenElement) return void document.exitFullscreen().catch(() => {});
+      if (enterFullscreen(document.documentElement, getVideo())) return;
+      toast('این مرورگر حالت تمام‌صفحه ندارد', 'alert');
       return;
     }
     setFull((f) => !f);
@@ -1161,11 +1174,7 @@ function Playback({ session, attempt, change }: PlaybackProps & { session: Retur
                 <Button
                   label="پخش دوباره"
                   icon="rewind"
-                  onPress={() => {
-                    setEnded(false);
-                    seekTo(0);
-                    player.play();
-                  }}
+                  onPress={toggle}
                   hasTVPreferredFocus={isTV}
                 />
                 <Button label="بازگشت" variant="onImage" onPress={goBack} />
