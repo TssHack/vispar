@@ -4,13 +4,11 @@ import { flatten, useMovies, useSeries } from '@/api/hooks';
 import type { ContentType } from '@/api/types';
 
 import { activeCount, applyFilters, EMPTY_FILTERS, optionsFrom, type Filters } from './filters';
-
-const MIN_RESULTS = 24;
-const MAX_AUTO_PAGES = 15;
+import { pageFailed, searchesOn } from './paging';
 
 /**
  * Infinite list + client-side filters. The API has no filter parameters, so while filters are
- * active and few items match, more pages are fetched automatically (up to a cap).
+ * active and few items match, more pages are fetched automatically (up to a cap, or until one fails).
  */
 export function useFilteredCatalog(type: ContentType) {
   const q = type === 'movie' ? useMovies() : useSeries(); // eslint-disable-line react-hooks/rules-of-hooks
@@ -20,7 +18,7 @@ export function useFilteredCatalog(type: ContentType) {
   const options = useMemo(() => optionsFrom(all), [all]);
   const pages = q.data?.pages.length ?? 0;
   const filtering = activeCount(filters) > 0;
-  const searchingMore = filtering && items.length < MIN_RESULTS && !!q.hasNextPage && pages < MAX_AUTO_PAGES;
+  const searchingMore = searchesOn(q, { filtering, found: items.length, pages });
 
   useEffect(() => {
     if (searchingMore && !q.isFetchingNextPage && !q.isLoading) q.fetchNextPage();
@@ -34,6 +32,8 @@ export function useFilteredCatalog(type: ContentType) {
     setFilters,
     options,
     searchingMore: searchingMore || (filtering && q.isFetchingNextPage),
-    loadMore: () => q.hasNextPage && !q.isFetchingNextPage && q.fetchNextPage(),
+    loadMore: () => q.hasNextPage && !q.isFetchingNextPage && !(filtering && pageFailed(q)) && q.fetchNextPage(),
+    /** Asks again for what failed: the next page, or the list itself. */
+    retry: () => void (q.isFetchNextPageError ? q.fetchNextPage() : q.refetch()),
   };
 }
