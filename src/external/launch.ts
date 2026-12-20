@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { Linking, Platform, Share } from 'react-native';
+import { AppState, Linking, Platform, Share } from 'react-native';
 
 import { toast } from '@/components/Toast';
 
@@ -9,7 +9,14 @@ import { ALL_APPS, appStoreUrl, m3uPlaylist, playStoreUrl, androidIntentUrl, pla
 const VIEW = 'android.intent.action.VIEW';
 const SEND = 'android.intent.action.SEND';
 
-let installedCache: Set<string> | null = null;
+let installedCache: Promise<Set<string>> | null = null;
+// Apps are installed and removed while this one is in the background. Dropping the promise also drops
+// the answer of a check that is still running.
+if (Platform.OS === 'android') {
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') installedCache = null;
+  });
+}
 
 /**
  * Android only: which known apps are installed. Uses the app icon lookup, which returns '' for
@@ -17,7 +24,11 @@ let installedCache: Set<string> | null = null;
  */
 export async function detectInstalled(): Promise<Set<string>> {
   if (Platform.OS !== 'android') return new Set();
-  if (installedCache) return installedCache;
+  installedCache ??= lookUpInstalled();
+  return installedCache;
+}
+
+async function lookUpInstalled(): Promise<Set<string>> {
   const found = new Set<string>();
   await Promise.all(
     ALL_APPS.map(async (app) => {
@@ -30,7 +41,6 @@ export async function detectInstalled(): Promise<Set<string>> {
       }
     }),
   );
-  installedCache = found;
   return found;
 }
 

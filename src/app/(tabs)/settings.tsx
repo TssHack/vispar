@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { Fragment, useEffect, useState } from 'react';
-import { Linking, Platform, ScrollView, View } from 'react-native';
+import { AppState, Linking, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
@@ -196,7 +196,12 @@ export default function Settings() {
   const up = useUpdates();
   const [installed, setInstalled] = useState<Set<string>>(new Set());
   useEffect(() => {
-    detectInstalled().then(setInstalled);
+    const check = () => void detectInstalled().then(setInstalled);
+    check();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') check();
+    });
+    return () => sub.remove();
   }, []);
   const installKind = useInstallKind();
   const canNotify = notificationsSupported();
