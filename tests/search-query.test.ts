@@ -4,6 +4,7 @@ import type { Poster } from '@/api/types';
 import {
   cleanQuery,
   compactText,
+  FALLBACK_TIMEOUT_MS,
   fallbackPlans,
   matchCached,
   rankResults,
@@ -243,13 +244,59 @@ describe('searchCatalog orchestration', () => {
     await expect(searchCatalog('hit man', { fetch: failingPrimary })).rejects.toThrow('network');
     expect(failingPrimary).toHaveBeenCalledTimes(1);
 
-    const failingFallback = vi.fn(async (term: string, opts: { reportNetworkFailure?: boolean }) => {
-      if (term === 'hit man') return [poster(1, 'Hit Man')];
-      expect(opts.reportNetworkFailure).toBe(false);
-      throw new Error('timeout');
-    });
+    const failingFallback = vi.fn(
+      async (term: string, opts: { reportNetworkFailure?: boolean; affectRotation?: boolean; timeoutMs?: number }) => {
+        if (term === 'hit man') return [poster(1, 'Hit Man')];
+        expect(opts.reportNetworkFailure).toBe(false);
+        expect(opts.affectRotation).toBe(false);
+        expect(opts.timeoutMs).toBe(FALLBACK_TIMEOUT_MS);
+        throw new Error('HTTP 500');
+      },
+    );
     const items = await searchCatalog('hit man', { fetch: failingFallback });
     expect(items.map((p) => p.title)).toEqual(['Hit Man']);
+  });
+
+  it('returns finished primary results after FALLBACK_TIMEOUT_MS when a fallback never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      const signals: AbortSignal[] = [];
+      const fetch = vi.fn((term: string, opts: { signal?: AbortSignal }) => {
+        if (term === 'hit man') return Promise.resolve([poster(1, 'Hit Man')]);
+        if (opts.signal) signals.push(opts.signal);
+        if (term === 'hit-man') return Promise.resolve([poster(2, 'Hit-Man')]);
+        // Never settles, even after abort, to prove searchCatalog enforces its own deadline too.
+        return new Promise<Poster[]>(() => {});
+      });
+
+      const pending = searchCatalog('hit man', { fetch });
+      await vi.advanceTimersByTimeAsync(FALLBACK_TIMEOUT_MS);
+      const items = await pending;
+      expect(items.map((p) => p.title)).toEqual(['Hit Man', 'Hit-Man']);
+      expect(signals.length).toBeGreaterThan(0);
+      expect(signals.every((s) => s.aborted)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels immediately on caller AbortSignal even while a fallback hangs', async () => {
+    vi.useFakeTimers();
+    try {
+      const ac = new AbortController();
+      const fetch = vi.fn((term: string) => {
+        if (term === 'hit man') return Promise.resolve([poster(1, 'Hit Man')]);
+        return new Promise<Poster[]>(() => {});
+      });
+
+      const pending = searchCatalog('hit man', { fetch, signal: ac.signal });
+      const settled = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      await Promise.resolve();
+      ac.abort();
+      await settled;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('stops promptly when cancelled via AbortSignal', async () => {

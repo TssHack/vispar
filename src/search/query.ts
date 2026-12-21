@@ -94,8 +94,9 @@ const LEADING_ARTICLE = /^(the|a|an)$/i;
 const MAX_FALLBACKS = 2;
 
 /**
- * Decides up to two targeted follow-up queries only when the primary server response came back
- * thin or missed the title. Normal working searches return `[]` so they cost one request total.
+ * Decides up to two targeted follow-up queries when the primary server response came back thin or
+ * missed the title. Single-word queries with a title match, multi-word queries with 3+ title
+ * matches, and Persian queries with results return `[]` so they cost one request total.
  */
 export function fallbackPlans(primary: string, primaryResults: readonly Poster[]): FallbackPlan[] {
   const hasLatin = /[a-z]/i.test(primary);
@@ -254,17 +255,32 @@ export function rankResults(items: readonly Poster[], rawQuery: string): Poster[
 
 const abortError = () => Object.assign(new Error('aborted'), { name: 'AbortError' });
 
+/** Maximum time (ms) optional fallback searches may hold back finished primary results. */
+export const FALLBACK_TIMEOUT_MS = 3_000;
+
+export type SearchFetchOpts = {
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  reportNetworkFailure?: boolean;
+  affectRotation?: boolean;
+};
+
 export type SearchDeps = {
-  fetch: (term: string, opts: { signal?: AbortSignal; reportNetworkFailure?: boolean }) => Promise<Poster[]>;
+  fetch: (term: string, opts: SearchFetchOpts) => Promise<Poster[]>;
   cached?: () => readonly Poster[];
   signal?: AbortSignal;
+  fallbackTimeoutMs?: number;
 };
 
 /**
- * Runs a cleaned primary search, conditionally fans out up to two targeted fallbacks when the
- * upstream substring search misses the title, supplements from local cache, and ranks by title match.
+ * Runs a cleaned primary search, conditionally fans out up to two time-bounded fallbacks when the
+ * upstream substring search misses or returns thin title hits, supplements from local cache, and
+ * ranks by title match.
  */
-export async function searchCatalog(rawQuery: string, { fetch, cached, signal }: SearchDeps): Promise<Poster[]> {
+export async function searchCatalog(
+  rawQuery: string,
+  { fetch, cached, signal, fallbackTimeoutMs = FALLBACK_TIMEOUT_MS }: SearchDeps,
+): Promise<Poster[]> {
   const primary = cleanQuery(rawQuery);
   if (primary.length < MIN_SEARCH) return [];
 
@@ -275,19 +291,46 @@ export async function searchCatalog(rawQuery: string, { fetch, cached, signal }:
   const plans = fallbackPlans(primary, primaryItems);
   const fallbackItems: Poster[] = [];
   if (plans.length > 0) {
-    const settled = await Promise.allSettled(
-      plans.map((plan) => fetch(plan.query, { signal, reportNetworkFailure: false })),
-    );
-    if (signal?.aborted) throw abortError();
-    for (let i = 0; i < settled.length; i++) {
-      const res = settled[i]!;
-      if (res.status !== 'fulfilled') continue;
-      const plan = plans[i]!;
-      for (const p of res.value) {
-        if (!plan.filterTitle || startsAtWordBoundary(p.title, primary)) {
-          fallbackItems.push(p);
+    const fallbackCtrl = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let finish: (() => void) | undefined;
+    const deadline = new Promise<null>((resolve) => {
+      finish = () => {
+        fallbackCtrl.abort();
+        resolve(null);
+      };
+      timer = setTimeout(finish, fallbackTimeoutMs);
+      signal?.addEventListener('abort', finish, { once: true });
+    });
+
+    try {
+      const settled = await Promise.allSettled(
+        plans.map((plan) =>
+          Promise.race([
+            fetch(plan.query, {
+              signal: fallbackCtrl.signal,
+              timeoutMs: fallbackTimeoutMs,
+              reportNetworkFailure: false,
+              affectRotation: false,
+            }),
+            deadline,
+          ]),
+        ),
+      );
+      if (signal?.aborted) throw abortError();
+      for (let i = 0; i < settled.length; i++) {
+        const res = settled[i]!;
+        if (res.status !== 'fulfilled' || res.value === null) continue;
+        const plan = plans[i]!;
+        for (const p of res.value) {
+          if (!plan.filterTitle || startsAtWordBoundary(p.title, primary)) {
+            fallbackItems.push(p);
+          }
         }
       }
+    } finally {
+      clearTimeout(timer);
+      if (finish) signal?.removeEventListener('abort', finish);
     }
   }
 

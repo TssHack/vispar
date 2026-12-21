@@ -21,6 +21,8 @@ type Opts = {
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
   reportNetworkFailure?: boolean;
+  /** Set `false` on optional/helper requests so their failures do not rest a server for the rest of the app. */
+  affectRotation?: boolean;
   signal?: AbortSignal;
 };
 
@@ -111,12 +113,12 @@ async function read(segments: (string | number)[], valid: (json: unknown) => boo
         reportNetworkFailure: last ? o.reportNetworkFailure : false,
       });
       if (!valid(json)) throw new ApiError('invalid response');
-      rotation.worked(server);
+      if (o.affectRotation !== false) rotation.worked(server);
       return { json, own: server.key !== '' };
     } catch (error) {
       if (o.signal?.aborted) throw error;
       // A route it does not know says nothing about the rest of the server.
-      if ((error as ApiError).status !== 404) rotation.failed(server);
+      if ((error as ApiError).status !== 404 && o.affectRotation !== false) rotation.failed(server);
       if (last) throw error;
     }
   }
