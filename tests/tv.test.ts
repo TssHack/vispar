@@ -132,7 +132,7 @@ describe('remote keys on Android TV (#53)', () => {
 });
 
 describe('FlatList screens are not blank on TV (#52)', () => {
-  const { patchSource, MARKER } = createRequire(import.meta.url)('../scripts/patch-tvos-lists.js') as { patchSource: (s: string) => string; MARKER: string };
+  const { patchSource, MARKER, UPSTREAM } = createRequire(import.meta.url)('../scripts/patch-tvos-lists.js') as { patchSource: (s: string) => string; MARKER: string; UPSTREAM: string };
   // The exact block from @react-native-tvos/virtualized-lists@0.88.1-0, Lists/VirtualizedList.js.
   const fork = `import {\n  StyleSheet,\n  TVFocusGuideView,\n} from 'react-native';\nclass VirtualizedList {\n  render() {\n    return (\n        {Platform.isTV ? (\n          <TVFocusGuideView\n            {...trapFocusHorizontal}\n            trapFocusUp={false}>\n          </TVFocusGuideView>\n        ) : null}\n    );\n  }\n}\n`;
 
@@ -147,6 +147,12 @@ describe('FlatList screens are not blank on TV (#52)', () => {
     expect(patchSource(once)).toBe(once);
     expect(once.split(MARKER).length).toBe(3);
     expect(() => patchSource('export default 1;')).toThrow(/#52/);
+  });
+
+  it('leaves a fork that sizes the guide itself (0.88.2-0) alone', () => {
+    // The block from @react-native-tvos/virtualized-lists@0.88.2-0.
+    const fixed = fork.replace('<TVFocusGuideView\n            {...trapFocusHorizontal}', `<TVFocusGuideView\n            ${UPSTREAM}\n            {...trapFocusHorizontal}`);
+    expect(patchSource(fixed)).toBe(fixed);
   });
 
   it('runs in the TV build right after the fork is installed', () => {
