@@ -49,6 +49,16 @@ describe('decoder selection and transport', () => {
     expect(player.send).toHaveBeenCalledWith('sid', -1);
   });
 
+  it('shows no language for tracks the engine marks undetermined', () => {
+    const player = new Decoder();
+    player.tracks(
+      [{ id: 0, name: '', language: 'und', selected: true }, { id: 1, name: 'Track 2', language: 'UND', selected: false }],
+      [{ id: 2, name: '', language: 'fa', selected: false }],
+    );
+    expect(player.availableAudioTracks.map((t) => [t.language, t.label])).toEqual([['', '1'], ['', 'Track 2']]);
+    expect(player.availableSubtitleTracks[0]).toMatchObject({ language: 'fa', label: 'fa' });
+  });
+
   it('does not resurrect a failed attempt when a decoder reports a late ready event', () => {
     const player = new Decoder();
     player.setStatus('error', 'decode');
