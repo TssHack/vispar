@@ -13,6 +13,7 @@ import { faNum } from '@/lib/format';
 import { clearSearches, forgetSearch, recentStore, rememberSearch } from '@/search/store';
 import { Text } from '@/components/Text';
 import { useTheme } from '@/theme/ThemeProvider';
+import { MIN_TAP, tapSlop } from '@/theme/tokens';
 
 type Filter = 'all' | 'movie' | 'serie';
 
@@ -76,6 +77,7 @@ export default function Search() {
             onPress={() => setQuery('')}
             accessibilityRole="button"
             accessibilityLabel="پاک کردن"
+            hitSlop={tapSlop(32, 32)}
             ringRadius={14}
             style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}
           >
@@ -87,20 +89,20 @@ export default function Search() {
         <View style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text size={13} weight={700} color="text2">جستجوهای اخیر</Text>
-            <Focusable onPress={clearSearches} accessibilityRole="button" accessibilityLabel="پاک کردن همه جستجوهای اخیر" ringRadius={8} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
+            <Focusable onPress={clearSearches} accessibilityRole="button" accessibilityLabel="پاک کردن همه جستجوهای اخیر" hitSlop={tapSlop(28)} ringRadius={8} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
               <Text size={12} weight={600} color="muted">پاک کردن همه</Text>
             </Focusable>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {recent.map((q) => (
-              <View key={q} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <View key={q} style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Chip label={q} onPress={() => setQuery(q)} />
                 <Focusable
                   onPress={() => forgetSearch(q)}
                   accessibilityRole="button"
                   accessibilityLabel={`حذف «${q}» از جستجوهای اخیر`}
                   ringRadius={14}
-                  style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}
+                  style={{ width: 36, height: MIN_TAP, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Icon name="close" size={12} color="muted" />
                 </Focusable>

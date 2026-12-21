@@ -111,6 +111,14 @@ export const cinema = {
 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
+/** Smallest touch target on phones (Apple's 44 pt). Smaller controls reach it with `tapSlop`. */
+export const MIN_TAP = 44;
+/** A `hitSlop` that lets a control of this size take touches over MIN_TAP, without changing its look. */
+export function tapSlop(height: number, width: number = MIN_TAP) {
+  const v = Math.max(0, (MIN_TAP - height) / 2);
+  const h = Math.max(0, (MIN_TAP - width) / 2);
+  return { top: v, bottom: v, left: h, right: h };
+}
 export const radius = { tag: 9, poster: 14, button: 16, card: 18, hero: 26, pill: 999 } as const;
 
 export const type = {

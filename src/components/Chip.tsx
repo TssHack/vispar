@@ -1,10 +1,12 @@
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius } from '@/theme/tokens';
+import { radius, tapSlop } from '@/theme/tokens';
 
 import { Focusable } from './Focusable';
 import { Text } from './Text';
 
 type Props = { label: string; selected?: boolean; onPress?: () => void };
+
+const CHIP_SLOP = tapSlop(36);
 
 export function Chip({ label, selected, onPress }: Props) {
   const { colors } = useTheme();
@@ -13,6 +15,7 @@ export function Chip({ label, selected, onPress }: Props) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
+      hitSlop={CHIP_SLOP}
       ringRadius={radius.pill}
       style={{
         height: 36,
