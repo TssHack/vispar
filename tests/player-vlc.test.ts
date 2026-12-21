@@ -105,6 +105,28 @@ describe('VLC playback session', () => {
     session.error('Player encountered an error');
     expect(player.status).toBe('error');
   });
+
+  it('holds an Android HLS seek made right after the start, such as an automatic resume', () => {
+    const { player, native, session } = start({ deferSeek: true });
+    session.playing();
+    session.time(100);
+    player.currentTime = 30;
+    expect(native.seek).not.toHaveBeenCalled();
+    session.time(499);
+    expect(native.seek).not.toHaveBeenCalled();
+    session.time(500);
+    expect(native.seek).toHaveBeenCalledExactlyOnceWith(30);
+    player.currentTime = 90;
+    expect(native.seek).toHaveBeenLastCalledWith(90);
+  });
+
+  it('seeks at once outside Android HLS', () => {
+    const { player, native, session } = start();
+    session.playing();
+    session.time(100);
+    player.currentTime = 30;
+    expect(native.seek).toHaveBeenCalledExactlyOnceWith(30);
+  });
 });
 
 describe('Android picture-in-picture activity lookup', () => {
