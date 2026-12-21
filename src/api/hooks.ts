@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 
 import { findSaved, type SavedPoster } from '@/library/store';
 import { useNetStatus } from '@/net/connectivity';
+import { cleanQuery, searchCatalog } from '@/search/query';
 
 import { api } from './client';
 import { lookUp, MIN_SEARCH, searchWaiting } from './lookup';
@@ -138,10 +139,18 @@ export function useDebounced<T>(value: T, ms = 350) {
 
 export function useSearch(query: string) {
   const q = useDebounced(query.trim());
+  const key = cleanQuery(q).toLowerCase() || q.toLowerCase();
   const search = useQuery({
-    queryKey: ['search', q],
+    queryKey: ['search', key],
     enabled: q.length >= MIN_SEARCH,
-    queryFn: async () => remember(await api.search(q)),
+    queryFn: async ({ signal }) =>
+      remember(
+        await searchCatalog(q, {
+          fetch: (term, opts) => api.search(term, opts),
+          cached: knownPosters,
+          signal,
+        }),
+      ),
     staleTime: 60_000,
   });
   return { search, waiting: searchWaiting(query, q, search.isPending) };
