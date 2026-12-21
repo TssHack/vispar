@@ -768,7 +768,9 @@ function Playback({ session, attempt, change, awake }: PlaybackProps & { session
       <View style={{ position: 'absolute', top: 0, left: 0, bottom: 0, right: 0, overflow: 'hidden' }}>
       {decoder && current && uri ? (
         <EngineSurface player={decoder} url={current.url} fit={fit} hls={hls}
-          startPaused={!active || attempt?.playing === false} startTime={attempt?.position} muted={attempt?.muted} />
+          startPaused={!active || attempt?.playing === false} startTime={attempt?.position} muted={attempt?.muted}
+          // The overlay applies the offset to the cues it draws; tracks inside the file are drawn by the engine.
+          subtitleDelayMs={subs.cues.length ? 0 : subs.offsetMs} />
       ) : (
         <VideoView ref={videoViewRef} player={system} playsInline style={{ width: '100%', height: '100%' }} contentFit={fit} nativeControls={false}
           allowsPictureInPicture={!isTV} startsPictureInPictureAutomatically={!isTV} />

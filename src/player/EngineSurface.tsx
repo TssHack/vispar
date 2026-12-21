@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule } from 'expo';
 import type { LibVlcPlayerViewRef, MediaTracks, PlayerProps } from 'expo-libvlc-player';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import type { Engine, SurfaceProps } from './engine';
 import { VlcSession } from './vlc';
@@ -14,9 +14,11 @@ const Vlc = alternative ? (require('expo-libvlc-player') as typeof import('expo-
 // stays frozen after a rendition change. Keep the system engine as the fast path.
 const androidHlsOptions = ['--codec=avcodec,all', '--avcodec-hw=none'];
 
-export function EngineSurface({ player, url, fit, hls, startPaused = false, startTime = 0, muted = false }: SurfaceProps) {
+export function EngineSurface({ player, url, fit, hls, startPaused = false, startTime = 0, muted = false, subtitleDelayMs = 0 }: SurfaceProps) {
   const ref = useRef<LibVlcPlayerViewRef>(null);
   const deferSeek = Platform.OS === 'android' && !!hls;
+  const delayMs = Math.round(subtitleDelayMs);
+  const delays = useMemo(() => ({ subtitle: delayMs }), [delayMs]);
   // Starting adaptive streams paused can leave VLC without a decoded frame after a seek.
   // Let VLC establish its clock silently before freezing the preview.
   const [silent, setSilent] = useState(startPaused);
@@ -54,6 +56,7 @@ export function EngineSurface({ player, url, fit, hls, startPaused = false, star
     <Vlc ref={ref} style={{ width: '100%', height: '100%' }} source={url} contentFit={fit}
       options={deferSeek ? androidHlsOptions : undefined}
       autoplay startTime={deferSeek ? 0 : Math.round(startTime * 1000)}
+      delays={delays}
       {...props} mute={silent || (props.mute ?? muted)}
       onLengthChanged={({ value }) => {
         if (value > 0) player.duration = value / 1000;
