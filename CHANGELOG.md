@@ -7,14 +7,17 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 ### Changed
 
 - **Expo SDK 58.1 patch set and React Native 0.88.2** ([#241](https://github.com/TssHack/vispar/pull/241)).
+- **The phone apps no longer ask for background audio** ([#250](https://github.com/TssHack/vispar/pull/250)). Playback already stopped when you leave the app.
 
 ### Fixed
 
+- **iPhone and iPad: the clock and battery can be read in the light theme** while iOS is in dark mode, and stay light over the black player ([#246](https://github.com/TssHack/vispar/pull/246)).
 - **Continue Watching opens the right episode** after the catalogue adds files to earlier episodes or seasons: a saved episode is found by its id, not by its old position ([#230](https://github.com/TssHack/vispar/pull/230)).
 - **Restoring a backup brings newer watch positions** for titles that are already in the library, and its message counts only what is kept ([#220](https://github.com/TssHack/vispar/pull/220)).
 - **New-episode alerts**: nothing is marked as seen while notifications are not allowed ([#224](https://github.com/TssHack/vispar/pull/224)), and overlapping checks announce an episode once ([#228](https://github.com/TssHack/vispar/pull/228)).
 - **Player**: an automatic resume of an HLS title on Android waits until the stream has settled ([#238](https://github.com/TssHack/vispar/pull/238)), "subtitle earlier" and "subtitle later" are also applied to subtitles inside MP4 and HLS files ([#242](https://github.com/TssHack/vispar/pull/242)), and a track without a language no longer shows "und" ([#222](https://github.com/TssHack/vispar/pull/222)).
 - **Easier to use by touch, remote and screen reader**: larger touch areas on phones ([#226](https://github.com/TssHack/vispar/pull/226), [#244](https://github.com/TssHack/vispar/pull/244)), a visible focus on the search fields ([#232](https://github.com/TssHack/vispar/pull/232)), readable accent text in the light theme ([#234](https://github.com/TssHack/vispar/pull/234)), and tabs that say which one is selected ([#236](https://github.com/TssHack/vispar/pull/236)).
+- **Settings are centered on tablets held upright** ([#252](https://github.com/TssHack/vispar/pull/252)).
 
 ## [2.7.0] - 2026-12-21
 
