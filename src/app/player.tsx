@@ -152,7 +152,8 @@ export default function PlayerScreen() {
   return <Session key={JSON.stringify([params.type, params.id, params.s, params.e, params.url])} params={params} awake={awake} />;
 }
 
-type PlayerParams = { url?: string; q?: string; title?: string; type?: string; id?: string; s?: string; e?: string };
+/** `ep`: the episode's id, so Continue Watching finds it after the catalogue moved it. */
+type PlayerParams = { url?: string; q?: string; title?: string; type?: string; id?: string; s?: string; e?: string; ep?: string };
 type Attempt = {
   engine: Engine;
   manualEngine: boolean;
@@ -184,7 +185,7 @@ function useSessionSource(params: PlayerParams, attempt: Attempt | null) {
   const id = Number(params.id ?? 0);
   const sIdx = params.s !== undefined ? Number(params.s) : undefined;
   const eIdx = params.e !== undefined ? Number(params.e) : undefined;
-  const ctx = usePlayContext(type, id, sIdx, eIdx);
+  const ctx = usePlayContext(type, id, sIdx, eIdx, params.ep ? Number(params.ep) || undefined : undefined);
 
   const fallbackSource = useMemo<Source | null>(() => (params.url ? { id: 0, quality: params.q ?? '', type: '', url: params.url } : null), [params.url, params.q]);
   const sources = useMemo(() => (ctx.sources.length ? sortSources(ctx.sources) : fallbackSource ? [fallbackSource] : []), [ctx.sources, fallbackSource]);

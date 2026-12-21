@@ -151,7 +151,7 @@ export function lastEpisodeOf(progress: Record<string, Progress>, seriesId: numb
   return best;
 }
 
-export type LastEpisode = { seasonIndex: number; episodeIndex: number; finished: boolean };
+export type LastEpisode = { seasonIndex: number; episodeIndex: number; finished: boolean; episodeId?: number };
 
 /**
  * The latest episode as text: a store selector must return the same value while nothing changed, and
@@ -159,7 +159,7 @@ export type LastEpisode = { seasonIndex: number; episodeIndex: number; finished:
  */
 export function lastEpisodeMark(progress: Record<string, Progress>, seriesId: number): string {
   const last = lastEpisodeOf(progress, seriesId);
-  return last?.episode ? JSON.stringify([last.episode.seasonIndex, last.episode.episodeIndex, isFinished(last)]) : '';
+  return last?.episode ? JSON.stringify([last.episode.seasonIndex, last.episode.episodeIndex, isFinished(last), last.episode.episodeId]) : '';
 }
 
 /** The episode a series was left at. Does not re-render while that episode plays. */
@@ -167,8 +167,8 @@ export function useLastEpisode(seriesId: number): LastEpisode | null {
   const mark = libraryStore.use((l) => lastEpisodeMark(l.progress, seriesId));
   return useMemo(() => {
     if (!mark) return null;
-    const [seasonIndex, episodeIndex, finished] = JSON.parse(mark) as [number, number, boolean];
-    return { seasonIndex, episodeIndex, finished };
+    const [seasonIndex, episodeIndex, finished, episodeId] = JSON.parse(mark) as [number, number, boolean, number | undefined];
+    return { seasonIndex, episodeIndex, finished, episodeId };
   }, [mark]);
 }
 
