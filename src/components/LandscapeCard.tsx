@@ -19,7 +19,7 @@ export function resume(p: Progress) {
       type: p.poster.type,
       id: String(p.poster.id),
       title: p.poster.title,
-      ...(p.episode ? { s: String(p.episode.seasonIndex), e: String(p.episode.episodeIndex) } : {}),
+      ...(p.episode ? { s: String(p.episode.seasonIndex), e: String(p.episode.episodeIndex), ep: String(p.episode.episodeId) } : {}),
     },
   });
 }
