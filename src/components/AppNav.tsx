@@ -78,6 +78,8 @@ export function TopNav() {
   const { gutter, maxContent } = useLayout();
   const isActive = useActive();
   const [q, setQ] = useState('');
+  // The field draws no outline of its own, so keyboard focus shows on its border.
+  const [focused, setFocused] = useState(false);
   const main = NAV.filter((i) => i.path !== '/search');
   return (
     <View
@@ -132,7 +134,7 @@ export function TopNav() {
             borderRadius: 14,
             backgroundColor: colors.surface,
             borderWidth: 1,
-            borderColor: colors.line,
+            borderColor: focused ? colors.accent : colors.line,
             flexDirection: 'row',
             alignItems: 'center',
             paddingHorizontal: 14,
@@ -148,6 +150,8 @@ export function TopNav() {
             accessibilityLabel="جستجوی فیلم و سریال"
             returnKeyType="search"
             onSubmitEditing={() => router.navigate(searchRoute(q))}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             style={{ flex: 1, color: colors.text, fontFamily: 'Arad-Regular', fontSize: 14, textAlign: 'right', outlineStyle: 'none' } as object}
           />
         </View>
