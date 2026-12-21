@@ -15,7 +15,16 @@ export class ApiError extends Error {
   }
 }
 
-type Opts = { base?: string; key?: string; fetchImpl?: typeof fetch; timeoutMs?: number; reportNetworkFailure?: boolean };
+type Opts = {
+  base?: string;
+  key?: string;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+  reportNetworkFailure?: boolean;
+  signal?: AbortSignal;
+};
+
+const abortError = () => Object.assign(new Error('aborted'), { name: 'AbortError' });
 
 /**
  * Builds an upstream path. The upstream puts the key in the path (and is inconsistent about
@@ -41,14 +50,18 @@ export function setNetworkFailureHandler(handler: (() => void) | null) {
 }
 
 export async function fetchJson(url: string, opts: Opts & { headers?: Record<string, string> } = {}): Promise<unknown> {
+  if (opts.signal?.aborted) throw abortError();
   const f = opts.fetchImpl ?? fetch;
   const ctrl = new AbortController();
+  const onAbort = () => ctrl.abort();
+  opts.signal?.addEventListener('abort', onAbort, { once: true });
   const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? config.timeoutMs);
   try {
     let res: Response;
     try {
       res = await f(url, { signal: ctrl.signal, headers: { Accept: 'application/json', ...opts.headers } });
     } catch (e) {
+      if (opts.signal?.aborted) throw abortError();
       if (opts.reportNetworkFailure !== false) onNetworkFailure?.();
       if ((e as Error)?.name === 'AbortError') throw new ApiError('timeout');
       throw new ApiError((e as Error)?.message ?? 'network');
@@ -57,6 +70,7 @@ export async function fetchJson(url: string, opts: Opts & { headers?: Record<str
     try {
       return await res.json();
     } catch (e) {
+      if (opts.signal?.aborted) throw abortError();
       // The body stalled past the timeout, or it is not JSON: only the first says anything about the network.
       if ((e as Error)?.name === 'AbortError') {
         if (opts.reportNetworkFailure !== false) onNetworkFailure?.();
@@ -66,6 +80,7 @@ export async function fetchJson(url: string, opts: Opts & { headers?: Record<str
     }
   } finally {
     clearTimeout(timer);
+    opts.signal?.removeEventListener('abort', onAbort);
   }
 }
 
@@ -84,6 +99,7 @@ const isSearch = (json: unknown) => Array.isArray(json) || Array.isArray((json a
  * a server can also say "200" to an error message, which would show as an empty catalogue.
  */
 async function read(segments: (string | number)[], valid: (json: unknown) => boolean, o: Read = {}): Promise<{ json: unknown; own: boolean }> {
+  if (o.signal?.aborted) throw abortError();
   if (o.base !== undefined || o.key !== undefined) return { json: await fetchJson(buildUrl(segments, o), o), own: !!o.key };
   const servers = rotation.order();
   for (const [i, server] of servers.entries()) {
@@ -98,6 +114,7 @@ async function read(segments: (string | number)[], valid: (json: unknown) => boo
       rotation.worked(server);
       return { json, own: server.key !== '' };
     } catch (error) {
+      if (o.signal?.aborted) throw error;
       // A route it does not know says nothing about the rest of the server.
       if ((error as ApiError).status !== 404) rotation.failed(server);
       if (last) throw error;
