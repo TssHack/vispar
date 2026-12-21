@@ -72,4 +72,36 @@ describe('checkNewEpisodes', () => {
     expect(await checkNewEpisodes(true)).toBe(1);
     expect(app.notify).toHaveBeenCalledWith(expect.objectContaining({ url: '/series/500', body: expect.stringContaining('۳') }));
   });
+
+  it('announces a new episode once when two checks overlap, and still runs a forced one', async () => {
+    const { libraryStore } = await import('@/library/store');
+    const { checkNewEpisodes } = await import('@/notifications/watcher');
+    libraryStore.set({ favorites: [{ poster: poster(700), addedAt: 2000 }], progress: {} });
+    app.seasons.mockReset();
+    app.seasons.mockImplementation(async () => seasons(1));
+    await checkNewEpisodes(true);
+    app.notify.mockClear();
+    let total = 2;
+    const waiting: (() => void)[] = [];
+    app.seasons.mockImplementation(() => new Promise((done) => waiting.push(() => done(seasons(total)))));
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const answer = async () => {
+      await tick();
+      waiting.shift()?.();
+    };
+
+    // Two forced checks at once: the second waits, then finds nothing newer.
+    const both = Promise.all([checkNewEpisodes(true), checkNewEpisodes(true)]);
+    await answer();
+    await answer();
+    expect(await both).toEqual([1, 0]);
+    expect(app.notify).toHaveBeenCalledTimes(1);
+
+    // A timer check that stops early does not swallow the forced one behind it.
+    total = 3;
+    const pair = Promise.all([checkNewEpisodes(), checkNewEpisodes(true)]);
+    await answer();
+    expect(await pair).toEqual([0, 1]);
+    expect(app.notify).toHaveBeenCalledTimes(2);
+  });
 });
