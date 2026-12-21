@@ -19,9 +19,13 @@ export class VlcSession {
   private target = 0;
   private running = false;
   private rejected = false;
+  /** Android HLS: hold every seek until the clock passes SETTLED_MS, not only the start position. */
+  private deferSeek: boolean;
+  private clock = 0;
 
   constructor(private player: Decoder, private native: Native, start: Start) {
     this.preview = start.paused;
+    this.deferSeek = start.deferSeek;
     this.pendingSeek = start.deferSeek ? start.time : 0;
   }
 
@@ -40,8 +44,10 @@ export class VlcSession {
 
   seek(seconds: number) {
     this.target = seconds;
-    this.pendingSeek = this.running ? 0 : seconds;
-    if (this.running) this.native.seek(seconds);
+    // A resume or a tap on the seek bar right after the start is as early as the start position.
+    const now = this.running && !(this.deferSeek && this.clock < SETTLED_MS);
+    this.pendingSeek = now ? 0 : seconds;
+    if (now) this.native.seek(seconds);
   }
 
   playing() {
@@ -61,6 +67,7 @@ export class VlcSession {
   }
 
   time(ms: number) {
+    this.clock = ms;
     if (this.pendingSeek > 0) {
       if (ms < SETTLED_MS) return;
       this.running = true;
@@ -83,6 +90,8 @@ export class VlcSession {
   stopped() {
     this.running = false;
     this.rejected = false;
+    // A replay opens the input again from the start.
+    this.clock = 0;
     const { player } = this;
     if (player.duration && player.currentTime >= player.duration - 2) player.finish();
     else if (player.playing) player.setStatus('error', 'Playback stopped early');
