@@ -557,7 +557,7 @@ export default function Settings() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: phone ? insets.top + 14 : 14, paddingHorizontal: gutter, paddingBottom: 48, gap: 24, width: '100%', maxWidth: cols === 3 ? undefined : cols === 2 ? 1200 : 760, alignSelf: isWide || isTV ? 'center' : undefined }}
+      contentContainerStyle={{ paddingTop: phone ? insets.top + 14 : 14, paddingHorizontal: gutter, paddingBottom: 48, gap: 24, width: '100%', maxWidth: cols === 3 ? undefined : cols === 2 ? 1200 : 760, alignSelf: 'center' }}
     >
       <Text size={isTV ? 30 : 26} weight={800} accessibilityRole="header">
         تنظیمات
