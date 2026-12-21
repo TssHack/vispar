@@ -4,6 +4,8 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-12-21
+
 ### Changed
 
 - **Expo SDK 58.1 patch set and React Native 0.88.2** ([#241](https://github.com/TssHack/vispar/pull/241)).
