@@ -15,8 +15,9 @@ appId: com.fazli.vispar
 - takeScreenshot: 02-player-error
 # A toast raised inside the player.
 - tapOn: "کپی جزئیات خطا"
-- takeScreenshot: 03-toast
+# Looked for before the screenshot: the toast stays for 2.6 seconds, and a screenshot can take longer.
 - assertVisible: "جزئیات خطا کپی شد"
+- takeScreenshot: 03-toast
 - waitForAnimationToEnd:
     timeout: 5000
 - tapOn: "پخش با پلیر دیگر"

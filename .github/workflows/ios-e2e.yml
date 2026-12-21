@@ -74,6 +74,16 @@ jobs:
               || { echo "AFTER $f: failed"; status=1; }
           done
           exit $status
+      # #94: iOS in dark mode, the app in its light theme.
+      - name: Status bar in the light theme (must pass)
+        if: ${{ !cancelled() && hashFiles('apps/after/Vispar.app/Info.plist') != '' }}
+        run: |
+          xcrun simctl ui "$UDID" appearance dark
+          maestro --device "$UDID" test e2e/ios/light-theme.yaml --test-output-dir shots/after/light-theme \
+            || maestro --device "$UDID" test e2e/ios/light-theme.yaml --test-output-dir shots/after/light-theme-retry
+          xcrun simctl io "$UDID" screenshot shots/after/status-bar.png
+          sips -s format bmp shots/after/status-bar.png --out status-bar.bmp
+          node e2e/ios/status-bar.cjs status-bar.bmp
       - if: always()
         uses: actions/upload-artifact@v7
         with:

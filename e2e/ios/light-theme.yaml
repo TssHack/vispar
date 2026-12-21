@@ -1,0 +1,18 @@
+# #94: with iOS in dark mode and the app set to its light theme, the status bar must be dark.
+# The workflow puts the Simulator in dark mode first and checks the status bar's pixels afterwards.
+appId: com.fazli.vispar
+---
+- runFlow: start.yaml
+- openLink: "vispar://settings"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "تم برنامه"
+    timeout: 30000
+- tapOn: "روشن"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 05-light-theme
