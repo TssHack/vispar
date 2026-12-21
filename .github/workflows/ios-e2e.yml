@@ -15,8 +15,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 90
     env:
-      # The XCTest driver sometimes takes minutes to start on a cold runner.
-      MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
+      # The XCTest driver can take more than four minutes to start right after the build.
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '600000'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -74,16 +74,21 @@ jobs:
               || { echo "AFTER $f: failed"; status=1; }
           done
           exit $status
-      # #94: iOS in dark mode, the app in its light theme.
-      - name: Status bar in the light theme (must pass)
+      # #94: with iOS in dark mode, the status bar must follow the app's light theme, and its dark one.
+      - name: Status bar follows the app's theme (must pass)
         if: ${{ !cancelled() && hashFiles('apps/after/Vispar.app/Info.plist') != '' }}
         run: |
           xcrun simctl ui "$UDID" appearance dark
           maestro --device "$UDID" test e2e/ios/light-theme.yaml --test-output-dir shots/after/light-theme \
             || maestro --device "$UDID" test e2e/ios/light-theme.yaml --test-output-dir shots/after/light-theme-retry
-          xcrun simctl io "$UDID" screenshot shots/after/status-bar.png
-          sips -s format bmp shots/after/status-bar.png --out status-bar.bmp
-          node e2e/ios/status-bar.cjs status-bar.bmp
+          status=0
+          for shot in 05-light-theme:light 06-player-light-theme:dark 07-dark-theme:dark; do
+            # The last one: a retry writes its own folder.
+            png=$(find shots/after/light-theme* -name "${shot%%:*}.png" | sort | tail -1)
+            sips -s format bmp "$png" --out status-bar.bmp >/dev/null
+            node e2e/ios/status-bar.cjs status-bar.bmp "${shot##*:}" || status=1
+          done
+          exit $status
       - if: always()
         uses: actions/upload-artifact@v7
         with:

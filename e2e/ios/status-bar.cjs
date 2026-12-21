@@ -1,5 +1,5 @@
-// Usage: node e2e/ios/status-bar.cjs <screenshot.bmp>
-// Fails unless the status bar strip is light with dark text on it (#94). The workflow converts the
+// Usage: node e2e/ios/status-bar.cjs <screenshot.bmp> <light|dark>
+// Fails unless the page behind the status bar has that theme and its text stands out from it (#94). The workflow converts the
 // Simulator's screenshot to BMP with sips, so no image library is needed.
 const { readFileSync } = require('node:fs');
 
@@ -27,20 +27,23 @@ function topRows(bmp, rows) {
   return out;
 }
 
-function check(bmp) {
+function check(bmp, theme) {
   const values = topRows(bmp, STRIP).sort((a, b) => a - b);
   const background = values[Math.floor(values.length / 2)];
-  const dark = values.filter((v) => v < 90).length;
-  return { background: Math.round(background), dark, ok: background > 200 && dark >= 50 };
+  const text = values.filter((v) => (theme === 'light' ? v < 90 : v > 165)).length;
+  const page = theme === 'light' ? background > 200 : background < 55;
+  return { background: Math.round(background), text, ok: page && text >= 50 };
 }
 
 module.exports = { check };
 
 if (require.main === module) {
-  const result = check(readFileSync(process.argv[2]));
-  console.log(`status bar: background ${result.background}, ${result.dark} dark pixels`);
+  const [file, theme] = process.argv.slice(2);
+  if (theme !== 'light' && theme !== 'dark') throw new Error('the second argument must be light or dark');
+  const result = check(readFileSync(file), theme);
+  console.log(`status bar, ${theme} theme: background ${result.background}, ${result.text} text pixels`);
   if (!result.ok) {
-    console.error('The status bar is not dark text on a light page.');
+    console.error(`The status bar cannot be read on the ${theme} theme.`);
     process.exit(1);
   }
 }
