@@ -30,8 +30,6 @@ import {
   shouldTriggerBootUpdateCheck,
 } from '@/update/boot';
 import { UpdateProvider, useUpdates } from '@/update/UpdateProvider';
-import { getSettings } from '@/settings/store';
-import { yaldaPhase } from '@/yalda/date';
 import { OtaBanner, UpdateSheet } from '@/update/UpdateSheet';
 
 /** Replaces the app when any route throws while rendering, instead of leaving a blank screen. */
@@ -44,8 +42,6 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 const startedAt = Date.now();
 /** The boot screen shows for at least this long after launch (so it doesn't flash)… */
 const BOOT_MIN_MS = 2000;
-/** On the days of Yalda, long enough to read the greeting. */
-const YALDA_BOOT_MIN_MS = 5200;
 /** …and, once it can be drawn (fonts loaded), for at least this long. */
 const BOOT_MIN_VISIBLE_MS = 600;
 registerPwa();
@@ -101,8 +97,7 @@ function Shell() {
     SplashScreen.hideAsync().catch(() => {});
     // Previously a flat 2 s from this point, added on top of however long the fonts took. On a slow
     // connection that was 2 s of extra waiting after everything was ready.
-    const least = yaldaPhase(new Date()) !== 'off' && getSettings().yaldaMood ? YALDA_BOOT_MIN_MS : BOOT_MIN_MS;
-    const wait = Math.max(least - (Date.now() - startedAt), BOOT_MIN_VISIBLE_MS);
+    const wait = Math.max(BOOT_MIN_MS - (Date.now() - startedAt), BOOT_MIN_VISIBLE_MS);
     const tMin = setTimeout(() => setMinShown(true), wait);
     const cap = Math.max(BOOT_UPDATE_WAIT_MS - (Date.now() - startedAt), wait);
     const tCap = setTimeout(() => setUpdateWaitDone(true), cap);

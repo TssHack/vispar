@@ -5,9 +5,6 @@ import { Appearance, Platform, useColorScheme } from 'react-native';
 
 import { setDigitStyle } from '@/lib/format';
 import { settingsStore } from '@/settings/store';
-import type { YaldaPhase } from '@/yalda/date';
-import { withYalda } from '@/yalda/theme';
-import { useYaldaPhase } from '@/yalda/usePhase';
 
 import { accents, iosColorScheme, palettes, withAccent, type Palette, type ThemeName, type ThemePreference } from './tokens';
 import { applyWebScrollbars } from './scrollbar';
@@ -24,10 +21,6 @@ type ThemeContextValue = {
   ready: boolean;
   /** Changes when the digit style changes, so memoized text re-renders. */
   digits: string;
-  /** The Yalda phase to show: 'off' outside those days, or when the viewer turned it off. */
-  yalda: YaldaPhase;
-  /** True on the days around Yalda, whatever the viewer chose. */
-  yaldaDays: boolean;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -58,18 +51,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const accentName = settingsStore.use((st) => st.accent);
   const digits = settingsStore.use((st) => st.digits);
-  const yaldaMood = settingsStore.use((st) => st.yaldaMood);
-  const phase = useYaldaPhase();
-  const yaldaDays = phase !== 'off';
-  const yalda = yaldaMood ? phase : 'off';
   setDigitStyle(digits);
 
   const name = resolveTheme(preference, system);
-  const festive = yalda !== 'off';
-  const colors = useMemo(() => {
-    const own = withAccent(palettes[name], name, accents[accentName] ?? accents.amber);
-    return festive ? withYalda(own, name) : own;
-  }, [name, accentName, festive]);
+  const colors = useMemo(() => withAccent(palettes[name], name, accents[accentName] ?? accents.amber), [name, accentName]);
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});
@@ -96,8 +81,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [preference, ready]);
 
   const value = useMemo(
-    () => ({ preference, setPreference, name, colors, ready, digits, yalda, yaldaDays }),
-    [preference, setPreference, name, colors, ready, digits, yalda, yaldaDays],
+    () => ({ preference, setPreference, name, colors, ready, digits }),
+    [preference, setPreference, name, colors, ready, digits],
   );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

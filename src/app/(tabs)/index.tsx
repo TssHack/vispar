@@ -21,9 +21,6 @@ import { continueWatching, useFavorites, useProgressMap } from '@/library/store'
 import { settingsStore } from '@/settings/store';
 import { useTheme } from '@/theme/ThemeProvider';
 import { isDesktopApp } from '@/update/target';
-import { YaldaBanner } from '@/yalda/Banner';
-import { familyPicks } from '@/yalda/family';
-import { YaldaSnow } from '@/yalda/Snow';
 
 function HeaderButton({ icon, label, onPress }: { icon: 'search' | 'settings'; label: string; onPress: () => void }) {
   const { colors } = useTheme();
@@ -41,7 +38,7 @@ function HeaderButton({ icon, label, onPress }: { icon: 'search' | 'settings'; l
 }
 
 export default function Home() {
-  const { colors, yalda } = useTheme();
+  const { colors } = useTheme();
   usePageMeta({ title: 'تماشای فیلم و سریال با زیرنویس فارسی', description: 'ویسپار؛ تماشای فیلم و سریال با زیرنویس فارسی و دوبله روی موبایل، تلویزیون و کامپیوتر.', path: '/' });
   const { isTV, isWide, isWeb, gutter, bp, maxContent } = useLayout();
   const genreDrag = useDragScroll();
@@ -67,7 +64,6 @@ export default function Home() {
     () => genres.slice(0, 3).map((g) => ({ g, items: both.filter((p) => p.genres.some((x) => x.title === g)).slice(0, 20) })).filter((r) => r.items.length >= 4),
     [genres, both],
   );
-  const family = useMemo(() => (yalda === 'off' ? [] : familyPicks(both)), [both, yalda]);
   const phone = bp === 'phone' || bp === 'tablet';
 
   return (
@@ -93,9 +89,6 @@ export default function Home() {
               ))}
             </ScrollView>
           ) : null}
-
-          <YaldaBanner />
-          {family.length >= 4 ? <Rail title="شب یلدا، دور هم" subtitle="انیمیشن و خانوادگی، از میان تازه‌ها" items={family} showType steady /> : null}
 
           {sections.continueWatching ? <ContinueRail title="ادامه‌ی تماشا" items={cont} seeAll="/library" /> : null}
           {sections.myList && myList.length ? <Rail title="لیست من" items={myList} seeAll="/library" showType /> : null}
@@ -132,7 +125,6 @@ export default function Home() {
         {/* The footer is the website's: download links and install prompts mean nothing inside the installed desktop app. */}
         {isWeb && isWide && !isDesktopApp ? <Footer /> : null}
       </ScrollView>
-      <YaldaSnow />
     </View>
   );
 }

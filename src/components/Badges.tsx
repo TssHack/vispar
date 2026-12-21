@@ -52,8 +52,7 @@ export function ScorePill({ score }: { score: number }) {
 }
 
 export function Tag({ label, tone = 'accent' }: { label: string; tone?: 'accent' | 'neutral' }) {
-  const { colors, yalda } = useTheme();
-  const festive = yalda !== 'off';
+  const { colors } = useTheme();
   return (
     <View
       style={{
@@ -61,10 +60,10 @@ export function Tag({ label, tone = 'accent' }: { label: string; tone?: 'accent'
         paddingHorizontal: 10,
         paddingVertical: 3,
         borderRadius: radius.pill,
-        backgroundColor: tone !== 'accent' ? 'rgba(255,255,255,0.12)' : festive ? 'rgba(124,16,48,0.82)' : 'rgba(242,181,68,0.18)',
+        backgroundColor: tone === 'accent' ? 'rgba(242,181,68,0.18)' : 'rgba(255,255,255,0.12)',
       }}
     >
-      <Text size={12} weight={700} color={tone !== 'accent' ? '#F4F1EA' : festive ? '#FFD3DA' : colors.accent} line={1.5}>
+      <Text size={12} weight={700} color={tone === 'accent' ? colors.accent : '#F4F1EA'} line={1.5}>
         {label}
       </Text>
     </View>

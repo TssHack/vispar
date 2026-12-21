@@ -4,6 +4,14 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Added
+
+- **Search finds titles written another way**: other spacing, hyphens, punctuation or Arabic letters ([#258](https://github.com/TssHack/vispar/pull/258)).
+
+### Removed
+
+- **The Yalda theme, greeting and snow**, now that Yalda is over. The start screen is as short as before.
+
 ## [2.7.1] - 2026-12-21
 
 ### Changed

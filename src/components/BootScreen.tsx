@@ -12,12 +12,6 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { alertBar } from '@/theme/tokens';
 import { getBootSteps, type BootStepState } from '@/update/boot';
 import { useUpdates } from '@/update/UpdateProvider';
-import { Falling } from '@/yalda/Falling';
-import { SeedBurst, SplashGreeting } from '@/yalda/Greeting';
-import { Ornaments } from '@/yalda/Ornaments';
-import { particles } from '@/yalda/particles';
-import { useStill } from '@/yalda/useStill';
-import { GREETING } from '@/yalda/text';
 
 import { Button } from './Button';
 import { Focusable } from './Focusable';
@@ -25,7 +19,6 @@ import { Icon } from './Icon';
 import { Text } from './Text';
 
 const native = Platform.OS !== 'web';
-const YALDA_SKY = [...particles('snow', Platform.isTV ? 10 : 20), ...particles('seed', Platform.isTV ? 5 : 9), ...particles('pomegranate', 3)];
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const V_LENGTH = 106;
 
@@ -98,10 +91,9 @@ function StepRow({ label, state, highlight }: { label: string; state: BootStepSt
  * / server-down page with update notifications (when available), Retry and "continue offline".
  */
 export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<NetStatus, 'online'>; onRetry: () => void; onContinue: () => void }) {
-  const { colors, name, yalda } = useTheme();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
-  const still = useStill();
   const phase = usePhase();
   const up = useUpdates();
   const failed = status !== 'checking';
@@ -133,8 +125,7 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
   const dash = draw.interpolate({ inputRange: [0, 1], outputRange: [V_LENGTH, 0] });
   const gx = drift.interpolate({ inputRange: [0, 1], outputRange: [-40, 40] });
   const gy = drift.interpolate({ inputRange: [0, 1], outputRange: [20, -20] });
-  const festive = yalda !== 'off';
-  const tint = failed ? colors.danger : festive ? '#E8385C' : '#F2B544';
+  const tint = failed ? colors.danger : '#F2B544';
   const risen = { opacity: rise, transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] };
   const err = failed ? ERR[status as 'offline' | 'server'] : null;
 
@@ -158,17 +149,10 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
           <Glow size={560} color={tint} opacity={0.22} />
         </View>
         <View style={{ position: 'absolute', bottom: '-12%', left: '-22%' }}>
-          <Glow size={520} color={failed ? '#FF6B6B' : festive ? '#9C0F35' : '#DB8520'} opacity={0.16} />
+          <Glow size={520} color={failed ? '#FF6B6B' : '#DB8520'} opacity={0.16} />
         </View>
         <Glow size={380} color={tint} opacity={0.2} />
       </Animated.View>
-
-      {festive && !failed ? (
-        <>
-          {still ? null : <Falling pieces={YALDA_SKY} snow={name === 'dark' ? '#F4F1FF' : '#A9B8D4'} />}
-          <Ornaments />
-        </>
-      ) : null}
 
       <ScrollView
         style={{ flex: 1 }}
@@ -190,7 +174,6 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
             </Animated.View>
           ) : (
             <>
-              {festive ? <SeedBurst /> : null}
               <Svg width={150} height={150} viewBox="0 0 100 100" style={{ position: 'absolute' }}>
                 <Defs>
                   <RadialGradient id="vg" cx="50" cy="50" r="60" gradientUnits="userSpaceOnUse">
@@ -352,10 +335,9 @@ export function BootScreen({ status, onRetry, onContinue }: { status: Exclude<Ne
               <Text size={44} weight={800} align="center" line={1.2} accessibilityRole="header">
                 ویسپار
               </Text>
-              <Text size={festive ? 18 : 14} weight={festive ? 700 : 400} color={festive ? 'accentText' : 'text2'} align="center">
-                {yalda === 'off' ? 'فیلم و سریال، هر جا و هر دستگاه' : GREETING[yalda].title}
+              <Text size={14} color="text2" align="center">
+                فیلم و سریال، هر جا و هر دستگاه
               </Text>
-              {yalda !== 'off' ? <SplashGreeting phase={yalda} /> : null}
               <View style={{ gap: 10, marginTop: 28 }}>
                 {steps.map((step) => (
                   <StepRow key={step.id} label={step.label} state={step.state} highlight={step.highlight} />
