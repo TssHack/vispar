@@ -84,6 +84,17 @@ describe('network failure reporting', () => {
     expect(calls).toBe(2);
     expect(await fetchJsonForNet('http://x/a', { fetchImpl: ok as typeof fetch })).toEqual([]);
     expect(calls).toBe(2);
+    // Caller-initiated cancellation (e.g. a superseded search query) is neither a timeout nor a network failure.
+    const ac = new AbortController();
+    const pending = fetchJsonForNet('http://x/a', {
+      signal: ac.signal,
+      fetchImpl: ((_u: string, init: RequestInit) =>
+        new Promise((_r, rej) => init.signal!.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' }))))) as unknown as typeof fetch,
+    });
+    ac.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(fetchJsonForNet('http://x/a', { signal: ac.signal, fetchImpl: ok as typeof fetch })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(calls).toBe(2);
     setNetworkFailureHandler(null);
   });
 

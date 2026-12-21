@@ -7,6 +7,7 @@ vi.mock('@/config', () => ({ config: { endpoints: [{ base: 'https://own.test/api
 import { createRotation, endpointsFor } from '@/api/endpoints';
 import { playablePosters, playableSeasons } from '@/api/playable';
 import type { Poster, Season } from '@/api/types';
+import { FALLBACK_TIMEOUT_MS, searchCatalog } from '@/search/query';
 
 describe('which catalogue servers a build uses', () => {
   it('puts its own server first and keeps the public one in reserve', () => {
@@ -148,6 +149,59 @@ describe('reading the catalogue', () => {
     const list = () => Response.json([film(1), { ...film(2), sources: [] }, { ...film(3), title: 'نسخه جدید' }]);
     expect((await api.movies(0, { fetchImpl: serve(list, refuse) })).map((p) => p.id)).toEqual([1]);
     expect((await api.movies(1, { fetchImpl: serve(refuse, list) })).map((p) => p.id)).toEqual([1, 2, 3]);
+  });
+
+  it('does not rest the main server when an optional fallback search returns 500', async () => {
+    const failure = vi.fn();
+    client.setNetworkFailureHandler(failure);
+    const f = vi.fn(async (url: string) => {
+      if (url.startsWith(OWN.base)) {
+        if (url.includes('/search/hit%20man/')) return Response.json({ posters: [{ ...film(1), title: 'Hit Man' }] });
+        if (url.includes('/search/')) return new Response('boom', { status: 500 });
+        return Response.json([film(9)]);
+      }
+      return Response.json({ posters: [] });
+    }) as unknown as typeof fetch & { mock: { calls: [string][] } };
+
+    const found = await searchCatalog('hit man', { fetch: (term, opts) => api.search(term, { ...opts, fetchImpl: f }) });
+    expect(found.map((p) => p.title)).toEqual(['Hit Man']);
+
+    const callsBeforeMovies = f.mock.calls.length;
+    expect((await api.movies(0, { fetchImpl: f })).map((p) => p.id)).toEqual([9]);
+    // The very next ordinary catalogue request still starts on the main server.
+    expect(new URL(f.mock.calls[callsBeforeMovies]![0]).host).toBe('own.test');
+    expect(failure).not.toHaveBeenCalled();
+  });
+
+  it('bounds a hanging fallback search and keeps the main server active for later requests', async () => {
+    vi.useFakeTimers();
+    try {
+      const failure = vi.fn();
+      client.setNetworkFailureHandler(failure);
+      const hang = (init?: RequestInit) =>
+        new Promise<Response>((_, reject) =>
+          init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))),
+        );
+      const f = vi.fn((url: string, init?: RequestInit) => {
+        if (url.startsWith(OWN.base)) {
+          if (url.includes('/search/hit%20man/')) return Promise.resolve(Response.json({ posters: [{ ...film(1), title: 'Hit Man' }] }));
+          if (url.includes('/search/')) return hang(init);
+          return Promise.resolve(Response.json([film(7)]));
+        }
+        return Promise.resolve(Response.json({ posters: [] }));
+      }) as unknown as typeof fetch & { mock: { calls: [string][] } };
+
+      const wait = searchCatalog('hit man', { fetch: (term, opts) => api.search(term, { ...opts, fetchImpl: f }) });
+      await vi.advanceTimersByTimeAsync(FALLBACK_TIMEOUT_MS);
+      expect((await wait).map((p) => p.title)).toEqual(['Hit Man']);
+
+      const callsBeforeMovies = f.mock.calls.length;
+      expect((await api.movies(0, { fetchImpl: f })).map((p) => p.id)).toEqual([7]);
+      expect(new URL(f.mock.calls[callsBeforeMovies]![0]).host).toBe('own.test');
+      expect(failure).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
