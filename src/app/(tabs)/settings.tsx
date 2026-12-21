@@ -60,8 +60,15 @@ async function restoreBackup() {
   const parsed = parseBackup(text);
   if (!parsed.ok) return toast(BACKUP_ERRORS[parsed.reason], 'alert');
   const merged = mergeLibrary(libraryStore.get(), parsed.library);
-  if (!merged.addedFavorites && !merged.addedProgress) return toast('همه‌ی موارد از قبل وجود دارند', 'check');
-  const ok = await confirm('بازیابی پشتیبان', `${faNum(merged.addedFavorites)} مورد لیست و ${faNum(merged.addedProgress)} مورد تاریخچه اضافه می‌شود. موارد فعلی حفظ می‌شوند.`, 'بازیابی');
+  const { addedFavorites, addedProgress, updatedProgress } = merged;
+  if (!addedFavorites && !addedProgress && !updatedProgress) return toast('همه‌ی موارد از قبل وجود دارند', 'check');
+  // Positions saved later on the other device replace older ones here; nothing newer is lowered.
+  const updates = updatedProgress ? ` جای تماشای ${faNum(updatedProgress)} مورد هم به نسخه‌ی تازه‌تر می‌رود.` : '';
+  const ok = await confirm(
+    'بازیابی پشتیبان',
+    `${faNum(addedFavorites)} مورد لیست و ${faNum(addedProgress)} مورد تاریخچه اضافه می‌شود.${updates} موارد فعلی حفظ می‌شوند.`,
+    'بازیابی',
+  );
   if (!ok) return;
   libraryStore.set((l) => mergeLibrary(l, parsed.library).library);
   toast('بازیابی شد', 'check');
