@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { removeProgress, type Progress } from '@/library/store';
 import { faClock, faNum } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
+import { tapSlop } from '@/theme/tokens';
 
 import { Art } from './Art';
 import { Focusable } from './Focusable';
@@ -69,6 +70,7 @@ export const ContinueCard = memo(function ContinueCard({ item, width, removable 
           onPress={() => removeProgress(item.key)}
           accessibilityRole="button"
           accessibilityLabel={`حذف ${item.poster.title} از ادامه‌ی تماشا`}
+          hitSlop={tapSlop(32, 32)}
           ringRadius={12}
           style={{ position: 'absolute', bottom: 2, left: 0, width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}
         >

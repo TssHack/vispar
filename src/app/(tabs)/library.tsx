@@ -20,6 +20,7 @@ import { clearFavorites, clearHistory, continueWatching, history, isFinished, re
 import { confirm } from '@/lib/confirm';
 import { faClock, faNum } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
+import { tapSlop } from '@/theme/tokens';
 
 type Tab = 'list' | 'continue' | 'history';
 
@@ -54,7 +55,7 @@ function HistoryRow({ p, width }: { p: Progress; width?: number }) {
           </Text>
         </View>
       </Focusable>
-      <Focusable onPress={() => removeProgress(p.key)} accessibilityRole="button" accessibilityLabel={`حذف ${p.poster.title} از تاریخچه`} ringRadius={12} style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}>
+      <Focusable onPress={() => removeProgress(p.key)} accessibilityRole="button" accessibilityLabel={`حذف ${p.poster.title} از تاریخچه`} hitSlop={tapSlop(40, 40)} ringRadius={12} style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name="close" size={16} color="muted" />
       </Focusable>
     </View>

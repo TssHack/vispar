@@ -12,7 +12,7 @@ import { toggleFavorite, useIsFavorite } from '@/library/store';
 import { genreRoute } from '@/lib/catalogRoutes';
 import { faNum, faScore, faYear, joinMeta } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius } from '@/theme/tokens';
+import { radius, tapSlop } from '@/theme/tokens';
 
 import { TopNav } from './AppNav';
 import { Art } from './Art';
@@ -248,7 +248,7 @@ export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
         </View>
       ) : null}
       {parsed.synopsis.length > 180 ? (
-        <Focusable onPress={() => setExpanded((e) => !e)} accessibilityRole="button" ringRadius={8} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
+        <Focusable onPress={() => setExpanded((e) => !e)} accessibilityRole="button" hitSlop={tapSlop(29)} ringRadius={8} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
           <Text size={13} weight={700} color="accentText">
             {expanded ? 'بستن' : 'بیشتر بخوانید'}
           </Text>
@@ -317,6 +317,8 @@ function GenreChips({ type, genres }: { type: ContentType; genres: string[] }) {
           onPress={() => router.navigate(genreRoute(type, g))}
           accessibilityRole="link"
           accessibilityLabel={`ژانر ${g}`}
+          // Half of the gap between wrapped rows: more would take touches from the row next to it.
+          hitSlop={4}
           ringRadius={999}
           style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: colors.line }}
         >
