@@ -2,7 +2,7 @@
 
 Run **Android builds** and **iOS builds** on the revision to test, with **checks** (or **both**) as the files to build. Leave the release tag empty. A version tag builds only what is released. Once both builds finish, open **Test player builds** in Actions, select the same revision and enter the two numeric run IDs. The workflow downloads the x86_64 APKs and the iOS simulator app from this repository. It also runs the Electron preload against the host's libmpv on macOS and Linux.
 
-- Android and TV start a stream paused, check that no control offers another engine, play, and sample a video region away from the controls: the pixels must change. TV exercises the D-pad.
+- Android and TV start a stream paused, check that no control offers another engine, play, and sample a video region away from the controls: the pixels must change. TV exercises the D-pad, then opens the film list: posters must have a real size and take the focus.
 - Mobile also seeks to the end and replays the title.
 - The iPad test checks for motion, then opens a deliberately unreachable URL and expects the error screen with the external players and no other engine.
 - The iPhone test opens "play with another player" from the error screen while the player holds the phone in landscape, copies the link and expects the player to be there still.

@@ -12,6 +12,7 @@ PACKAGE = 'com.fazli.vispar'
 PLAY = 'پخش'
 REPLAY = 'پخش دوباره'
 TIMELINE = 'نوار پیشرفت'
+FILMS = 'فیلم‌ها'
 
 def adb(*args):
     return subprocess.check_output(['adb', *map(str, args)], timeout=25)
@@ -102,6 +103,40 @@ def replay():
     pause()
     wait(PLAY, timeout=40)
 
+def posters():
+    """Posters of the film list on screen, by their size in dp: neither the side rail nor a button is this large."""
+    dp = int(re.findall(r'\d+', shell('wm', 'density'))[-1]) / 160
+    items = nodes()
+    # The home page has posters too, and never went blank: count only under the title of the list.
+    if not any(label(node) == FILMS for node in items):
+        return []
+    found = []
+    for node in items:
+        x, y, right, bottom = bounds(node)
+        if node.get('focusable') == 'true' and label(node) and 90 <= (right-x)/dp <= 260 and (bottom-y)/dp >= 120:
+            found.append(node)
+    return found
+
+def film_list():
+    """The TV fork once gave every list no height, so the film list was blank (#52)."""
+    print(shell(f"am start -W -a android.intent.action.VIEW -d 'vispar://movies' -n {PACKAGE}/.MainActivity"))
+    deadline = time.monotonic() + 90
+    while len(posters()) < 4:
+        if time.monotonic() > deadline:
+            screen('films')
+            seen = [label(n) for n in nodes() if label(n)]
+            raise AssertionError(f'No posters in the film list. An error or offline text here means the catalogue was out of reach: {seen}')
+        time.sleep(2)
+    screen('films')
+    for _ in range(4):
+        cards = posters()
+        if any(card.get('focused') == 'true' for card in cards):
+            print('Film list:', len(cards), 'posters, one has the focus. Sizes:', sorted({bounds(c)[2]-bounds(c)[0] for c in cards}), flush=True)
+            return
+        shell('input keyevent KEYCODE_DPAD_DOWN')
+        time.sleep(2)
+    raise AssertionError('The remote cannot reach a poster')
+
 tv = os.environ['DEVICE'] == 'tv'
 if not tv:
     shell('wm size 1080x2160')
@@ -128,6 +163,7 @@ try:
         shell('input keyevent KEYCODE_DPAD_UP')
         screen('focused')
         assert any(n.get('focused') == 'true' and label(n) for n in nodes())
+        film_list()
 finally:
     screen('last')
     Path('shots/crash.log').write_bytes(adb('logcat', '-b', 'crash', '-d'))
