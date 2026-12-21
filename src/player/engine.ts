@@ -13,6 +13,8 @@ export type SurfaceProps = {
   startPaused?: boolean;
   startTime?: number;
   muted?: boolean;
+  /** Shift of the subtitles the engine draws itself, in ms; positive shows them later. */
+  subtitleDelayMs?: number;
 };
 export const engineLabel = { system: 'پلیر داخلی', vlc: 'VLC', mpv: 'mpv' };
 
