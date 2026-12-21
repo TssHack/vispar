@@ -202,7 +202,7 @@ export function SideRail() {
               backgroundColor: active ? colors.accentSoft : 'transparent',
             }}
           >
-            <Icon name={item.icon} size={26} color={active ? colors.accent : colors.text2} />
+            <Icon name={item.icon} size={26} color={active ? colors.accentText : colors.text2} />
             <Text size={12} weight={active ? 800 : 600} color={active ? 'accentText' : 'text2'} line={1.3}>
               {item.label}
             </Text>
