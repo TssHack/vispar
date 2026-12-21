@@ -7,6 +7,7 @@ import { Text } from '@/components/Text';
 import { useDragScroll } from '@/hooks/useDragScroll';
 import { faNum } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
+import { tapSlop } from '@/theme/tokens';
 
 import { activeCount, SORT_LABELS, toggleIn, type FilterOptions, type Filters } from './filters';
 
@@ -20,6 +21,8 @@ type Props = {
 };
 
 /** One row: "Filters" button, current sort, then quick genre chips. */
+
+const BAR_SLOP = tapSlop(36);
 export function FilterBar({ value, onChange, onOpen, options, resultCount, searchingMore }: Props) {
   const { colors } = useTheme();
   const drag = useDragScroll();
@@ -31,6 +34,7 @@ export function FilterBar({ value, onChange, onOpen, options, resultCount, searc
           onPress={onOpen}
           accessibilityRole="button"
           accessibilityLabel={n ? `فیلترها، ${faNum(n)} فعال` : 'فیلترها'}
+          hitSlop={BAR_SLOP}
           ringRadius={999}
           style={{
             height: 36,
@@ -53,6 +57,7 @@ export function FilterBar({ value, onChange, onOpen, options, resultCount, searc
           onPress={onOpen}
           accessibilityRole="button"
           accessibilityLabel={`مرتب‌سازی: ${SORT_LABELS[value.sort]}`}
+          hitSlop={BAR_SLOP}
           ringRadius={999}
           style={{ height: 36, paddingHorizontal: 14, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}
         >
