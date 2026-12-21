@@ -12,7 +12,7 @@ appId: com.fazli.vispar
 - extendedWaitUntil:
     visible: "تم برنامه"
     timeout: 30000
-- tapOn: "روشن"
+- tapOn: "تم روشن"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 05-light-theme

@@ -2,7 +2,8 @@
 appId: com.fazli.vispar
 ---
 - runFlow: start.yaml
-- openLink: "vispar://player?url=http%3A%2F%2F127.0.0.1%3A9%2Fnone.mp4&q=720p&title=Test&type=movie&id=36180"
+# No film id: with one, the player leaves this dead link for the film's own links, and the error screen goes away.
+- openLink: "vispar://player?url=http%3A%2F%2F127.0.0.1%3A9%2Fnone.mp4&q=720p&title=Test"
 # iOS asks before opening a custom-scheme link.
 - runFlow:
     when:
