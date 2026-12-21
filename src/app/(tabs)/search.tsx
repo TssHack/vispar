@@ -43,6 +43,8 @@ export default function Search() {
   const items = useMemo(() => (filter === 'all' ? all : all.filter((p) => p.type === filter)), [all, filter]);
   const counts = { all: all.length, movie: all.filter((p) => p.type === 'movie').length, serie: all.filter((p) => p.type === 'serie').length };
   const ready = query.trim().length >= 2;
+  // The field draws no outline of its own, so focus (remote, keyboard) shows on its border.
+  const [focused, setFocused] = useState(false);
 
   const header = (
     <View style={{ gap: 14 }}>
@@ -52,7 +54,7 @@ export default function Search() {
           borderRadius: 16,
           backgroundColor: colors.surface,
           borderWidth: 1.5,
-          borderColor: query ? colors.accent : colors.line,
+          borderColor: focused || query ? colors.accent : colors.line,
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: 14,
@@ -70,6 +72,8 @@ export default function Search() {
           autoFocus={!isTV && !params.q}
           returnKeyType="search"
           onSubmitEditing={() => rememberSearch(query)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           style={{ flex: 1, color: colors.text, fontFamily: 'Arad-Regular', fontSize: 15, textAlign: 'right', outlineStyle: 'none' } as object}
         />
         {query ? (
