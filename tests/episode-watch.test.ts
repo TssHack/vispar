@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { pickSeries } from '@/notifications/episodes';
 
-const app = vi.hoisted(() => ({ seasons: vi.fn(), notify: vi.fn() }));
+const app = vi.hoisted(() => ({ seasons: vi.fn(), notify: vi.fn(), permission: { value: 'granted' } }));
 vi.mock('react-native', () => ({ AppState: {}, Platform: {} }));
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
 vi.mock('@/api/client', () => ({ api: { seasons: app.seasons } }));
 vi.mock('@/settings/store', () => ({ settingsStore: { ready: Promise.resolve(), get: () => ({ notifyEpisodes: true }) } }));
-vi.mock('@/notifications/index', () => ({ notifyLocal: app.notify }));
+vi.mock('@/notifications/index', () => ({ notifyLocal: app.notify, getPermission: async () => app.permission.value }));
 
 describe('pickSeries', () => {
   const activity = new Map(Array.from({ length: 12 }, (_, i) => [i + 1, i + 1]));
@@ -53,5 +53,23 @@ describe('checkNewEpisodes', () => {
     app.seasons.mockImplementation(async (id: number) => seasons(id === 99 ? 4 : 3));
     expect(await checkNewEpisodes(true)).toBe(1);
     expect(app.notify).toHaveBeenCalledWith(expect.objectContaining({ url: '/series/99' }));
+  });
+
+  it('records nothing while the app may not notify, then announces what arrived meanwhile', async () => {
+    const { libraryStore } = await import('@/library/store');
+    const { checkNewEpisodes } = await import('@/notifications/watcher');
+    libraryStore.set({ favorites: [{ poster: poster(500), addedAt: 1000 }], progress: {} });
+    app.notify.mockClear();
+    app.seasons.mockReset();
+    app.seasons.mockImplementation(async () => seasons(2));
+    await checkNewEpisodes(true);
+    app.permission.value = 'default';
+    app.seasons.mockImplementation(async () => seasons(5));
+    app.seasons.mockClear();
+    expect(await checkNewEpisodes(true)).toBe(0);
+    expect(app.seasons).not.toHaveBeenCalled();
+    app.permission.value = 'granted';
+    expect(await checkNewEpisodes(true)).toBe(1);
+    expect(app.notify).toHaveBeenCalledWith(expect.objectContaining({ url: '/series/500', body: expect.stringContaining('۳') }));
   });
 });
