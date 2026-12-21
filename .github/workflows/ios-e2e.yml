@@ -2,7 +2,7 @@ name: iOS simulator checks
 
 # Runs the app on an iPad Simulator (portrait: on a phone the player locks landscape, where
 # Maestro's taps and accessibility snapshot are unreliable) with Maestro (e2e/ios/*.yaml): first the latest released build,
-# for comparison, then this commit's build, which must pass. Screenshots of both are uploaded.
+# for comparison when the release has one, then this commit's build, which must pass. Screenshots of both are uploaded.
 on:
   workflow_dispatch:
   push:
@@ -33,14 +33,19 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build | tail -n 20
           mkdir -p apps/after && cp -R "$(find build/sim/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -1)" apps/after/Vispar.app
+      # Releases carry only installable files, so a release usually has no Simulator build. The
+      # comparison is then skipped; this commit's build is still tested below.
       - name: Latest released build
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)
           echo "released: $TAG"
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p '*ios-simulator.zip' -D apps
-          mkdir -p apps/before && ditto -x -k apps/*ios-simulator.zip apps/before
+          if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p '*ios-simulator.zip' -D apps; then
+            mkdir -p apps/before && ditto -x -k apps/*ios-simulator.zip apps/before
+          else
+            echo "::notice::$TAG has no Simulator build; skipping the comparison with it"
+          fi
       - name: Install Maestro and boot an iPad
         run: |
           curl -fsSL https://get.maestro.mobile.dev | bash
@@ -50,6 +55,7 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
       - name: Latest released build (for comparison; may fail)
+        if: hashFiles('apps/before/Vispar.app/Info.plist') != ''
         continue-on-error: true
         run: |
           xcrun simctl install "$UDID" apps/before/Vispar.app
