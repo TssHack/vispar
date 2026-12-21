@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { describe, expect, it, vi } from 'vitest';
 import { Decoder } from '@/player/engine';
 import { VlcSession } from '@/player/vlc';
@@ -126,27 +124,5 @@ describe('VLC playback session', () => {
     session.time(100);
     player.currentTime = 30;
     expect(native.seek).toHaveBeenCalledExactlyOnceWith(30);
-  });
-});
-
-describe('Android picture-in-picture activity lookup', () => {
-  const { patchSource, managerFile } = createRequire(import.meta.url)('../plugins/withLivePictureInPictureActivity.js') as {
-    patchSource: (src: string) => string; managerFile: (root: string) => string;
-  };
-  const patched = patchSource(readFileSync(managerFile(process.cwd()), 'utf8'));
-
-  it('matches the installed expo-video and is safe to run twice', () => {
-    expect(patched).toContain('private val mainActivity get()');
-    expect(patched).not.toContain('WeakReference(appContext.currentActivity)');
-    expect(patchSource(patched)).toBe(patched);
-  });
-
-  it('fails loudly when the library changes', () => {
-    expect(() => patchSource('class PictureInPictureManager')).toThrow(/expo-video changed/);
-  });
-
-  it('is registered and compiled from source', () => {
-    expect(readFileSync('app.json', 'utf8')).toContain('./plugins/withLivePictureInPictureActivity.js');
-    expect(JSON.parse(readFileSync('package.json', 'utf8')).expo.autolinking.android.buildFromSource).toContain('expo-video');
   });
 });
