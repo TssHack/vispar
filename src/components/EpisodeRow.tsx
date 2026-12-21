@@ -5,6 +5,7 @@ import type { Episode, Poster } from '@/api/types';
 import { isFinished, progressKey, useProgressOf } from '@/library/store';
 import { faNum } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
+import { tapSlop } from '@/theme/tokens';
 
 import { Art } from './Art';
 import { Focusable } from './Focusable';
@@ -71,6 +72,7 @@ export const EpisodeRow = memo(function EpisodeRow({ show, episode: ep, season, 
         onPress={() => onMore(ep, season, i)}
         accessibilityRole="button"
         accessibilityLabel={`کیفیت‌ها و دانلود قسمت ${faNum(i + 1)}`}
+        hitSlop={tapSlop(40, 40)}
         ringRadius={12}
         style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}
       >

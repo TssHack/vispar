@@ -13,6 +13,8 @@ export type SurfaceProps = {
   startPaused?: boolean;
   startTime?: number;
   muted?: boolean;
+  /** Shift of the subtitles the engine draws itself, in ms; positive shows them later. */
+  subtitleDelayMs?: number;
 };
 export const engineLabel = { system: 'پلیر داخلی', vlc: 'VLC', mpv: 'mpv' };
 
@@ -89,7 +91,12 @@ export class Decoder extends EventEmitter<VideoPlayerEvents> {
     if (!track || this.availableSubtitleTracks.includes(track)) this.send('sid', track ? Number(track.id) : -1);
   }
   tracks(audio: Track[], subtitles: Track[]) {
-    const convert = (t: Track) => ({ id: String(t.id), language: t.language || '', label: t.name || t.language || String(t.id) });
+    const convert = (t: Track, index: number) => {
+      // Engines report "und" (ISO 639-2 "undetermined") for a track without a language; the menus
+      // would show it as if it were one.
+      const language = /^und$/i.test(t.language ?? '') ? '' : t.language || '';
+      return { id: String(t.id), language, label: t.name || language || String(index + 1) };
+    };
     const valid = (t: Track) => t.id >= 0;
     this.availableAudioTracks = audio.filter(valid).map(convert);
     this.availableSubtitleTracks = subtitles.filter(valid).map(convert);

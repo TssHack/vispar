@@ -90,6 +90,28 @@ describe('library backup', () => {
     expect(twice.library).toEqual(once);
   });
 
+  it('merge counts newer positions for titles both devices have', () => {
+    const mine = lib({ progress: { 'movie:2': prog(2, 10, 100), 'movie:3': prog(3, 50, 700) } });
+    const theirs = lib({ progress: { 'movie:2': prog(2, 90, 2400), 'movie:3': prog(3, 20, 10) } });
+    const m = mergeLibrary(mine, theirs);
+    expect(m.addedProgress).toBe(0);
+    expect(m.updatedProgress).toBe(1);
+    expect(m.library.progress['movie:2'].position).toBe(2400);
+    expect(m.library.progress['movie:3'].position).toBe(700);
+    expect(mergeLibrary(m.library, theirs).updatedProgress).toBe(0);
+  });
+
+  it('merge does not count entries the cap on history drops', () => {
+    const progress: Library['progress'] = {};
+    for (let i = 0; i < 300; i++) progress[`movie:${i}`] = prog(i, 1000 + i);
+    const old = lib({ progress: { 'movie:900': prog(900, 5), 'movie:901': prog(901, 6) } });
+    const m = mergeLibrary(lib({ progress }), old);
+    expect(m.addedProgress).toBe(0);
+    expect(m.library.progress['movie:900']).toBeUndefined();
+    const newer = mergeLibrary(lib({ progress }), lib({ progress: { 'movie:902': prog(902, 5000) } }));
+    expect(newer.addedProgress).toBe(1);
+  });
+
   it('merge keeps at most 300 progress entries, dropping the oldest', () => {
     const progress: Library['progress'] = {};
     for (let i = 0; i < 310; i++) progress[`movie:${i}`] = prog(i, i);

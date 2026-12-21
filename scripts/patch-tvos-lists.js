@@ -8,7 +8,8 @@
  * every FlatList-based screen (catalogue grids, search, library) rendered blank on TV, while
  * ScrollView screens (home, settings) worked.
  *
- * This hands the list's flex sizing to the wrapper as well. It runs in the TV build right after the
+ * Since 0.88.2-0 the fork does this itself (`tvFocusGuideStyle`); the script then leaves the file
+ * alone. On older forks it hands the list's flex sizing to the wrapper as well. It runs in the TV build right after the
  * fork is installed, and fails loudly if the code it patches has changed, so a fork upgrade cannot
  * silently bring the blank screens back.
  */
@@ -17,10 +18,12 @@ const path = require('node:path');
 
 const MARKER = '/* vispar: TV focus guide takes the list size */';
 const NEEDLE = '<TVFocusGuideView\n            {...trapFocusHorizontal}';
+/** The fork's own fix of the same fault, from 0.88.2-0. */
+const UPSTREAM = 'style={tvFocusGuideStyle(this.props.style)}';
 
-/** Returns the patched source, the same source when already patched, or throws when the shape changed. */
+/** Returns the patched source, the same source when already patched or fixed upstream, or throws when the shape changed. */
 function patchSource(src) {
-  if (src.includes(MARKER)) return src;
+  if (src.includes(MARKER) || src.includes(UPSTREAM)) return src;
   if (!src.includes(NEEDLE)) throw new Error('VirtualizedList.js no longer has the expected TVFocusGuideView block; check #52 against the new fork.');
   return src.replace(
     NEEDLE,
@@ -36,7 +39,7 @@ function listFile(root) {
   return candidates.find((f) => fs.existsSync(f)) ?? null;
 }
 
-module.exports = { patchSource, MARKER };
+module.exports = { patchSource, MARKER, UPSTREAM };
 
 if (require.main === module) {
   const file = listFile(path.join(__dirname, '..'));
@@ -48,6 +51,10 @@ if (require.main === module) {
   if (!/\bStyleSheet\b/.test(src.split('\n').slice(0, 80).join('\n'))) {
     console.error(`${file} does not import StyleSheet; the patch needs it.`);
     process.exit(1);
+  }
+  if (src.includes(UPSTREAM)) {
+    console.log(`${path.relative(process.cwd(), file)} already sizes the TV focus guide; nothing to patch`);
+    process.exit(0);
   }
   fs.writeFileSync(file, patchSource(src));
   console.log(`Patched ${path.relative(process.cwd(), file)}`);

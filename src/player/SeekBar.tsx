@@ -3,6 +3,7 @@ import { findNodeHandle, Platform, Pressable, View, type GestureResponderEvent, 
 
 import { Text } from '@/components/Text';
 import { faClock } from '@/lib/format';
+import { tapSlop } from '@/theme/tokens';
 
 type Props = {
   position: number;
@@ -120,6 +121,7 @@ export function SeekBar({ position, duration, buffered, accent, onSeek, onScrubb
       ) : (
       <View
         {...pointer}
+        hitSlop={tapSlop(28)}
         // Without this the role and the actions below belong to nothing a screen reader can reach.
         accessible
         accessibilityRole="adjustable"

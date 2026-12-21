@@ -16,7 +16,7 @@ import { pickSource } from '@/lib/sources';
 import { getSettings, useSetting } from '@/settings/store';
 import { tvHeroHeight, tvHeroTitleSize } from '@/lib/tvLayout';
 import { useTheme } from '@/theme/ThemeProvider';
-import { cinema, radius } from '@/theme/tokens';
+import { cinema, radius, tapSlop } from '@/theme/tokens';
 
 import { Art } from './Art';
 import { ImdbBadge, Tag } from './Badges';
@@ -154,8 +154,10 @@ export function HeroCarousel({ items: latest, loading, preferredFocus }: { items
               key={`${p.type}-${p.id}`}
               onPress={() => go(i)}
               accessibilityRole="tab"
-              accessibilityState={{ selected: i === index }}
+              aria-selected={i === index}
               accessibilityLabel={`اسلاید ${faNum(i + 1)}: ${p.title}`}
+              // Taller, but no wider than half the gap: the dots sit side by side.
+              hitSlop={{ ...tapSlop(23), left: 3, right: 3 }}
               ringRadius={6}
               style={{ paddingVertical: 8, paddingHorizontal: 2 }}
             >

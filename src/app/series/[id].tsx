@@ -23,10 +23,11 @@ import { useLayout } from '@/hooks/useLayout';
 import { useLastEpisode } from '@/library/store';
 import { faNum } from '@/lib/format';
 import { appPlatform } from '@/lib/platform';
-import { clampSeason, nextUp } from '@/lib/seasons';
+import { clampSeason, locateEpisode, nextUp } from '@/lib/seasons';
 import { pickSource } from '@/lib/sources';
 import { getSettings } from '@/settings/store';
 import { useTheme } from '@/theme/ThemeProvider';
+import { tapSlop } from '@/theme/tokens';
 
 const NO_SEASONS: Season[] = [];
 
@@ -44,12 +45,12 @@ export default function SeriesScreen() {
   // Before any early return: hooks must run in the same order on every render.
   usePageMeta(posterPageMeta(q.data, 'serie'));
   const seasons = useSeasons(q.data ? seriesId : null);
-  const [seasonIdx, setSeasonIdx] = useState(0);
+  /** The season the viewer picked; until then, the one they were watching. */
+  const [seasonIdx, setSeasonIdx] = useState<number | null>(null);
   const [picked, setPicked] = useState<{ episode: Episode; s: number; e: number } | null>(null);
   const last = useLastEpisode(seriesId);
 
-  // Open on the season the user was last watching.
-  useEffect(() => setSeasonIdx(last?.seasonIndex ?? 0), [seriesId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setSeasonIdx(null), [seriesId]);
 
   const show = q.data;
   const list = seasons.data ?? NO_SEASONS;
@@ -74,7 +75,9 @@ export default function SeriesScreen() {
   if (state === 'error') return <DetailError error={q.error} onRetry={() => void q.refetch()} />;
   if (!show) return <NotFound />;
 
-  const shownIdx = clampSeason(seasonIdx, list.length);
+  // The saved episode found again by id: its position moves when the catalogue adds earlier files.
+  const at = last ? locateEpisode(list, last) : null;
+  const shownIdx = clampSeason(seasonIdx ?? at?.s ?? 0, list.length);
   const season = list[shownIdx];
   const totalEpisodes = list.reduce((n, s) => n + s.episodes.length, 0);
   const extraMeta = list.length ? `${faNum(list.length)} فصل · ${faNum(totalEpisodes)} قسمت` : undefined;
@@ -142,7 +145,8 @@ export default function SeriesScreen() {
                       key={s.id || i}
                       onPress={() => setSeasonIdx(i)}
                       accessibilityRole="tab"
-                      accessibilityState={{ selected: active }}
+                      aria-selected={active}
+                      hitSlop={tapSlop(40)}
                       ringRadius={12}
                       style={{ minWidth: 84, height: 40, paddingHorizontal: 14, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? colors.chipActiveBg : 'transparent' }}
                     >
@@ -172,7 +176,7 @@ export default function SeriesScreen() {
                   episode={ep}
                   season={shownIdx}
                   index={i}
-                  current={last?.seasonIndex === shownIdx && last.episodeIndex === i}
+                  current={at?.s === shownIdx && at.e === i}
                   width={epWidth}
                   artWidth={epArtW}
                   onPlay={playEpisode}

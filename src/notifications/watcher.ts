@@ -7,7 +7,7 @@ import { faNum } from '@/lib/format';
 import { createPersistedStore } from '@/lib/persist';
 import { settingsStore } from '@/settings/store';
 
-import { notifyLocal } from '.';
+import { getPermission, notifyLocal } from '.';
 import { countEpisodes, diffEpisodes, pickSeries, withEpisodes, type EpisodeCounts } from './episodes';
 
 type Seen = { movie: number[]; serie: number[]; lastCheck: number; seeded: boolean; episodes: EpisodeCounts; lastEpisodeCheck: number; /** When each series was last looked up, by id. */ episodeChecks: Record<string, number> };
@@ -24,12 +24,33 @@ const titles = (items: Poster[]) =>
     .join('، ');
 
 /**
+ * While the system does not let the app notify, nothing is recorded as seen: the titles and
+ * episodes that arrive meanwhile are still announced once permission is given.
+ */
+const mayNotify = async () => (await getPermission()) === 'granted';
+
+/**
+ * Runs of a check wait for each other. The launch, foreground, timer and Settings triggers can
+ * overlap while a run waits on the network; two runs at once would compare against the same
+ * `seen` and announce the same titles twice. A later run starts after the earlier one has
+ * recorded what it saw, so it only announces what is newer still.
+ */
+function oneAtATime(run: (force: boolean) => Promise<number>): (force?: boolean) => Promise<number> {
+  let last: Promise<unknown> = Promise.resolve();
+  return (force = false) => {
+    const next = last.then(() => run(force));
+    last = next.catch(() => undefined);
+    return next;
+  };
+}
+
+/**
  * Looks at the newest page of movies and series and tells the user about titles it has not seen.
  * The very first run only records what exists, so installing the app never fires a flood.
  */
-export async function checkNewContent(force = false): Promise<number> {
+export const checkNewContent = oneAtATime(async (force) => {
   await Promise.all([seenStore.ready, settingsStore.ready]);
-  if (!settingsStore.get().notifyNewContent) return 0;
+  if (!settingsStore.get().notifyNewContent || !(await mayNotify())) return 0;
   const seen = seenStore.get();
   if (!force && Date.now() - seen.lastCheck < MIN_GAP) return 0;
 
@@ -66,15 +87,15 @@ export async function checkNewContent(force = false): Promise<number> {
     url: lead[0] ? `/${lead[0].type === 'movie' ? 'movie' : 'series'}/${lead[0].id}` : '/',
   });
   return total;
-}
+});
 
 /**
  * Tells the user when a series in "my list" (or one they are watching) gets new episodes.
  * Only a few series are checked each time (see `pickSeries`), and the first look just records the count.
  */
-export async function checkNewEpisodes(force = false): Promise<number> {
+export const checkNewEpisodes = oneAtATime(async (force) => {
   await Promise.all([seenStore.ready, settingsStore.ready, libraryStore.ready]);
-  if (!settingsStore.get().notifyEpisodes) return 0;
+  if (!settingsStore.get().notifyEpisodes || !(await mayNotify())) return 0;
   const seen = seenStore.get();
   if (!force && Date.now() - seen.lastEpisodeCheck < MIN_GAP) return 0;
 
@@ -117,7 +138,7 @@ export async function checkNewEpisodes(force = false): Promise<number> {
     });
   }
   return fresh.length;
-}
+});
 
 let started = false;
 /** Checks at launch, whenever the app returns to the foreground, and every half hour while open. */

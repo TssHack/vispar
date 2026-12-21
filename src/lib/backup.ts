@@ -84,18 +84,27 @@ export function parseBackup(text: string): ParseResult {
 
 const favKey = (p: SavedPoster) => `${p.type}:${p.id}`;
 
-/** Union of both libraries. Never lowers what is already here: the newer progress entry wins per key. */
-export function mergeLibrary(current: Library, incoming: Library): { library: Library; addedFavorites: number; addedProgress: number } {
+/**
+ * Union of both libraries. Never lowers what is already here: the newer progress entry wins per key.
+ * `addedProgress` and `updatedProgress` count only entries that survive the cap on history, so a
+ * restore never promises entries it then drops.
+ */
+export function mergeLibrary(
+  current: Library,
+  incoming: Library,
+): { library: Library; addedFavorites: number; addedProgress: number; updatedProgress: number } {
   const seen = new Set(current.favorites.map((f) => favKey(f.poster)));
   const extra = incoming.favorites.filter((f) => !seen.has(favKey(f.poster)));
   const favorites = [...current.favorites, ...extra].sort((a, b) => b.addedAt - a.addedAt);
 
   const progress: Library['progress'] = { ...current.progress };
-  let addedProgress = 0;
+  const added: string[] = [];
+  const updated: string[] = [];
   for (const [key, p] of Object.entries(incoming.progress)) {
     const mine = progress[key];
-    if (!mine) addedProgress++;
-    if (!mine || p.updatedAt > mine.updatedAt) progress[key] = p;
+    if (mine && p.updatedAt <= mine.updatedAt) continue;
+    (mine ? updated : added).push(key);
+    progress[key] = p;
   }
   const keys = Object.keys(progress);
   if (keys.length > MAX_PROGRESS_ENTRIES) {
@@ -104,5 +113,11 @@ export function mergeLibrary(current: Library, incoming: Library): { library: Li
       .slice(0, keys.length - MAX_PROGRESS_ENTRIES)
       .forEach((k) => delete progress[k]);
   }
-  return { library: { favorites, progress }, addedFavorites: extra.length, addedProgress };
+  const kept = (k: string) => k in progress;
+  return {
+    library: { favorites, progress },
+    addedFavorites: extra.length,
+    addedProgress: added.filter(kept).length,
+    updatedProgress: updated.filter(kept).length,
+  };
 }

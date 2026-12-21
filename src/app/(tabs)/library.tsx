@@ -20,6 +20,7 @@ import { clearFavorites, clearHistory, continueWatching, history, isFinished, re
 import { confirm } from '@/lib/confirm';
 import { faClock, faNum } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
+import { tapSlop } from '@/theme/tokens';
 
 type Tab = 'list' | 'continue' | 'history';
 
@@ -54,7 +55,7 @@ function HistoryRow({ p, width }: { p: Progress; width?: number }) {
           </Text>
         </View>
       </Focusable>
-      <Focusable onPress={() => removeProgress(p.key)} accessibilityRole="button" accessibilityLabel={`حذف ${p.poster.title} از تاریخچه`} ringRadius={12} style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}>
+      <Focusable onPress={() => removeProgress(p.key)} accessibilityRole="button" accessibilityLabel={`حذف ${p.poster.title} از تاریخچه`} hitSlop={tapSlop(40, 40)} ringRadius={12} style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name="close" size={16} color="muted" />
       </Focusable>
     </View>
@@ -91,9 +92,9 @@ export default function Library() {
         کتابخانه
       </Text>
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-        <Chip label={`لیست من · ${faNum(favorites.length)}`} selected={tab === 'list'} onPress={() => setTab('list')} />
-        <Chip label={`ادامه‌ی تماشا · ${faNum(cont.length)}`} selected={tab === 'continue'} onPress={() => setTab('continue')} />
-        <Chip label="تاریخچه" selected={tab === 'history'} onPress={() => setTab('history')} />
+        <Chip label={`لیست من · ${faNum(favorites.length)}`} role="tab" selected={tab === 'list'} onPress={() => setTab('list')} />
+        <Chip label={`ادامه‌ی تماشا · ${faNum(cont.length)}`} role="tab" selected={tab === 'continue'} onPress={() => setTab('continue')} />
+        <Chip label="تاریخچه" role="tab" selected={tab === 'history'} onPress={() => setTab('history')} />
         <View style={{ flex: 1 }} />
         {tab === 'list' && favorites.length ? (
           <Button label="پاک کردن لیست" icon="trash" variant="ghost" onPress={async () => (await confirm('پاک کردن لیست من', 'همه‌ی موارد لیست حذف می‌شوند.', 'پاک کن')) && clearFavorites()} />

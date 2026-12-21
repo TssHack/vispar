@@ -123,7 +123,7 @@ function MenuRow({ label, sub, selected, preferred, onPress }: { label: string; 
     <Focusable
       onPress={onPress}
       accessibilityRole="menuitem"
-      accessibilityState={{ selected: !!selected }}
+      aria-selected={!!selected}
       {...(preferred ? ({ hasTVPreferredFocus: true } as object) : {})}
       ringRadius={12}
       style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: selected ? 'rgba(255,255,255,0.1)' : 'transparent' }}
@@ -152,7 +152,8 @@ export default function PlayerScreen() {
   return <Session key={JSON.stringify([params.type, params.id, params.s, params.e, params.url])} params={params} awake={awake} />;
 }
 
-type PlayerParams = { url?: string; q?: string; title?: string; type?: string; id?: string; s?: string; e?: string };
+/** `ep`: the episode's id, so Continue Watching finds it after the catalogue moved it. */
+type PlayerParams = { url?: string; q?: string; title?: string; type?: string; id?: string; s?: string; e?: string; ep?: string };
 type Attempt = {
   engine: Engine;
   manualEngine: boolean;
@@ -184,7 +185,7 @@ function useSessionSource(params: PlayerParams, attempt: Attempt | null) {
   const id = Number(params.id ?? 0);
   const sIdx = params.s !== undefined ? Number(params.s) : undefined;
   const eIdx = params.e !== undefined ? Number(params.e) : undefined;
-  const ctx = usePlayContext(type, id, sIdx, eIdx);
+  const ctx = usePlayContext(type, id, sIdx, eIdx, params.ep ? Number(params.ep) || undefined : undefined);
 
   const fallbackSource = useMemo<Source | null>(() => (params.url ? { id: 0, quality: params.q ?? '', type: '', url: params.url } : null), [params.url, params.q]);
   const sources = useMemo(() => (ctx.sources.length ? sortSources(ctx.sources) : fallbackSource ? [fallbackSource] : []), [ctx.sources, fallbackSource]);
@@ -767,7 +768,9 @@ function Playback({ session, attempt, change, awake }: PlaybackProps & { session
       <View style={{ position: 'absolute', top: 0, left: 0, bottom: 0, right: 0, overflow: 'hidden' }}>
       {decoder && current && uri ? (
         <EngineSurface player={decoder} url={current.url} fit={fit} hls={hls}
-          startPaused={!active || attempt?.playing === false} startTime={attempt?.position} muted={attempt?.muted} />
+          startPaused={!active || attempt?.playing === false} startTime={attempt?.position} muted={attempt?.muted}
+          // The overlay applies the offset to the cues it draws; tracks inside the file are drawn by the engine.
+          subtitleDelayMs={subs.cues.length ? 0 : subs.offsetMs} />
       ) : (
         <VideoView ref={videoViewRef} player={system} playsInline style={{ width: '100%', height: '100%' }} contentFit={fit} nativeControls={false}
           allowsPictureInPicture={!isTV} startsPictureInPictureAutomatically={!isTV} />

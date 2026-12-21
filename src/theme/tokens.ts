@@ -60,7 +60,7 @@ export const palettes: Record<ThemeName, Palette> = {
     lineStrong: 'rgba(22,20,28,0.16)',
     accent: '#F2B544',
     onAccent: '#140E04',
-    accentText: '#9A6400',
+    accentText: '#865600',
     accentSoft: 'rgba(242,181,68,0.22)',
     imdb: '#F5C518',
     onImdb: '#000000',
@@ -75,7 +75,10 @@ export type AccentSpec = {
   label: string;
   accent: string;
   onAccent: string;
-  /** Text/icon accent on dark and light backgrounds (light needs a darker shade for contrast). */
+  /**
+   * Text/icon accent on dark and light backgrounds. The light shade keeps 4.5:1 on every light
+   * surface, also under the tint of `soft` (tests/accent-contrast.test.ts).
+   */
   textDark: string;
   textLight: string;
   soft: string;
@@ -83,9 +86,9 @@ export type AccentSpec = {
 
 /** Accent colours the user can pick in settings. The logo itself always stays amber. */
 export const accents = {
-  amber: { label: 'کهربایی', accent: '#F2B544', onAccent: '#140E04', textDark: '#F2B544', textLight: '#9A6400', soft: 'rgba(242,181,68,0.18)' },
-  coral: { label: 'مرجانی', accent: '#FF7A59', onAccent: '#1A0905', textDark: '#FF8F72', textLight: '#B23E1C', soft: 'rgba(255,122,89,0.18)' },
-  teal: { label: 'فیروزه‌ای', accent: '#3FC9BE', onAccent: '#021614', textDark: '#5ED6CC', textLight: '#00756C', soft: 'rgba(63,201,190,0.18)' },
+  amber: { label: 'کهربایی', accent: '#F2B544', onAccent: '#140E04', textDark: '#F2B544', textLight: '#865600', soft: 'rgba(242,181,68,0.18)' },
+  coral: { label: 'مرجانی', accent: '#FF7A59', onAccent: '#1A0905', textDark: '#FF8F72', textLight: '#A73A1A', soft: 'rgba(255,122,89,0.18)' },
+  teal: { label: 'فیروزه‌ای', accent: '#3FC9BE', onAccent: '#021614', textDark: '#5ED6CC', textLight: '#006E66', soft: 'rgba(63,201,190,0.18)' },
   violet: { label: 'بنفش', accent: '#A78BFA', onAccent: '#120A24', textDark: '#B8A1FB', textLight: '#6239D6', soft: 'rgba(167,139,250,0.2)' },
   rose: { label: 'صورتی', accent: '#F472B6', onAccent: '#22061A', textDark: '#F78CC4', textLight: '#AE2169', soft: 'rgba(244,114,182,0.18)' },
 } satisfies Record<string, AccentSpec>;
@@ -111,6 +114,14 @@ export const cinema = {
 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
+/** Smallest touch target on phones (Apple's 44 pt). Smaller controls reach it with `tapSlop`. */
+export const MIN_TAP = 44;
+/** A `hitSlop` that lets a control of this size take touches over MIN_TAP, without changing its look. */
+export function tapSlop(height: number, width: number = MIN_TAP) {
+  const v = Math.max(0, (MIN_TAP - height) / 2);
+  const h = Math.max(0, (MIN_TAP - width) / 2);
+  return { top: v, bottom: v, left: h, right: h };
+}
 export const radius = { tag: 9, poster: 14, button: 16, card: 18, hero: 26, pill: 999 } as const;
 
 export const type = {

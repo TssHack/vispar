@@ -13,6 +13,7 @@ import { faNum } from '@/lib/format';
 import { clearSearches, forgetSearch, recentStore, rememberSearch } from '@/search/store';
 import { Text } from '@/components/Text';
 import { useTheme } from '@/theme/ThemeProvider';
+import { MIN_TAP, tapSlop } from '@/theme/tokens';
 
 type Filter = 'all' | 'movie' | 'serie';
 
@@ -42,6 +43,8 @@ export default function Search() {
   const items = useMemo(() => (filter === 'all' ? all : all.filter((p) => p.type === filter)), [all, filter]);
   const counts = { all: all.length, movie: all.filter((p) => p.type === 'movie').length, serie: all.filter((p) => p.type === 'serie').length };
   const ready = query.trim().length >= 2;
+  // The field draws no outline of its own, so focus (remote, keyboard) shows on its border.
+  const [focused, setFocused] = useState(false);
 
   const header = (
     <View style={{ gap: 14 }}>
@@ -51,7 +54,7 @@ export default function Search() {
           borderRadius: 16,
           backgroundColor: colors.surface,
           borderWidth: 1.5,
-          borderColor: query ? colors.accent : colors.line,
+          borderColor: focused || query ? colors.accent : colors.line,
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: 14,
@@ -69,6 +72,8 @@ export default function Search() {
           autoFocus={!isTV && !params.q}
           returnKeyType="search"
           onSubmitEditing={() => rememberSearch(query)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           style={{ flex: 1, color: colors.text, fontFamily: 'Arad-Regular', fontSize: 15, textAlign: 'right', outlineStyle: 'none' } as object}
         />
         {query ? (
@@ -76,6 +81,7 @@ export default function Search() {
             onPress={() => setQuery('')}
             accessibilityRole="button"
             accessibilityLabel="پاک کردن"
+            hitSlop={tapSlop(32, 32)}
             ringRadius={14}
             style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}
           >
@@ -87,20 +93,20 @@ export default function Search() {
         <View style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text size={13} weight={700} color="text2">جستجوهای اخیر</Text>
-            <Focusable onPress={clearSearches} accessibilityRole="button" accessibilityLabel="پاک کردن همه جستجوهای اخیر" ringRadius={8} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
+            <Focusable onPress={clearSearches} accessibilityRole="button" accessibilityLabel="پاک کردن همه جستجوهای اخیر" hitSlop={tapSlop(28)} ringRadius={8} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
               <Text size={12} weight={600} color="muted">پاک کردن همه</Text>
             </Focusable>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {recent.map((q) => (
-              <View key={q} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <View key={q} style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Chip label={q} onPress={() => setQuery(q)} />
                 <Focusable
                   onPress={() => forgetSearch(q)}
                   accessibilityRole="button"
                   accessibilityLabel={`حذف «${q}» از جستجوهای اخیر`}
                   ringRadius={14}
-                  style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}
+                  style={{ width: 36, height: MIN_TAP, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Icon name="close" size={12} color="muted" />
                 </Focusable>
@@ -111,9 +117,9 @@ export default function Search() {
       ) : null}
       {ready && all.length > 0 ? (
         <View style={{ flexDirection: 'row', gap: 8 }} accessibilityRole="tablist">
-          <Chip label={`همه · ${faNum(counts.all)}`} selected={filter === 'all'} onPress={() => setFilter('all')} />
-          <Chip label={`فیلم · ${faNum(counts.movie)}`} selected={filter === 'movie'} onPress={() => setFilter('movie')} />
-          <Chip label={`سریال · ${faNum(counts.serie)}`} selected={filter === 'serie'} onPress={() => setFilter('serie')} />
+          <Chip label={`همه · ${faNum(counts.all)}`} role="tab" selected={filter === 'all'} onPress={() => setFilter('all')} />
+          <Chip label={`فیلم · ${faNum(counts.movie)}`} role="tab" selected={filter === 'movie'} onPress={() => setFilter('movie')} />
+          <Chip label={`سریال · ${faNum(counts.serie)}`} role="tab" selected={filter === 'serie'} onPress={() => setFilter('serie')} />
         </View>
       ) : null}
     </View>

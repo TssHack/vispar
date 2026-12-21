@@ -56,7 +56,7 @@ export function BottomNav() {
             key={item.path}
             onPress={() => router.navigate(item.href)}
             accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
+            aria-selected={active}
             accessibilityLabel={item.label}
             ringRadius={12}
             style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 48 }}
@@ -78,6 +78,8 @@ export function TopNav() {
   const { gutter, maxContent } = useLayout();
   const isActive = useActive();
   const [q, setQ] = useState('');
+  // The field draws no outline of its own, so keyboard focus shows on its border.
+  const [focused, setFocused] = useState(false);
   const main = NAV.filter((i) => i.path !== '/search');
   return (
     <View
@@ -112,7 +114,7 @@ export function TopNav() {
               key={item.path}
               onPress={() => router.navigate(item.href)}
               accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
+              aria-selected={active}
               ringRadius={12}
               style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, backgroundColor: active ? colors.surface2 : 'transparent' }}
             >
@@ -132,7 +134,7 @@ export function TopNav() {
             borderRadius: 14,
             backgroundColor: colors.surface,
             borderWidth: 1,
-            borderColor: colors.line,
+            borderColor: focused ? colors.accent : colors.line,
             flexDirection: 'row',
             alignItems: 'center',
             paddingHorizontal: 14,
@@ -148,6 +150,8 @@ export function TopNav() {
             accessibilityLabel="جستجوی فیلم و سریال"
             returnKeyType="search"
             onSubmitEditing={() => router.navigate(searchRoute(q))}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             style={{ flex: 1, color: colors.text, fontFamily: 'Arad-Regular', fontSize: 14, textAlign: 'right', outlineStyle: 'none' } as object}
           />
         </View>
@@ -189,7 +193,7 @@ export function SideRail() {
             key={item.path}
             onPress={() => router.navigate(item.href)}
             accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
+            aria-selected={active}
             accessibilityLabel={item.label}
             ringRadius={16}
             style={{
@@ -202,7 +206,7 @@ export function SideRail() {
               backgroundColor: active ? colors.accentSoft : 'transparent',
             }}
           >
-            <Icon name={item.icon} size={26} color={active ? colors.accent : colors.text2} />
+            <Icon name={item.icon} size={26} color={active ? colors.accentText : colors.text2} />
             <Text size={12} weight={active ? 800 : 600} color={active ? 'accentText' : 'text2'} line={1.3}>
               {item.label}
             </Text>
