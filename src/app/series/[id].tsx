@@ -144,7 +144,7 @@ export default function SeriesScreen() {
                       key={s.id || i}
                       onPress={() => setSeasonIdx(i)}
                       accessibilityRole="tab"
-                      accessibilityState={{ selected: active }}
+                      aria-selected={active}
                       ringRadius={12}
                       style={{ minWidth: 84, height: 40, paddingHorizontal: 14, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? colors.chipActiveBg : 'transparent' }}
                     >

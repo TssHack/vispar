@@ -91,9 +91,9 @@ export default function Library() {
         کتابخانه
       </Text>
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-        <Chip label={`لیست من · ${faNum(favorites.length)}`} selected={tab === 'list'} onPress={() => setTab('list')} />
-        <Chip label={`ادامه‌ی تماشا · ${faNum(cont.length)}`} selected={tab === 'continue'} onPress={() => setTab('continue')} />
-        <Chip label="تاریخچه" selected={tab === 'history'} onPress={() => setTab('history')} />
+        <Chip label={`لیست من · ${faNum(favorites.length)}`} role="tab" selected={tab === 'list'} onPress={() => setTab('list')} />
+        <Chip label={`ادامه‌ی تماشا · ${faNum(cont.length)}`} role="tab" selected={tab === 'continue'} onPress={() => setTab('continue')} />
+        <Chip label="تاریخچه" role="tab" selected={tab === 'history'} onPress={() => setTab('history')} />
         <View style={{ flex: 1 }} />
         {tab === 'list' && favorites.length ? (
           <Button label="پاک کردن لیست" icon="trash" variant="ghost" onPress={async () => (await confirm('پاک کردن لیست من', 'همه‌ی موارد لیست حذف می‌شوند.', 'پاک کن')) && clearFavorites()} />

@@ -4,17 +4,19 @@ import { radius, tapSlop } from '@/theme/tokens';
 import { Focusable } from './Focusable';
 import { Text } from './Text';
 
-type Props = { label: string; selected?: boolean; onPress?: () => void };
+/** `role`: 'tab' when the chip switches views inside a tab list, so screen readers say so. */
+type Props = { label: string; selected?: boolean; onPress?: () => void; role?: 'button' | 'tab' };
 
 const CHIP_SLOP = tapSlop(36);
 
-export function Chip({ label, selected, onPress }: Props) {
+export function Chip({ label, selected, onPress, role = 'button' }: Props) {
   const { colors } = useTheme();
   return (
     <Focusable
       onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected: !!selected }}
+      accessibilityRole={role}
+      // `aria-selected` rather than `accessibilityState`: React Native maps both, the web build only this one.
+      aria-selected={!!selected}
       hitSlop={CHIP_SLOP}
       ringRadius={radius.pill}
       style={{

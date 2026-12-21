@@ -154,7 +154,7 @@ export function HeroCarousel({ items: latest, loading, preferredFocus }: { items
               key={`${p.type}-${p.id}`}
               onPress={() => go(i)}
               accessibilityRole="tab"
-              accessibilityState={{ selected: i === index }}
+              aria-selected={i === index}
               accessibilityLabel={`اسلاید ${faNum(i + 1)}: ${p.title}`}
               ringRadius={6}
               style={{ paddingVertical: 8, paddingHorizontal: 2 }}
