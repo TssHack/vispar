@@ -59,13 +59,6 @@
     "test:linux-packages": "bash scripts/linux-packages/test.sh",
     "brand:icons": "node scripts/build-icons.js"
   },
-  "expo": {
-    "autolinking": {
-      "android": {
-        "buildFromSource": ["expo-video"]
-      }
-    }
-  },
   "private": true,
   "description": "Vispar — cross-platform movie & series app (Android, iOS, Web, Android TV)",
   "author": "Ehsan Fazli (https://ehsanfazli.ir)",
