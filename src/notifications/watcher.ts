@@ -7,7 +7,7 @@ import { faNum } from '@/lib/format';
 import { createPersistedStore } from '@/lib/persist';
 import { settingsStore } from '@/settings/store';
 
-import { notifyLocal } from '.';
+import { getPermission, notifyLocal } from '.';
 import { countEpisodes, diffEpisodes, pickSeries, withEpisodes, type EpisodeCounts } from './episodes';
 
 type Seen = { movie: number[]; serie: number[]; lastCheck: number; seeded: boolean; episodes: EpisodeCounts; lastEpisodeCheck: number; /** When each series was last looked up, by id. */ episodeChecks: Record<string, number> };
@@ -24,12 +24,18 @@ const titles = (items: Poster[]) =>
     .join('، ');
 
 /**
+ * While the system does not let the app notify, nothing is recorded as seen: the titles and
+ * episodes that arrive meanwhile are still announced once permission is given.
+ */
+const mayNotify = async () => (await getPermission()) === 'granted';
+
+/**
  * Looks at the newest page of movies and series and tells the user about titles it has not seen.
  * The very first run only records what exists, so installing the app never fires a flood.
  */
 export async function checkNewContent(force = false): Promise<number> {
   await Promise.all([seenStore.ready, settingsStore.ready]);
-  if (!settingsStore.get().notifyNewContent) return 0;
+  if (!settingsStore.get().notifyNewContent || !(await mayNotify())) return 0;
   const seen = seenStore.get();
   if (!force && Date.now() - seen.lastCheck < MIN_GAP) return 0;
 
@@ -74,7 +80,7 @@ export async function checkNewContent(force = false): Promise<number> {
  */
 export async function checkNewEpisodes(force = false): Promise<number> {
   await Promise.all([seenStore.ready, settingsStore.ready, libraryStore.ready]);
-  if (!settingsStore.get().notifyEpisodes) return 0;
+  if (!settingsStore.get().notifyEpisodes || !(await mayNotify())) return 0;
   const seen = seenStore.get();
   if (!force && Date.now() - seen.lastEpisodeCheck < MIN_GAP) return 0;
 
