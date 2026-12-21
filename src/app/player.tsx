@@ -1,11 +1,11 @@
 import { useEvent, useEventListener } from 'expo';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, Linking, Platform, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -243,6 +243,12 @@ function Playback({ session, attempt, change, awake }: PlaybackProps & { session
   const autoplayNext = useSetting('autoplayNext');
   const phone = Platform.OS !== 'web' && !isTV && Math.min(width, 900) < 700;
   const [full, setFull] = useState(attempt?.full ?? phone);
+  const navigation = useNavigation();
+  // iOS asks the page for its status bar, not the StatusBar element below (#94): light on the black
+  // player in either theme, and gone in full screen.
+  useLayoutEffect(() => {
+    if (Platform.OS === 'ios') navigation.setOptions({ statusBarStyle: 'light', statusBarHidden: full });
+  }, [navigation, full]);
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const sync = () => setFull(!!document.fullscreenElement);

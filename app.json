@@ -15,6 +15,7 @@
       "bundleIdentifier": "com.fazli.vispar",
       "supportsTablet": true,
       "infoPlist": {
+        "UIViewControllerBasedStatusBarAppearance": true,
         "LSApplicationQueriesSchemes": [
           "vlc-x-callback",
           "infuse",

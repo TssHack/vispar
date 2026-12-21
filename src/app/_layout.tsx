@@ -200,12 +200,14 @@ function Shell() {
     }
   };
 
+  const barStyle = name === 'dark' || banner ? 'light' : 'dark';
+
   return (
     <View
       style={{ flex: 1, backgroundColor: colors.bg }}
       {...(Platform.OS === 'web' ? ({ dir: 'rtl', lang: 'fa' } as object) : {})}
     >
-      <StatusBar style={name === 'dark' || banner ? 'light' : 'dark'} />
+      <StatusBar style={barStyle} />
       {showBoot ? (
         <BootScreen
           status={
@@ -228,6 +230,8 @@ function Shell() {
                 headerShown: false,
                 contentStyle: { backgroundColor: colors.bg },
                 animation: Platform.isTV ? 'fade' : 'default',
+                // iOS asks the page on top, not the StatusBar above (#94).
+                ...(Platform.OS === 'ios' ? { statusBarStyle: barStyle } : {}),
               }}
             >
               <Stack.Screen name="(tabs)" />

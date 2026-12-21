@@ -1,0 +1,43 @@
+# #94: with iOS in dark mode and the app set to its light theme, the status bar must be dark.
+# The workflow puts the Simulator in dark mode first, and checks the status bar in both screenshots afterwards.
+appId: com.fazli.vispar
+---
+- runFlow: start.yaml
+- openLink: "vispar://settings"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "تم برنامه"
+    timeout: 30000
+- tapOn: "تم روشن"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 05-light-theme
+# The player is black in either theme, so its status bar is light. A dead link keeps it on the error screen.
+- openLink: "vispar://player?title=Test&url=http%3A%2F%2F127.0.0.1%3A9%2Fnone.mp4"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "کپی جزئیات خطا"
+    timeout: 90000
+- takeScreenshot: 06-player-light-theme
+- tapOn: "بازگشت"
+- extendedWaitUntil:
+    visible: "تم برنامه"
+    timeout: 30000
+# A tap while the page is still moving misses its button.
+- waitForAnimationToEnd:
+    timeout: 5000
+# And back: the status bar must follow the app each time, not only once.
+- tapOn:
+    text: "تم تیره"
+    retryTapIfNoChange: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 07-dark-theme
