@@ -117,9 +117,9 @@ export default function Search() {
       ) : null}
       {ready && all.length > 0 ? (
         <View style={{ flexDirection: 'row', gap: 8 }} accessibilityRole="tablist">
-          <Chip label={`همه · ${faNum(counts.all)}`} selected={filter === 'all'} onPress={() => setFilter('all')} />
-          <Chip label={`فیلم · ${faNum(counts.movie)}`} selected={filter === 'movie'} onPress={() => setFilter('movie')} />
-          <Chip label={`سریال · ${faNum(counts.serie)}`} selected={filter === 'serie'} onPress={() => setFilter('serie')} />
+          <Chip label={`همه · ${faNum(counts.all)}`} role="tab" selected={filter === 'all'} onPress={() => setFilter('all')} />
+          <Chip label={`فیلم · ${faNum(counts.movie)}`} role="tab" selected={filter === 'movie'} onPress={() => setFilter('movie')} />
+          <Chip label={`سریال · ${faNum(counts.serie)}`} role="tab" selected={filter === 'serie'} onPress={() => setFilter('serie')} />
         </View>
       ) : null}
     </View>

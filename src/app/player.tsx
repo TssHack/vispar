@@ -123,7 +123,7 @@ function MenuRow({ label, sub, selected, preferred, onPress }: { label: string; 
     <Focusable
       onPress={onPress}
       accessibilityRole="menuitem"
-      accessibilityState={{ selected: !!selected }}
+      aria-selected={!!selected}
       {...(preferred ? ({ hasTVPreferredFocus: true } as object) : {})}
       ringRadius={12}
       style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: selected ? 'rgba(255,255,255,0.1)' : 'transparent' }}

@@ -56,7 +56,7 @@ export function BottomNav() {
             key={item.path}
             onPress={() => router.navigate(item.href)}
             accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
+            aria-selected={active}
             accessibilityLabel={item.label}
             ringRadius={12}
             style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 48 }}
@@ -114,7 +114,7 @@ export function TopNav() {
               key={item.path}
               onPress={() => router.navigate(item.href)}
               accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
+              aria-selected={active}
               ringRadius={12}
               style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, backgroundColor: active ? colors.surface2 : 'transparent' }}
             >
@@ -193,7 +193,7 @@ export function SideRail() {
             key={item.path}
             onPress={() => router.navigate(item.href)}
             accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
+            aria-selected={active}
             accessibilityLabel={item.label}
             ringRadius={16}
             style={{
