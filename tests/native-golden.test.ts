@@ -21,6 +21,7 @@ import { containerOf, isTrailer } from '@/lib/containers';
 import { parseDescription } from '@/lib/description';
 import { faClock, faNum, faScore, faVersion, faYear, isStreamOnly, joinMeta, qualityLabel, qualityRank, setDigitStyle, shortQuality } from '@/lib/format';
 import { gridMetrics } from '@/lib/gridLayout';
+import { libraryMetrics } from '@/lib/libraryLayout';
 import { keepPlace, keepSlide, toSlide, type Slides } from '@/lib/keepPlace';
 import { addRecent, migrateRecent, normalizeSearch, removeRecent } from '@/lib/recentSearches';
 import { clampSeason, locateEpisode, nextUp } from '@/lib/seasons';
@@ -29,6 +30,7 @@ import { pickSource, sortSources } from '@/lib/sources';
 import { setSubtitleChoice, subtitleStore, type SubtitleChoice, type SubtitleLibrary } from '@/lib/subtitles/store';
 import { canResume, continueWatching, findSaved, history, isFinished, lastEpisodeMark, libraryStore, progressKey, saveProgress, toggleFavorite, type EpisodeRef, type Library, type Progress } from '@/library/store';
 import { describeAudio, findAudio, migrateChoices, playbackChoices, rememberPlayback, type PlaybackChoices } from '@/player/choices';
+import { timeAgo } from '@/lib/timeAgo';
 import { titleMetrics } from '@/lib/titleLayout';
 import { railMetrics, tvHeroHeight, tvHeroTitleSize } from '@/lib/tvLayout';
 import { cleanQuery, compactText, fallbackPlans, matchCached, normalizeWords, rankResults, startsAtWordBoundary, titleMatches } from '@/search/query';
@@ -145,6 +147,7 @@ describe('answers the Kotlin app must give too', () => {
       ...cases('version', latin(faVersion), both(['2.0.0', 'v2.7.1', 'V3', 'beta'])),
       ...cases('clock', latin(faClock), both([0, 59, 60, 249.9, 3599.99, 3600, 3725, 36000, -5])),
       ...cases('score', latin(faScore), both([8.1, 7, 0, -1, 6.25, 6.35, 8.449, 10, 0.04, 1.005])),
+      ...cases('timeAgo', latin(timeAgo), both([-5, 0, 29_999, 30_000, 89_999, 90_000, 59.4 * 60_000, 59.5 * 60_000, 89 * 60_000, 90 * 60_000, 23.4 * 3_600_000, 23.5 * 3_600_000, 36 * 3_600_000, 400 * 86_400_000])),
       ...cases('year', latin(faYear), both([2024, 0, -3])),
       ...cases('joinMeta', (parts: (string | null)[]) => joinMeta(...parts), [[['a', '', null, 'b']], [[]]]),
       ...cases('qualityRank', qualityRank, qualities.map((q): [string] => [q])),
@@ -294,6 +297,10 @@ describe('answers the Kotlin app must give too', () => {
       layout(...a);
       return gridMetrics(useLayout());
     };
+    const library = (...a: Parameters<typeof layout>) => {
+      layout(...a);
+      return libraryMetrics(useLayout());
+    };
     const title = (...a: Parameters<typeof layout>) => {
       layout(...a);
       return titleMetrics(useLayout());
@@ -314,6 +321,7 @@ describe('answers the Kotlin app must give too', () => {
     golden('layout', [
       ...cases('layout', layout, every),
       ...cases('gridMetrics', grid, every),
+      ...cases('libraryMetrics', library, every),
       ...cases('titleMetrics', title, [...windows, [699, 900], [700, 900], [960, 540], [1000, 700], [2700, 1500], [4000, 2000]].flatMap(([w, h]) => [[w!, h!, false, 'normal'], [w!, h!, true, 'normal']] as [number, number, boolean, string][])),
       ...cases('railMetrics', railMetrics, heights.flatMap(([h]) => [1, 5, 6, 9].map((n): [number, number] => [h, n]))),
       ...cases('tvHeroHeight', tvHeroHeight, heights),

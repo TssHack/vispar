@@ -36,7 +36,7 @@ class Answers<K, T>(private val scope: CoroutineScope, private val freshMs: Long
     }
 
     fun load(key: K) {
-        val state = all.getValue(key)
+        val state = all.getOrPut(key) { MutableStateFlow(Load.Loading) }
         if (!reading.add(key)) return
         if (!state.value.found) state.value = Load.Loading
         scope.launch {

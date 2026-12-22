@@ -85,6 +85,7 @@ class GoldenTest {
         "version" to { a -> out(a.format().version(a.text(1))) },
         "clock" to { a -> out(a.format().clock(a[1].jsonPrimitive.double)) },
         "score" to { a -> out(a.format().score(a[1].jsonPrimitive.double)) },
+        "timeAgo" to { a -> out(a.format().ago(a[1].jsonPrimitive.double.toLong())) },
         "year" to { a -> out(a.format().year(a.int(1))) },
         "joinMeta" to { a -> out(joinMeta(*a.of<List<String?>>(0).toTypedArray())) },
         "qualityRank" to { a -> out(qualityRank(a.text(0))) },
@@ -207,6 +208,7 @@ class GoldenTest {
             JsonArray(listOf(JsonPrimitive(shapes[l.shape]), JsonPrimitive(l.gutter), JsonPrimitive(l.posterWidth), JsonPrimitive(l.cardWidth)))
         },
         "gridMetrics" to { a -> out(gridMetrics(windowLayout(a.int(0), a.int(1), a[2].jsonPrimitive.boolean, a.text(3)))) },
+        "libraryMetrics" to { a -> out(libraryMetrics(windowLayout(a.int(0), a.int(1), a[2].jsonPrimitive.boolean, a.text(3)))) },
         "titleMetrics" to { a -> out(titleMetrics(windowLayout(a.int(0), a.int(1), a[2].jsonPrimitive.boolean, a.text(3)))) },
         "similarTo" to { a -> ids(similarTo(a.of(0), a.of<List<Poster>>(1))) },
         "lookUp" to { a ->

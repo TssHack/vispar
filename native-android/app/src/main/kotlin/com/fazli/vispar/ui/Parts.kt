@@ -107,17 +107,9 @@ fun Txt(
         val height = if (lines[0] == 0) placed.height else minOf(placed.height, lines[0] * ceil(lineHeight.toPx()).toInt()).coerceAtLeast(limits.minHeight)
         layout(placed.width, height) { placed.place(0, -(placed.height - height + 1) / 2) }
     }
-    val style = TextStyle(
-        color = color,
-        fontFamily = Arad,
-        fontSize = wholePixels(size),
-        fontWeight = FontWeight(weight),
+    val style = letters(size, weight, color, align).copy(
         lineHeight = lineHeight,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-        platformStyle = PlatformTextStyle(includeFontPadding = false),
-        textAlign = align,
-        // A Latin title reads left to right and still lines up with the Persian around it.
-        textDirection = TextDirection.Content,
     )
     val counted = { result: TextLayoutResult -> lines[0] = result.lineCount }
     if (lead.isEmpty()) {
@@ -134,6 +126,19 @@ fun Txt(
 /** A border of 1 dp, in whole pixels rounded down like those of React Native. */
 @Composable
 fun Modifier.outline(color: Color, shape: Shape) = border(with(LocalDensity.current) { floor(1.dp.toPx()).coerceAtLeast(1f).toDp() }, color, shape)
+
+/** The letters of texts and text fields. */
+@Composable
+fun letters(size: Float, weight: Int = 400, color: Color = colors.text, align: TextAlign = TextAlign.Right) = TextStyle(
+    color = color,
+    fontFamily = Arad,
+    fontSize = wholePixels(size),
+    fontWeight = FontWeight(weight),
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+    textAlign = align,
+    // A Latin title reads left to right and still lines up with the Persian around it.
+    textDirection = TextDirection.Content,
+)
 
 /** React Native rounds the size of letters up to whole pixels; without that, lines come out narrower here. */
 @Composable
@@ -245,18 +250,19 @@ fun Button(
 }
 
 @Composable
-fun Chip(text: String, onClick: () -> Unit, selected: Boolean = false, role: Role = Role.Button) {
+fun Chip(text: String, onClick: () -> Unit, selected: Boolean = false, role: Role = Role.Button, modifier: Modifier = Modifier) {
     val shape = CircleShape
     Focusable(
         onClick,
-        Modifier
+        modifier
             .height(36.dp)
             .background(if (selected) colors.chipActiveBg else colors.surface, shape)
             .then(if (selected) Modifier else Modifier.outline(colors.line, shape)),
         padding = PaddingValues(horizontal = if (selected) 16.dp else 17.dp),
         ringRadius = 18.dp,
         role = role,
-        selected = selected,
+        // A screen reader would call every other button "not selected".
+        selected = if (selected || role == Role.Tab) selected else null,
         contentAlignment = Alignment.Center,
     ) {
         Txt(text, size = 13f, weight = if (selected) 700 else 600, color = if (selected) colors.chipActiveText else colors.text2, line = 1.4f)

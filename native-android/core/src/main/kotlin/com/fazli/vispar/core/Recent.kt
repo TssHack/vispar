@@ -21,6 +21,8 @@ fun addRecent(list: List<String>, q: String): List<String> {
 
 fun removeRecent(list: List<String>, q: String): List<String> = list.filter { key(it) != key(q) }
 
+fun writeRecent(list: List<String>): JsonElement = JsonArray(list.map(::JsonPrimitive))
+
 fun readRecent(json: JsonElement?): List<String> {
     val raw = json as? JsonArray ?: (json as? JsonObject)?.get("list") as? JsonArray ?: return emptyList()
     return raw.reversed().filterIsInstance<JsonPrimitive>().filter { it.isString }.fold(emptyList()) { list, q -> addRecent(list, q.content) }

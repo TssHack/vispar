@@ -32,11 +32,11 @@ keys() {
   done
 }
 
-# Taps the first thing with this label, wherever it is.
+# Taps the first thing with this label or text, wherever it is.
 tap_label() {
   local left top right bottom
   timeout 20 adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
-  read -r left top right bottom <<<"$(timeout 20 adb exec-out cat /sdcard/window.xml | sed 's|>|>\n|g' | grep -m1 -E "content-desc=\"$1" | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')" || true
+  read -r left top right bottom <<<"$(timeout 20 adb exec-out cat /sdcard/window.xml | sed 's|>|>\n|g' | grep -m1 -E "(content-desc|text)=\"$1" | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')" || true
   if [ -n "${bottom:-}" ]; then adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2)); else echo "Not on the screen: $1"; fi
 }
 
@@ -51,6 +51,7 @@ offline() {
   adb root || true
   sleep 5
   timeout 60 adb wait-for-device
+  adb shell "id; ip -o link; ip route" || true
   adb shell "setsid nohup sh -c '
     svc wifi disable; svc data disable; ip link set eth0 down; sleep 3
     input keyevent KEYCODE_DPAD_LEFT; sleep 1; input keyevent KEYCODE_DPAD_CENTER; sleep 8
@@ -126,6 +127,67 @@ titles() {
   fi
 }
 
+# The search with an answer, and the library with one film on the list.
+search() {
+  if [ "${DEVICE:-phone}" = tv ]; then
+    keys RIGHT UP UP UP UP UP UP DOWN DOWN DOWN CENTER
+    sleep 5
+    shot "$1-1-empty"
+    keys LEFT UP
+    sleep 2
+    shot "$1-1-field"
+    keys CENTER
+    sleep 3
+    shot "$1-1-keyboard"
+    adb shell input text matrix
+    sleep 8
+    shot "$1-2-found"
+    adb shell input keyevent KEYCODE_BACK
+    sleep 2
+    keys DOWN DOWN
+    sleep 2
+    shot "$1-3-poster"
+    keys RIGHT RIGHT RIGHT UP UP UP UP UP UP DOWN DOWN DOWN DOWN CENTER
+    sleep 5
+    shot "$1-4-library"
+    return
+  fi
+  tap 693 919
+  sleep 6
+  tap 830 350
+  sleep 6
+  tap_label 'افزودن به لیست من'
+  sleep 1
+  shot "$1-0-toast"
+  adb shell input keyevent KEYCODE_BACK
+  sleep 3
+  tap 307 919
+  sleep 4
+  shot "$1-1-empty"
+  adb shell input text matrix
+  sleep 10
+  shot "$1-2-found"
+  adb shell input keyevent KEYCODE_ENTER
+  sleep 3
+  shot "$1-3-entered"
+  tap_label 'پاک کردن'
+  sleep 3
+  shot "$1-4-recent"
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+  tap 117 919
+  sleep 4
+  shot "$1-5-library"
+  tap_label 'پاک کردن لیست'
+  sleep 3
+  shot "$1-6-question"
+  tap_label 'انصراف'
+  sleep 2
+  tap_label 'تاریخچه'
+  sleep 3
+  shot "$1-7-history"
+}
+
 for app in expo kotlin; do
   [ -f "$apks/$app.apk" ] || continue
   for theme in ${THEMES:-dark light}; do
@@ -139,6 +201,8 @@ for app in expo kotlin; do
     shot "$app-$theme-1-home"
     if [ "${PART:-lists}" = titles ]; then
       titles "$app-$theme-title"
+    elif [ "${PART:-lists}" = search ]; then
+      search "$app-$theme-search"
     elif [ "${DEVICE:-phone}" = tv ]; then
       adb shell input keyevent KEYCODE_DPAD_DOWN
       sleep 2

@@ -59,11 +59,12 @@ class Catalogue(client: OkHttpClient, endpoints: List<Endpoint>) {
             parsePosters(json, type).let { if (own) playablePosters(it) else it }
         }.also(::remember)
 
-    suspend fun search(text: String): List<Poster> {
+    /** `extra`: only a helpful guess, so it is cut short and says nothing about a server. */
+    suspend fun search(text: String, extra: Boolean = false): List<Poster> {
         val words = text.trim()
         if (words.isEmpty()) return emptyList()
         // These two addresses end with a slash.
-        return read(listOf("search", words), { it is JsonArray || (it as? JsonObject)?.get("posters") is JsonArray }, slash = true) { json, own ->
+        return read(listOf("search", words), { it is JsonArray || (it as? JsonObject)?.get("posters") is JsonArray }, slash = true, extra) { json, own ->
             parseSearch(json).let { if (own) playablePosters(it) else it }
         }.also(::remember)
     }
@@ -83,7 +84,7 @@ class Catalogue(client: OkHttpClient, endpoints: List<Endpoint>) {
      * From the first server with a real answer: one can also say "200" to an error message. The public
      * server has already left out what cannot be played; an answer of the other one (`own`) is cleaned here.
      */
-    private suspend fun <T> read(path: List<String>, valid: (JsonElement) -> Boolean, slash: Boolean = false, parse: (JsonElement, Boolean) -> T): T {
+    private suspend fun <T> read(path: List<String>, valid: (JsonElement) -> Boolean, slash: Boolean = false, extra: Boolean = false, parse: (JsonElement, Boolean) -> T): T {
         val servers = rotation.order()
         servers.forEachIndexed { i, server ->
             val last = i == servers.lastIndex
@@ -94,13 +95,13 @@ class Catalogue(client: OkHttpClient, endpoints: List<Endpoint>) {
                     if (json == null || !valid(json)) throw CatalogueError("invalid response")
                     parse(json, server.key.isNotEmpty())
                 }
-                rotation.worked(server)
+                if (!extra) rotation.worked(server)
                 return result
             } catch (e: CancellationException) {
                 throw e
             } catch (e: CatalogueError) {
                 // A route it does not know says nothing about the rest of the server.
-                if (e.status != 404) rotation.failed(server)
+                if (e.status != 404 && !extra) rotation.failed(server)
                 if (last) throw e
             }
         }

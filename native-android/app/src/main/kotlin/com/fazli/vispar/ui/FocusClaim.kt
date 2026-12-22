@@ -45,6 +45,7 @@ class FocusClaim {
 
     /** How often the viewer came back. */
     private var returns by mutableIntStateOf(0)
+    val returned get() = returns > 0
 
     /** The page is on top again. */
     fun again() {
@@ -55,7 +56,7 @@ class FocusClaim {
     /** What the viewer left may be gone meanwhile, like a title taken off the list: then the remote starts over. */
     @Composable
     fun StartOverIfGone() {
-        if (!window.isTv || returns == 0) return
+        if (!window.isTv || !returned) return
         LaunchedEffect(returns) {
             delay(700)
             if (next == last) next = START

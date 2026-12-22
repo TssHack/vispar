@@ -45,7 +45,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fazli.vispar.VisparApp
 import com.fazli.vispar.core.ContentType
 import com.fazli.vispar.core.Filters
-import com.fazli.vispar.core.GridMetrics
 import com.fazli.vispar.core.Library
 import com.fazli.vispar.core.Poster
 import com.fazli.vispar.core.applyFilters
@@ -57,8 +56,8 @@ import com.fazli.vispar.data.CatalogueError
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Cards keep their own width; what is left of the row stays empty at its end. */
-private class Cells(private val m: GridMetrics) : GridCells {
-    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> = List(m.columns) { m.cell.dp.roundToPx() }
+class Cells(private val columns: Int, private val cell: Int) : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> = List(columns) { cell.dp.roundToPx() }
 }
 
 /** What the end of a list looks like and does. */
@@ -88,6 +87,7 @@ fun CatalogGrid(
     refreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     end: ListEnd? = null,
+    showType: Boolean = false,
     empty: @Composable () -> Unit = { EmptyState("چیزی پیدا نشد") },
     header: @Composable () -> Unit,
 ) {
@@ -113,7 +113,7 @@ fun CatalogGrid(
 
     val page = @Composable {
         LazyVerticalGrid(
-            columns = remember(m) { Cells(m) },
+            columns = remember(m) { Cells(m.columns, m.cell) },
             modifier = Modifier.fillMaxSize(),
             state = grid,
             contentPadding = PaddingValues(
@@ -145,7 +145,7 @@ fun CatalogGrid(
                 }
             }
             itemsIndexed(items, key = { _, p -> p.key }, contentType = { _, _ -> "poster" }) { i, poster ->
-                PosterCard(poster, m.cell, library.marks(poster), showRatings, { onOpen(poster) }, Modifier.claims(claim, i))
+                PosterCard(poster, m.cell, library.marks(poster), showRatings, { onOpen(poster) }, Modifier.claims(claim, i), showType)
             }
             if (end != null) {
                 val failure = error.takeIf { end.failed && items.isNotEmpty() }
