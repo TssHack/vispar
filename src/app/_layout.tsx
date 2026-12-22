@@ -143,7 +143,8 @@ function Shell() {
     const key = autoOpenKeyForBootUpdate({
       status: up.status,
       releaseTag: up.release?.tagName ?? null,
-      skippedTag: up.required ? null : up.skippedVersion,
+      skippedTag: up.skippedVersion,
+      required: up.required,
       minShown,
       serverDown: effectiveNet === 'server',
       dismissedTag: up.dismissedVersion,

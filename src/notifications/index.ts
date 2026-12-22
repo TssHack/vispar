@@ -61,7 +61,13 @@ export async function notifyLocal(msg: LocalNotice): Promise<boolean> {
       const opts: NotificationOptions = { body: msg.body, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', dir: 'rtl', lang: 'fa', data: { url: msg.url ?? '/' } };
       const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
       if (reg) await reg.showNotification(msg.title, opts);
-      else new Notification(msg.title, opts);
+      else {
+        const note = new Notification(msg.title, opts);
+        note.onclick = () => {
+          window.focus();
+          onWebTap?.(msg.url ?? '/');
+        };
+      }
       return true;
     }
     const n = loadNative();
@@ -76,8 +82,17 @@ export async function notifyLocal(msg: LocalNotice): Promise<boolean> {
   }
 }
 
-/** Routes taps on native notifications to the screen carried in `data.url`. */
+/** Without a service worker (the desktop app) the page itself hears a tap. */
+let onWebTap: ((url: string) => void) | null = null;
+
+/** Hands the address carried in `data.url` to `open` when a notification is tapped. */
 export function onNotificationTap(open: (url: string) => void): () => void {
+  if (isWeb) {
+    onWebTap = open;
+    return () => {
+      onWebTap = null;
+    };
+  }
   const n = loadNative();
   if (!n) return () => {};
   const sub = n.addNotificationResponseReceivedListener((r) => {

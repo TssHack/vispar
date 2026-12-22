@@ -171,3 +171,14 @@ describe('GitHub releases check isolation', () => {
     setNetworkFailureHandler(null);
   });
 });
+
+describe('a required update', () => {
+  const base = { status: 'available' as const, releaseTag: 'v2.8.0', skippedTag: 'v2.8.0', minShown: true, serverDown: false, dismissedTag: 'v2.8.0', lastAutoOpenedKey: 'v2.8.0:online' };
+
+  it('opens although the version was skipped, put off and shown before, and then only once', () => {
+    expect(autoOpenKeyForBootUpdate(base)).toBeNull();
+    expect(autoOpenKeyForBootUpdate({ ...base, required: true })).toBe('v2.8.0:required');
+    expect(autoOpenKeyForBootUpdate({ ...base, required: true, lastAutoOpenedKey: 'v2.8.0:required' })).toBeNull();
+    expect(autoOpenKeyForBootUpdate({ ...base, required: true, minShown: false })).toBeNull();
+  });
+});

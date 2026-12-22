@@ -1,5 +1,5 @@
 import type { GithubRelease } from '@/api/types';
-import { compareVersions, findUpdate, parseVersion, pickAsset, type ReleaseTarget } from '@/update/version';
+import { compareVersions, findUpdate, hasOwnFile, parseVersion, type ReleaseTarget } from '@/update/version';
 import type { LinuxPackage } from '@/update/linuxPackage';
 
 export type NoticePlatform = ReleaseTarget | 'tv' | 'web';
@@ -104,33 +104,24 @@ export function noticesFor(notices: Notice[], device: { platform: NoticePlatform
     .sort((a, b) => b.startsAt - a.startsAt);
 }
 
-/** Names the server's updates for this version, to tell a change from the same answer read again. */
-export const newerReleases = (server: ServerRelease[], version: string): string =>
-  server
-    .filter((r) => compareVersions(r.tagName, version) > 0)
-    .map((r) => `${r.tagName}${r.required ? '!' : ''}`)
-    .sort()
-    .join(' ');
-
 export type OfferedUpdate = { release: GithubRelease; required: boolean };
 
 /**
  * The newest update of both sources. An update from the server counts only on devices it has a file for,
- * so it can be meant for one platform, and wins over GitHub's entry for the same version. The offer is
- * required when any newer one from the server is, but never without a file: nobody is locked out of an
- * app that they cannot update.
+ * so it can be meant for one platform, and wins over GitHub's entry for the same version. A required one
+ * is offered itself, even beside a newer release of GitHub: its file is the one the owner chose, and
+ * GitHub may be out of reach.
  */
 export function offerUpdate(
   github: GithubRelease[],
   server: ServerRelease[],
   device: { version: string; target: ReleaseTarget | null; tv: boolean; linuxPackage: LinuxPackage | null },
 ): OfferedUpdate | null {
-  const { target } = device;
-  const hasFile = (r: GithubRelease) => target !== null && pickAsset(r, target, device) !== null;
-  const sent = server.filter(hasFile);
+  const { target, version } = device;
+  const sent = server.filter((r) => target !== null && hasOwnFile(r, target, device));
+  const demanded = findUpdate(sent.filter((r) => r.required), version);
+  if (demanded) return { release: findUpdate(sent, version) ?? demanded, required: true };
   const own = new Set(sent.map((r) => parseVersion(r.tagName)!.join('.')));
-  const release = findUpdate([...sent, ...github.filter((r) => !own.has((parseVersion(r.tagName) ?? []).join('.')))], device.version);
-  if (!release) return null;
-  const wanted = sent.some((r) => r.required && compareVersions(r.tagName, device.version) > 0);
-  return { release, required: wanted && hasFile(release) };
+  const release = findUpdate([...sent, ...github.filter((r) => !own.has((parseVersion(r.tagName) ?? []).join('.')))], version);
+  return release && { release, required: false };
 }

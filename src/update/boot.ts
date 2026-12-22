@@ -91,9 +91,15 @@ export function autoOpenKeyForBootUpdate(input: {
   serverDown: boolean;
   dismissedTag: string | null;
   lastAutoOpenedKey: string | null;
+  /** The owner wants everyone on this version: an earlier "later" or "skip" does not count. */
+  required?: boolean;
 }): string | null {
   if (!input.minShown) return null;
   if (input.status !== 'available' || !input.releaseTag) return null;
+  if (input.required) {
+    const key = `${input.releaseTag}:required`;
+    return input.lastAutoOpenedKey === key ? null : key;
+  }
   if (input.dismissedTag === input.releaseTag) return null;
 
   const mode = input.serverDown ? 'server' : 'online';

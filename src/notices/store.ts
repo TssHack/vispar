@@ -34,7 +34,6 @@ const live = (now = Date.now()) => noticesFor(feed.notices, { platform: platform
 /**
  * Asks the server for its messages and updates. Calls at the same time share one request, and a failure
  * keeps what is known: the feed is an extra and must never show an error or a connection warning.
- * `known` is false when the server has not answered since the app started.
  */
 export function readFeed({ force = false, timeoutMs = TIMEOUT_MS }: { force?: boolean; timeoutMs?: number } = {}): Promise<Feed> {
   if (asking) return asking;
@@ -89,6 +88,8 @@ export function startNotices() {
   });
   setInterval(look, CHECK_EVERY);
 }
+
+export const lastFeed = (): Feed => feed;
 
 /** The feed as it was last read. The object only changes with a new answer, as useSyncExternalStore needs. */
 export const useFeed = (): Feed =>

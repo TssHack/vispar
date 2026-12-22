@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { GithubRelease } from '@/api/types';
-import { isAppPage, newerReleases, noticesFor, offerUpdate, parseFeed } from '@/notices/feed';
+import { isAppPage, noticesFor, offerUpdate, parseFeed } from '@/notices/feed';
 
 const app = vi.hoisted(() => ({ fetchJson: vi.fn(), notify: vi.fn(), permission: { value: 'granted' }, settings: { notifyNotices: true } }));
 vi.mock('react-native', () => ({ AppState: { addEventListener: vi.fn() }, Platform: { OS: 'android', isTV: false } }));
@@ -66,10 +66,9 @@ describe('updates from the server', () => {
     expect(offerUpdate([], server({ version: '2.7.1' }), device)).toBeNull();
   });
 
-  it('are required for older versions, also through a newer release, but never without a file for the device', () => {
+  it('are required for older versions, with the file that was sent even beside a newer release', () => {
     expect(offerUpdate([], server({ required: true }), device)?.required).toBe(true);
-    expect(offerUpdate([github('v2.9.0')], server({ required: true }), device)).toMatchObject({ release: { tagName: 'v2.9.0' }, required: true });
-    expect(offerUpdate([github('v2.9.0', [])], server({ required: true }), device)?.required).toBe(false);
+    expect(offerUpdate([github('v2.9.0')], server({ required: true }), device)).toMatchObject({ release: { tagName: 'v2.8.0', assets: [{ url: file.url }] }, required: true });
     expect(offerUpdate([github('v2.9.0')], server({ version: '2.7.0', required: true }), device)?.required).toBe(false);
   });
 
@@ -80,10 +79,13 @@ describe('updates from the server', () => {
     expect(offerUpdate([], server({ required: true }), { ...device, target: null })).toBeNull();
   });
 
-  it('are named by version and force, so the same answer read again is no change', () => {
-    expect(newerReleases(server(), '2.7.1')).toBe(newerReleases(server(), '2.7.1'));
-    expect(newerReleases(server({ required: true }), '2.7.1')).not.toBe(newerReleases(server(), '2.7.1'));
-    expect(newerReleases(server(), '2.8.0')).toBe('');
+  it('do not settle for the file of another kind of device', () => {
+    const sent = (name: string) => server({ required: true, files: [{ ...file, name }] });
+    const [phoneApk, tvApk, deb, appImage] = ['Vispar-2.8.0-android.apk', 'Vispar-2.8.0-android-tv.apk', 'Vispar-2.8.0-linux-amd64.deb', 'Vispar-2.8.0-linux-x86_64.AppImage'];
+    const tv = { ...device, tv: true };
+    const linux = (linuxPackage: 'deb' | 'rpm' | 'pacman' | 'appimage' | null) => ({ ...device, target: 'linux' as const, linuxPackage });
+    expect([offerUpdate([], sent(phoneApk), tv), offerUpdate([], sent(tvApk), device), offerUpdate([], sent(deb), linux('rpm')), offerUpdate([], sent(deb), linux('pacman')), offerUpdate([], sent(deb), linux(null)), offerUpdate([], sent(appImage), linux('deb'))]).toEqual([null, null, null, null, null, null]);
+    for (const [name, on] of [[tvApk, tv], [deb, linux('deb')], [appImage, linux(null)]] as const) expect(offerUpdate([], sent(name), on)?.required).toBe(true);
   });
 });
 

@@ -6,8 +6,8 @@ import { api } from '@/api/client';
 import type { GithubRelease } from '@/api/types';
 import { repoUrl } from '@/config';
 import { openLink } from '@/lib/openLink';
-import { newerReleases, offerUpdate } from '@/notices/feed';
-import { readFeed, useFeed } from '@/notices/store';
+import { offerUpdate, type ServerRelease } from '@/notices/feed';
+import { lastFeed, readFeed, useFeed } from '@/notices/store';
 
 import type { CheckStatus } from './boot';
 import { currentVersion } from './current';
@@ -41,8 +41,10 @@ type UpdateContextValue = {
   status: CheckStatus;
   /** Newer release from GitHub or our server (a new installer or access fix). */
   release: GithubRelease | null;
-  /** The owner asked for this update to be taken: it cannot be put off or skipped. */
+  /** The owner wants everyone on this update: it cannot be skipped, nor put off before trying it. */
   required: boolean;
+  /** The download was opened from the sheet. A required update can then be left for this session. */
+  tried: boolean;
   /** An over-the-air JS update was downloaded and applies on restart. */
   otaReady: boolean;
   /** The release sheet is open. */
@@ -68,11 +70,20 @@ const target = releaseTarget();
 /** Android, iOS and the desktop apps update from GitHub releases; the web build is normally always the latest deploy. */
 const releaseChecksSupported = target !== null;
 const otaSupported = Platform.OS !== 'web' && Updates.isEnabled && !__DEV__;
+/** With GitHub's answer in hand, a slow answer of our server is not worth more waiting: it is used when it comes. */
+const FEED_GRACE_MS = 1000;
+
+const offerFrom = (github: GithubRelease[], server: ServerRelease[], linuxPackage: LinuxPackage | null) =>
+  offerUpdate(github, server, { version: currentVersion, target, tv: Platform.isTV, linuxPackage });
 
 export function UpdateProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<CheckStatus>('idle');
-  const [release, setRelease] = useState<GithubRelease | null>(null);
-  const [required, setRequired] = useState(false);
+  const [check, setCheck] = useState<'idle' | 'checking' | 'done' | 'error'>('idle');
+  /** GitHub's last answer; a failed check keeps it. */
+  const [github, setGithub] = useState<GithubRelease[]>([]);
+  const feed = useFeed();
+  const [tried, setTried] = useState(false);
+  const githubRef = useRef(github);
+  githubRef.current = github;
   const [sheetOpen, setSheetOpen] = useState(false);
   const [otaReady, setOtaReady] = useState(false);
   const [skippedVersion, setSkippedVersion] = useState<string | null>(null);
@@ -81,7 +92,6 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   const [linuxPackage, setLinuxPackage] = useState<LinuxPackage | null>(null);
   const inflight = useRef<Promise<void> | null>(null);
   const wantOpenRef = useRef(false);
-  const checkedFor = useRef('');
 
   // The desktop shell knows whether it is an AppImage or a deb/rpm/pacman install.
   useEffect(() => {
@@ -94,6 +104,18 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       alive = false;
     };
   }, []);
+
+  // Worked out from the latest answers, never stored: an update that the server takes back is gone at once,
+  // from an open sheet too.
+  const offer = useMemo(() => offerFrom(github, feed.releases, linuxPackage), [github, feed, linuxPackage]);
+  const release = offer?.release ?? null;
+  const required = offer?.required ?? false;
+  const status: CheckStatus = check === 'idle' || check === 'checking' ? check : release ? 'available' : check === 'done' ? 'upToDate' : 'error';
+  const offeredTag = release?.tagName ?? null;
+  useEffect(() => {
+    setTried(false);
+    if (!offeredTag) setSheetOpen(false);
+  }, [offeredTag]);
 
   const checkOta = useCallback(async () => {
     if (!otaSupported) return;
@@ -115,48 +137,36 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
 
       const canCheckReleases = releaseChecksSupported || allowWeb;
       const run = (async () => {
-        setStatus('checking');
+        setCheck('checking');
         try {
+          const limit = timeoutMs ? { timeoutMs } : undefined;
+          const asked = canCheckReleases ? readFeed({ force: true, ...limit }).then(() => true, () => false) : Promise.resolve(false);
           // Run OTA and GitHub release checks in parallel so a stalled OTA check never delays the release check.
-          const [, releasesResult, feedResult] = await Promise.allSettled([
-            checkOta(),
-            canCheckReleases ? api.releases(timeoutMs ? { timeoutMs } : undefined) : Promise.resolve(null),
-            canCheckReleases ? readFeed({ force: true, ...(timeoutMs ? { timeoutMs } : {}) }) : Promise.resolve(null),
-          ]);
+          const [, releasesResult] = await Promise.allSettled([checkOta(), canCheckReleases ? api.releases(limit) : Promise.resolve(null)]);
           if (!canCheckReleases) {
-            setStatus('upToDate');
+            setCheck('done');
             return;
           }
-          const github = releasesResult.status === 'fulfilled' ? releasesResult.value : null;
-          const server = feedResult.status === 'fulfilled' ? (feedResult.value?.releases ?? null) : null;
-          // Read again here: the desktop shell may have answered after this check was set up.
+          const answer = releasesResult.status === 'fulfilled' ? releasesResult.value : null;
+          await (answer ? Promise.race([asked, new Promise((done) => setTimeout(done, FEED_GRACE_MS))]) : asked);
+          if (answer) {
+            setGithub(answer);
+            const now = Date.now();
+            setLastCheckedAt(now);
+            AsyncStorage.setItem(LAST_CHECK, String(now)).catch(() => {});
+          }
           const linux = target === 'linux' ? await readLinuxPackage().catch(() => null) : null;
-          const offer = offerUpdate(github ?? [], server ?? [], { version: currentVersion, target, tv: Platform.isTV, linuxPackage: linux });
-          // Either source is enough to offer an update; only GitHub's silence leaves "up to date" unproven.
-          if (!offer && !github) {
-            setStatus('error');
-            return;
-          }
-          const next = offer?.release ?? null;
-          setRequired(offer?.required ?? false);
-          const now = Date.now();
-          setLastCheckedAt(now);
-          AsyncStorage.setItem(LAST_CHECK, String(now)).catch(() => {});
-          if (!next) {
-            setRelease(null);
-            setStatus('upToDate');
-            return;
-          }
+          const found = offerFrom(answer ?? githubRef.current, lastFeed().releases, linux);
           const skipped = await AsyncStorage.getItem(SKIPPED).catch(() => null);
           setSkippedVersion(skipped);
-          setRelease(next);
-          setStatus('available');
+          // Only GitHub lists every release, so without its answer "up to date" is not proven.
+          setCheck(answer ? 'done' : 'error');
           // A manual check always shows the sheet; a deferred splash check lets Shell open it after the intro.
-          if (wantOpenRef.current || (!deferOpen && (!silent || offer!.required || skipped !== next.tagName))) {
+          if (found && (wantOpenRef.current || (!deferOpen && (!silent || found.required || skipped !== found.release.tagName)))) {
             setSheetOpen(true);
           }
         } catch {
-          setStatus('error');
+          setCheck('error');
         } finally {
           inflight.current = null;
           wantOpenRef.current = false;
@@ -198,26 +208,15 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     };
   }, [checkNow, checkOta]);
 
-  // The half-hourly look at the server can bring an update long before the next check of GitHub is due.
-  const feed = useFeed();
-  useEffect(() => {
-    if (!releaseChecksSupported || status === 'idle' || status === 'checking') return;
-    const newer = newerReleases(feed.releases, currentVersion);
-    // One check for each change on the server. The check reads the feed again, so comparing the feed itself would never end.
-    if (!newer || checkedFor.current === newer) return;
-    checkedFor.current = newer;
-    void checkNow({ silent: true });
-  }, [feed, status, checkNow]);
-
   const openSheet = useCallback(() => {
     setSheetOpen(true);
   }, []);
 
   const dismiss = useCallback(() => {
-    if (required) return;
+    if (required && !tried) return;
     setSheetOpen(false);
     if (release) setDismissedVersion(release.tagName);
-  }, [release, required]);
+  }, [release, required, tried]);
 
   const skipThisVersion = useCallback(() => {
     if (required) return;
@@ -234,7 +233,8 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     const url = asset?.url || release?.htmlUrl || `${repoUrl}/releases/latest`;
     // The sheet is a window of its own on phones and TV: the message would be behind it.
     void openLink(url).then((opened) => {
-      if (!opened) setSheetOpen(false);
+      if (opened) setTried(true);
+      else setSheetOpen(false);
     });
   }, [release, linuxPackage]);
 
@@ -246,6 +246,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       status,
       release,
       required,
+      tried,
       otaReady,
       sheetOpen,
       skippedVersion,
@@ -261,7 +262,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
         Updates.reloadAsync().catch(() => {});
       },
     }),
-    [status, release, required, otaReady, sheetOpen, skippedVersion, dismissedVersion, lastCheckedAt, linuxPackage, checkNow, openSheet, install, dismiss, skipThisVersion],
+    [status, release, required, tried, otaReady, sheetOpen, skippedVersion, dismissedVersion, lastCheckedAt, linuxPackage, checkNow, openSheet, install, dismiss, skipThisVersion],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
