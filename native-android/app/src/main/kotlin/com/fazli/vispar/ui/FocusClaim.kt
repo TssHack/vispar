@@ -1,26 +1,52 @@
 package com.fazli.vispar.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+
+/** The place of a page where the remote starts. */
+const val START = 0
 
 /**
- * Where the remote starts on a page of a TV: once, at the first item. Lives as long as the window, because a
- * list forgets its items when they scroll away and a page when another tab is opened; later the remote
- * stays where the viewer put it.
+ * Where the remote goes on a page of a TV: first to its start, and when the viewer comes back from a page
+ * above to the place it was left at. Lives as long as the page is open, because a list forgets its items when
+ * they scroll away and a page when another one covers it; otherwise the remote stays where the viewer put it.
  */
 class FocusClaim {
-    /** The item that asks for the remote when it is there. */
-    var next by mutableStateOf<Int?>(0)
+    /** The place that asks for the remote when it is there. */
+    var next by mutableStateOf<Any?>(START)
         private set
+    private var last: Any = START
 
-    /** Something on the page has it now. */
-    fun claimed() {
+    /** This place has it now. */
+    fun claimed(place: Any) {
+        last = place
         next = null
     }
 
-    /** This item asks next, once: for when the control that has the remote is about to go away. */
-    fun handTo(index: Int) {
-        next = index
+    /** This place asks next, once: for when the control that has the remote is about to go away. */
+    fun handTo(place: Any) {
+        next = place
     }
+
+    /** The page is on top again. */
+    fun again() {
+        next = last
+    }
+}
+
+/** Makes a control, or a group of them, one of the places of a claim. */
+@Composable
+fun Modifier.claims(claim: FocusClaim, place: Any): Modifier {
+    if (!window.isTv) return this
+    val ask = remember { FocusRequester() }
+    if (claim.next == place) LaunchedEffect(Unit) { runCatching { ask.requestFocus() } }
+    return focusRequester(ask).onFocusChanged { if (it.hasFocus) claim.claimed(place) }
 }

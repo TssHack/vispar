@@ -1,0 +1,200 @@
+package com.fazli.vispar.ui
+
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.view.animation.AnimationUtils
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import com.fazli.vispar.VisparApp
+import com.fazli.vispar.core.ContentType
+import com.fazli.vispar.core.Page
+import com.fazli.vispar.core.Pages
+import com.fazli.vispar.core.PlayContext
+import com.fazli.vispar.core.Poster
+import com.fazli.vispar.core.Progress
+import com.fazli.vispar.core.Source
+import com.fazli.vispar.core.StoreJson
+import com.fazli.vispar.core.Tab
+import kotlin.math.PI
+import kotlin.math.cos
+
+/** Where a page can lead to. */
+class Links(
+    val open: (Poster) -> Unit,
+    val genre: (ContentType, String) -> Unit,
+    val back: () -> Unit,
+    val home: () -> Unit,
+    val share: (Poster) -> Unit,
+    val play: (Source, PlayContext) -> Unit,
+    /** The list of other players. */
+    val playWith: (Source, PlayContext) -> Unit,
+    /** Goes on where a title was left. */
+    val resume: (Progress) -> Unit,
+    val download: (Source, title: String) -> Unit,
+)
+
+private val PagesSaver = Saver<Pages, String>(
+    save = { StoreJson.encodeToString(Pages.serializer(), it) },
+    restore = { runCatching { StoreJson.decodeFromString(Pages.serializer(), it) }.getOrNull() },
+)
+
+private fun share(context: Context, poster: Poster) {
+    val path = if (poster.type == ContentType.SERIE) "series" else "movie"
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${poster.title} — ویسپار\nvispar://$path/${poster.id}")
+    // A TV may have nothing to share with.
+    runCatching { context.startActivity(Intent.createChooser(send, null)) }
+}
+
+/** The pages of the app, on top of each other. */
+@Composable
+fun Shell(app: VisparApp) {
+    var pages by rememberSaveable(stateSaver = PagesSaver) { mutableStateOf(Pages()) }
+    val claims = remember { HashMap<Pair<Int, Tab?>, FocusClaim>() }
+    fun claim(page: Page) = claims.getOrPut(page.id to (page as? Page.Tabs)?.tab) { FocusClaim() }
+    val back = {
+        pages = pages.back()
+        claim(pages.top).again()
+    }
+    BackHandler(pages.canGoBack, back)
+
+    val context = LocalContext.current
+    val links = remember(context) {
+        // The player and the other apps follow in the order of docs/android-native.md.
+        val later = { what: String -> app.toaster.show("$what در این نسخه‌ی آزمایشی هنوز آماده نیست", Icons.INFO) }
+        Links(
+            open = { pages = pages.open(it.type, it.id) },
+            genre = { type, genre -> pages = pages.genre(type, genre) },
+            back = back,
+            home = { pages = pages.home() },
+            share = { share(context, it) },
+            play = { _, _ -> later("پخش") },
+            playWith = { _, _ -> later("پخش با برنامه‌های دیگر") },
+            resume = { later("پخش") },
+            download = { _, _ -> later("دانلود") },
+        )
+    }
+
+    val kept = rememberSaveableStateHolder()
+    Box(Modifier.fillMaxSize().background(colors.bg)) {
+        PageTransitions(pages.top.id) { id ->
+            // A page that was closed is still drawn while it leaves.
+            val last = remember { arrayOf(pages.find(id)) }
+            val page = pages.find(id)?.also { last[0] = it } ?: last[0] ?: return@PageTransitions
+            // Its place and filters are kept while others lie on top of it, and go with it.
+            DisposableEffect(id) {
+                onDispose {
+                    if (pages.find(id) == null) {
+                        kept.removeState(id)
+                        claims.keys.removeAll { it.first == id }
+                    }
+                }
+            }
+            kept.SaveableStateProvider(id) {
+                when (page) {
+                    is Page.Tabs -> TabsPage(app, page, claim(page), links, { pages = pages.select(id, it) }, { pages = pages.genreTaken(id) })
+                    is Page.Title -> TitleScreen(app, page, claim(page), links)
+                }
+            }
+        }
+        ToastHost(app.toaster)
+    }
+}
+
+@Composable
+private fun TabsPage(app: VisparApp, page: Page.Tabs, claim: FocusClaim, links: Links, select: (Tab) -> Unit, genreTaken: () -> Unit) {
+    val kept = rememberSaveableStateHolder()
+    // One content that moves: turning a tablet or a phone puts it in another frame, with its filters and its place.
+    val content = remember {
+        movableContentOf { page: Page.Tabs, claim: FocusClaim, select: (Tab) -> Unit, genreTaken: () -> Unit ->
+            val tab = page.tab
+            kept.SaveableStateProvider(tab) {
+                when (tab) {
+                    Tab.HOME -> HomeScreen(app, links, claim, select)
+                    Tab.MOVIES -> CatalogScreen(app, ContentType.MOVIE, tab.longLabel, claim, page.genre, genreTaken, links.open)
+                    Tab.SERIES -> CatalogScreen(app, ContentType.SERIE, tab.longLabel, claim, page.genre, genreTaken, links.open)
+                    // The other pages follow in the order of docs/android-native.md.
+                    else -> Box(Modifier.fillMaxSize().background(colors.bg), contentAlignment = Alignment.Center) { Txt(tab.longLabel, size = 18f, weight = 800, align = TextAlign.Center) }
+                }
+            }
+        }
+    }
+    when {
+        window.isTv -> Row(Modifier.fillMaxSize().background(colors.bg)) {
+            SideRail(page.tab, select)
+            Box(Modifier.weight(1f)) { content(page, claim, select, genreTaken) }
+        }
+        window.isWide -> Column(Modifier.fillMaxSize().background(colors.bg)) {
+            TopNav(page.tab, select, Modifier.statusBarsPadding())
+            Box(Modifier.weight(1f)) { content(page, claim, select, genreTaken) }
+        }
+        else -> Column(Modifier.fillMaxSize().background(colors.bg)) {
+            Box(Modifier.weight(1f)) { content(page, claim, select, genreTaken) }
+            BottomNav(page.tab, select)
+        }
+    }
+}
+
+/** `accelerate_decelerate` of Android. */
+private val SlowAtEnds = Easing { (cos((it + 1) * PI) / 2 + 0.5).toFloat() }
+
+/** The movements of the Expo app: those of the pages of Android itself, before and since version 13, and a fade on TVs. */
+@Composable
+private fun PageTransitions(top: Int, page: @Composable (Int) -> Unit) {
+    val still = reducedMotion
+    val tv = window.isTv
+    val context = LocalContext.current
+    val slide = remember {
+        if (Build.VERSION.SDK_INT < 33) null else AnimationUtils.loadInterpolator(context, android.R.interpolator.fast_out_extra_slow_in).let { curve -> Easing(curve::getInterpolation) }
+    }
+    AnimatedContent(
+        top,
+        Modifier.fillMaxSize(),
+        transitionSpec = {
+            val opens = targetState > initialState
+            val (enter, exit) = when {
+                still -> EnterTransition.None to ExitTransition.None
+                tv -> fadeIn(tween(150)) to fadeOut(tween(150))
+                slide != null && opens -> slideInHorizontally(tween(450, easing = slide)) { it / 10 } + fadeIn(tween(83, 50, LinearEasing)) to slideOutHorizontally(tween(450, easing = slide)) { -it / 10 }
+                slide != null -> slideInHorizontally(tween(450, easing = slide)) { -it / 10 } to slideOutHorizontally(tween(450, easing = slide)) { it / 10 } + fadeOut(tween(83, 35, LinearEasing))
+                opens -> scaleIn(tween(200, easing = SlowAtEnds), 0.85f) + fadeIn(tween(100, 100, SlowAtEnds)) to scaleOut(tween(200, easing = SlowAtEnds), 1.15f) + fadeOut(tween(100, 100, SlowAtEnds), 0.4f)
+                else -> scaleIn(tween(200, easing = SlowAtEnds), 1.15f) + fadeIn(tween(100, 50, SlowAtEnds)) to scaleOut(tween(200, easing = SlowAtEnds), 0.85f) + fadeOut(tween(100, 50, SlowAtEnds))
+            }
+            // The page that was opened later is always the one in front.
+            ContentTransform(enter, exit, targetContentZIndex = targetState.toFloat(), sizeTransform = null)
+        },
+        label = "pages",
+    ) { page(it) }
+}

@@ -10,6 +10,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem
 
 import { createRotation, endpointsFor, type Endpoint } from '@/api/endpoints';
 import { parsePosterList, parseReleases, parseSearch, parseSeasons } from '@/api/parse';
+import { lookUp } from '@/api/lookup';
 import { playablePosters, playableSeasons } from '@/api/playable';
 import type { Poster, Season, Source } from '@/api/types';
 import { activeCount, applyFilters, EMPTY_FILTERS, optionsFrom, type Filters } from '@/filters/filters';
@@ -23,10 +24,12 @@ import { gridMetrics } from '@/lib/gridLayout';
 import { keepPlace, keepSlide, toSlide, type Slides } from '@/lib/keepPlace';
 import { addRecent, migrateRecent, normalizeSearch, removeRecent } from '@/lib/recentSearches';
 import { clampSeason, locateEpisode, nextUp } from '@/lib/seasons';
+import { similarTo } from '@/lib/similar';
 import { pickSource, sortSources } from '@/lib/sources';
 import { setSubtitleChoice, subtitleStore, type SubtitleChoice, type SubtitleLibrary } from '@/lib/subtitles/store';
 import { canResume, continueWatching, findSaved, history, isFinished, lastEpisodeMark, libraryStore, progressKey, saveProgress, toggleFavorite, type EpisodeRef, type Library, type Progress } from '@/library/store';
 import { describeAudio, findAudio, migrateChoices, playbackChoices, rememberPlayback, type PlaybackChoices } from '@/player/choices';
+import { titleMetrics } from '@/lib/titleLayout';
 import { railMetrics, tvHeroHeight, tvHeroTitleSize } from '@/lib/tvLayout';
 import { cleanQuery, compactText, fallbackPlans, matchCached, normalizeWords, rankResults, startsAtWordBoundary, titleMatches } from '@/search/query';
 import { splitCompound } from '@/search/split';
@@ -291,6 +294,10 @@ describe('answers the Kotlin app must give too', () => {
       layout(...a);
       return gridMetrics(useLayout());
     };
+    const title = (...a: Parameters<typeof layout>) => {
+      layout(...a);
+      return titleMetrics(useLayout());
+    };
     const layout = (width: number, height: number, tv: boolean, density: string) => {
       Object.assign(device, { width, height, density });
       device.platform.isTV = tv;
@@ -307,6 +314,7 @@ describe('answers the Kotlin app must give too', () => {
     golden('layout', [
       ...cases('layout', layout, every),
       ...cases('gridMetrics', grid, every),
+      ...cases('titleMetrics', title, [...windows, [699, 900], [700, 900], [960, 540], [1000, 700], [2700, 1500], [4000, 2000]].flatMap(([w, h]) => [[w!, h!, false, 'normal'], [w!, h!, true, 'normal']] as [number, number, boolean, string][])),
       ...cases('railMetrics', railMetrics, heights.flatMap(([h]) => [1, 5, 6, 9].map((n): [number, number] => [h, n]))),
       ...cases('tvHeroHeight', tvHeroHeight, heights),
       ...cases('tvHeroTitleSize', tvHeroTitleSize, heights),
@@ -319,6 +327,32 @@ describe('answers the Kotlin app must give too', () => {
       ...cases('toSlide', (shown: Slides<Poster>, n: number) => answer(toSlide(shown, n)), [
         [slides([a, b, c], 0), 2], [slides([a, b, c], 0, [d, b, a]), 1], [slides([a, b], 0, [d, e]), 1], [slides([a, b], 0), 9],
       ]),
+    ]);
+  });
+
+  it('title pages', async () => {
+    const g = (...t: string[]) => t.map((title, id) => ({ id, title }));
+    const p = (id: number, o: Partial<Poster> = {}) => poster(`t${id}`, { id, ...o });
+    const known = [
+      p(1, { genres: g('درام', 'اکشن'), imdb: 7 }), p(2, { genres: g('درام'), imdb: 9 }), p(3, { genres: g('اکشن', 'درام', 'کمدی'), imdb: 5 }), p(4, { genres: g('کمدی'), imdb: 9 }), p(5, { genres: g('درام'), imdb: 9 }),
+      p(1, { type: 'serie', genres: g('درام', 'اکشن'), sources: [] }), p(6, { genres: [] }), p(7, { genres: g('اکشن', 'اکشن'), imdb: 1 }), ...Array.from({ length: 18 }, (_, i) => p(100 + i, { genres: g('ترسناک'), imdb: i % 5 })),
+    ];
+    type Find = [type: 'movie' | 'serie', id: number, title: string | null, found: Poster[] | null, pages: (Poster[] | null)[], maxPages: number];
+    /** null stands for a request that fails. */
+    const answer = (list: Poster[] | null | undefined) => {
+      if (list === null) throw new Error('network');
+      return list ?? [];
+    };
+    const find = (...[type, id, title, found, pages, maxPages]: Find) =>
+      lookUp({ type, id, title: title ?? undefined, search: async () => answer(found), list: async (n) => answer(pages[n]), maxPages }).then((x) => x?.title ?? null, () => 'failed');
+    const pages = [[p(1), p(2)], [p(3)], [], [p(4)]];
+    const finds: Find[] = [
+      ['movie', 9, 'x', [p(9)], pages, 10], ['movie', 9, 'x', [p(9, { type: 'serie' })], pages, 10], ['movie', 3, null, null, pages, 10], ['movie', 3, ' ', null, pages, 10], ['movie', 3, 'x', null, pages, 10], ['movie', 9, 'x', null, pages, 10],
+      ['movie', 4, null, [], pages, 10], ['movie', 3, null, [], pages, 1], ['movie', 9, 'x', [], [null], 10], ['movie', 9, 'x', [p(9)], [null], 10], ['movie', 9, null, [], [], 10],
+    ];
+    golden('titles', [
+      ...cases('similarTo', (poster: Poster, list: Poster[]) => similarTo(poster, list).map((x) => x.id), [known[0]!, known[3]!, known[5]!, known[6]!, known[8]!].map((x): [Poster, Poster[]] => [x, known])),
+      ...(await Promise.all(finds.map(async (args) => ({ fn: 'lookUp', args, out: await find(...args) })))),
     ]);
   });
 

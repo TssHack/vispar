@@ -11,6 +11,8 @@ import { useLayout } from '@/hooks/useLayout';
 import { toggleFavorite, useIsFavorite } from '@/library/store';
 import { genreRoute } from '@/lib/catalogRoutes';
 import { faNum, faScore, faYear, joinMeta } from '@/lib/format';
+import { similarTo } from '@/lib/similar';
+import { titleMetrics } from '@/lib/titleLayout';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, tapSlop } from '@/theme/tokens';
 
@@ -146,21 +148,6 @@ export function SecondaryActions({ poster }: { poster: Poster }) {
   );
 }
 
-/** Same type, sharing a genre, best-rated first. Built from what the app already loaded. */
-function useSimilar(poster: Poster) {
-  return useMemo(() => {
-    const titles = new Set(poster.genres.map((g) => g.title));
-    if (!titles.size) return [];
-    return knownPosters()
-      .filter((p) => p.type === poster.type && p.id !== poster.id)
-      .map((p) => ({ p, score: p.genres.filter((g) => titles.has(g.title)).length }))
-      .filter((x) => x.score > 0)
-      .sort((a, b) => b.score - a.score || b.p.imdb - a.p.imdb)
-      .slice(0, 16)
-      .map((x) => x.p);
-  }, [poster]);
-}
-
 type Props = {
   poster: Poster;
   extraMeta?: string;
@@ -172,12 +159,13 @@ type Props = {
 /** Shared layout for movie and series pages: backdrop, poster, info, actions, sections, similar. */
 export function DetailHeader({ poster, extraMeta, actions, children }: Props) {
   const { colors } = useTheme();
-  const { isWide, isTV, isWeb, gutter, maxContent, width } = useLayout();
+  const layout = useLayout();
+  const { isWide, isTV, gutter, maxContent } = layout;
   const [expanded, setExpanded] = useState(false);
-  const similar = useSimilar(poster);
+  // Built from what the app already loaded.
+  const similar = useMemo(() => similarTo(poster, knownPosters()), [poster]);
   const big = isWide || isTV;
-  const backdropH = big && !isTV ? Math.round(Math.min(640, Math.max(460, width * 0.24))) : big ? 460 : 340;
-  const posterW = big ? 220 : 108;
+  const { backdrop: backdropH, poster: posterW } = titleMetrics(layout);
 
   const meta = joinMeta(
     faYear(poster.year),

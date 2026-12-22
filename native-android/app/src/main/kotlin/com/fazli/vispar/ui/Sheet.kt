@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -44,16 +46,12 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import com.fazli.vispar.R
 
-private val Veil = Color(0xFF040407).copy(alpha = 0.7f)
+private val Veil = Color(0xFF040407)
 
-/** A sheet over the page: from below on phones, at the side where Persian starts on wide windows and TVs. */
+/** What lies over the page: a veil that closes it, and the panel. It has insets of its own, so read those of the page outside. */
 @Composable
-fun Sheet(title: String, onClose: () -> Unit, actions: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val side = window.isWide || window.isTv
+fun SheetWindow(onClose: () -> Unit, fade: Boolean, veil: Float, panel: @Composable BoxScope.() -> Unit) {
     val dark = colors.dark
-    // Read here: the window of a sheet has insets of its own.
-    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val close by rememberUpdatedState(onClose)
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
@@ -61,7 +59,7 @@ fun Sheet(title: String, onClose: () -> Unit, actions: @Composable RowScope.() -
             val sheet = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
             // The veil below is the only one, and it moves with the sheet.
             sheet.setDimAmount(0f)
-            sheet.setWindowAnimations(if (side) R.style.SheetFade else R.style.SheetSlide)
+            sheet.setWindowAnimations(if (fade) R.style.SheetFade else R.style.SheetSlide)
             WindowCompat.getInsetsController(sheet, view).apply {
                 isAppearanceLightStatusBars = !dark
                 isAppearanceLightNavigationBars = !dark
@@ -72,7 +70,7 @@ fun Sheet(title: String, onClose: () -> Unit, actions: @Composable RowScope.() -
             Box(
                 Modifier
                     .matchParentSize()
-                    .background(Veil)
+                    .background(Veil.copy(alpha = veil))
                     .pointerInput(Unit) { detectTapGestures { close() } }
                     .semantics {
                         contentDescription = "بستن"
@@ -82,38 +80,56 @@ fun Sheet(title: String, onClose: () -> Unit, actions: @Composable RowScope.() -
                         }
                     },
             )
-            val shape = if (side) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-            Column(
-                Modifier
-                    .align(if (side) Alignment.TopStart else Alignment.BottomCenter)
-                    .then(if (side) Modifier.width(440.dp).fillMaxHeight() else Modifier.fillMaxWidth().heightIn(max = (window.height * 0.9f).dp))
-                    .background(colors.surface, shape)
-                    // A tap beside a control must not reach the veil.
-                    .pointerInput(Unit) { detectTapGestures {} }
-                    .padding(top = if (side) top + 20.dp else 12.dp),
-            ) {
-                if (!side) Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp).size(40.dp, 5.dp).background(colors.lineStrong, RoundedCornerShape(3.dp)))
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Txt(title, Modifier.weight(1f).semantics { heading() }, size = 20f, weight = 800)
-                    Focusable(onClose, Modifier.size(44.dp).background(colors.surface2, RoundedCornerShape(14.dp)), ringRadius = 14.dp, label = "بستن", contentAlignment = Alignment.Center) {
-                        Icon(Icons.CLOSE, 18)
-                    }
-                }
-                Column(
-                    Modifier.weight(1f, fill = side).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(24.dp),
-                    content = content,
-                )
-                val line = colors.line
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .drawBehind { drawLine(line, Offset(0f, 0.5.dp.toPx()), Offset(size.width, 0.5.dp.toPx()), 1.dp.toPx()) }
-                        .padding(start = 16.dp, end = 16.dp, top = 17.dp, bottom = 16.dp + bottom),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    content = actions,
-                )
+            panel()
+        }
+    }
+}
+
+/** The handle at the top of a sheet that comes from below. */
+@Composable
+fun ColumnScope.SheetHandle(below: Dp) = Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = below).size(40.dp, 5.dp).background(colors.lineStrong, RoundedCornerShape(3.dp)))
+
+@Composable
+fun CloseButton(onClose: () -> Unit) = Focusable(onClose, Modifier.size(44.dp).background(colors.surface2, RoundedCornerShape(14.dp)), ringRadius = 14.dp, label = "بستن", contentAlignment = Alignment.Center) {
+    Icon(Icons.CLOSE, 18)
+}
+
+/** A sheet over the page: from below on phones, at the side where Persian starts on wide windows and TVs. */
+@Composable
+fun Sheet(title: String, onClose: () -> Unit, actions: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val side = window.isWide || window.isTv
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    SheetWindow(onClose, fade = side, veil = 0.7f) {
+        val shape = if (side) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        Column(
+            Modifier
+                .align(if (side) Alignment.TopStart else Alignment.BottomCenter)
+                .then(if (side) Modifier.width(440.dp).fillMaxHeight() else Modifier.fillMaxWidth().heightIn(max = (window.height * 0.9f).dp))
+                .background(colors.surface, shape)
+                // A tap beside a control must not reach the veil.
+                .pointerInput(Unit) { detectTapGestures {} }
+                .padding(top = if (side) top + 20.dp else 12.dp),
+        ) {
+            if (!side) SheetHandle(8.dp)
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Txt(title, Modifier.weight(1f).semantics { heading() }, size = 20f, weight = 800)
+                CloseButton(onClose)
             }
+            Column(
+                Modifier.weight(1f, fill = side).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+                content = content,
+            )
+            val line = colors.line
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .drawBehind { drawLine(line, Offset(0f, 0.5.dp.toPx()), Offset(size.width, 0.5.dp.toPx()), 1.dp.toPx()) }
+                    .padding(start = 16.dp, end = 16.dp, top = 17.dp, bottom = 16.dp + bottom),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                content = actions,
+            )
         }
     }
 }

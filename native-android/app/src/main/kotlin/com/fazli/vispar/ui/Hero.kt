@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -149,14 +150,9 @@ fun Hero(latest: List<Poster>, loading: Boolean, auto: Boolean, claim: FocusClai
     val poster = slides.items[slides.index.coerceIn(0, count - 1)]
     SideEffect { last = poster.slide }
     val first = remember { FocusRequester() }
-    if (window.isTv && claim.next != null) {
-        LaunchedEffect(Unit) {
-            runCatching { first.requestFocus() }
-            claim.claimed()
-        }
-    }
+    if (window.isTv && claim.next == START) LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Box(
-        Modifier.padding(horizontal = gutter).pointerInput(Unit) {
+        Modifier.padding(horizontal = gutter).onFocusChanged { if (it.hasFocus) claim.claimed(START) }.pointerInput(Unit) {
             var moved = 0f
             detectHorizontalDragGestures(
                 onDragStart = { moved = 0f },

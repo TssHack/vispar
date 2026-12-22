@@ -36,8 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -147,9 +145,7 @@ fun CatalogGrid(
                 }
             }
             itemsIndexed(items, key = { _, p -> p.key }, contentType = { _, _ -> "poster" }) { i, poster ->
-                val ask = remember { FocusRequester() }
-                PosterCard(poster, m.cell, library.marks(poster), showRatings, { onOpen(poster) }, Modifier.focusRequester(ask), onFocus = { if (it) claim.claimed() })
-                if (tv && claim.next == i) LaunchedEffect(Unit) { runCatching { ask.requestFocus() } }
+                PosterCard(poster, m.cell, library.marks(poster), showRatings, { onOpen(poster) }, Modifier.claims(claim, i))
             }
             if (end != null) {
                 val failure = error.takeIf { end.failed && items.isNotEmpty() }
@@ -241,7 +237,7 @@ fun CatalogScreen(app: VisparApp, type: ContentType, title: String, claim: Focus
         error = state.error,
         onRetry = {
             // The button goes away with the empty page.
-            if (items.isEmpty()) claim.handTo(0)
+            if (items.isEmpty()) claim.handTo(START)
             list.more()
         },
         onOpen = onOpen,
@@ -253,7 +249,7 @@ fun CatalogScreen(app: VisparApp, type: ContentType, title: String, claim: Focus
                 EmptyState("موردی با این فیلترها پیدا نشد", "فیلترها را کمتر کنید یا پاکشان کنید.") {
                     Button(
                         {
-                            claim.handTo(0)
+                            claim.handTo(START)
                             filters = Filters(sort = filters.sort)
                         },
                         text = "پاک کردن فیلترها",

@@ -32,6 +32,70 @@ keys() {
   done
 }
 
+# Taps the first thing with this label, wherever it is.
+tap_label() {
+  local left top right bottom
+  timeout 20 adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
+  read -r left top right bottom <<<"$(timeout 20 adb exec-out cat /sdcard/window.xml | sed 's|>|>\n|g' | grep -m1 -E "content-desc=\"$1" | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')" || true
+  if [ -n "${bottom:-}" ]; then adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2)); else echo "Not on the screen: $1"; fi
+}
+
+swipe_up() {
+  adb shell input swipe $((width / 2)) $((height * 3 / 4)) $((width / 2)) $((height / 4)) 600
+  sleep 4
+}
+
+# A film and a series: from the top to the end, and the files of an episode.
+titles() {
+  if [ "${DEVICE:-phone}" = tv ]; then
+    keys RIGHT UP UP UP UP UP UP DOWN CENTER
+    sleep 8
+    keys CENTER
+    sleep 6
+    shot "$1-1-film"
+    keys DOWN DOWN
+    sleep 2
+    shot "$1-2-film-below"
+    # The remote must be on the poster it came from.
+    adb shell input keyevent KEYCODE_BACK
+    sleep 3
+    shot "$1-3-back"
+    keys RIGHT UP UP UP UP UP UP DOWN DOWN CENTER
+    sleep 8
+    keys CENTER
+    sleep 10
+    shot "$1-4-series"
+    keys DOWN DOWN DOWN
+    sleep 2
+    shot "$1-5-series-below"
+    keys LEFT CENTER
+    sleep 3
+    shot "$1-6-files"
+  else
+    tap 693 919
+    sleep 6
+    tap 830 350
+    sleep 6
+    shot "$1-1-film"
+    swipe_up
+    shot "$1-2-film-below"
+    swipe_up
+    shot "$1-3-film-end"
+    adb shell input keyevent KEYCODE_BACK
+    sleep 3
+    tap 500 919
+    sleep 6
+    tap 830 350
+    sleep 10
+    shot "$1-4-series"
+    swipe_up
+    shot "$1-5-series-below"
+    tap_label 'کیفیت‌ها و دانلود قسمت'
+    sleep 3
+    shot "$1-6-files"
+  fi
+}
+
 for app in expo kotlin; do
   [ -f "$apks/$app.apk" ] || continue
   for theme in ${THEMES:-dark light}; do
@@ -43,7 +107,9 @@ for app in expo kotlin; do
     shot "$app-$theme-0-start"
     sleep 25
     shot "$app-$theme-1-home"
-    if [ "${DEVICE:-phone}" = tv ]; then
+    if [ "${PART:-lists}" = titles ]; then
+      titles "$app-$theme-title"
+    elif [ "${DEVICE:-phone}" = tv ]; then
       adb shell input keyevent KEYCODE_DPAD_DOWN
       sleep 2
       shot "$app-$theme-2-down"
@@ -63,8 +129,7 @@ for app in expo kotlin; do
       shot "$app-$theme-6-further"
     else
       for step in 2 3; do
-        adb shell input swipe $((width / 2)) $((height * 3 / 4)) $((width / 2)) $((height / 4)) 600
-        sleep 4
+        swipe_up
         shot "$app-$theme-$step-scrolled"
       done
       # The second tab, its filters, and one genre.
@@ -79,8 +144,7 @@ for app in expo kotlin; do
       tap 380 149
       sleep 8
       shot "$app-$theme-6-genre"
-      adb shell input swipe $((width / 2)) $((height * 3 / 4)) $((width / 2)) $((height / 4)) 600
-      sleep 4
+      swipe_up
       shot "$app-$theme-7-further"
     fi
     adb logcat -d -b crash >"$shots/$app-$theme-crash.log" || true

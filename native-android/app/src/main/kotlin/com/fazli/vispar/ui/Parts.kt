@@ -58,12 +58,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,33 +95,39 @@ fun Txt(
     line: Float = 1.6f,
     maxLines: Int = Int.MAX_VALUE,
     align: TextAlign = TextAlign.Right,
+    /** Bold words in front, in the colour of titles. */
+    lead: String = "",
 ) {
     val lineHeight = (size * line).roundToInt().sp
     val lines = remember { intArrayOf(0) }
-    BasicText(
-        text,
-        // Compose adds room when a line is lower than the letters of the font can be. React Native does not.
-        modifier.layout { text, limits ->
-            val placed = text.measure(limits)
-            val height = if (lines[0] == 0) placed.height else minOf(placed.height, lines[0] * ceil(lineHeight.toPx()).toInt()).coerceAtLeast(limits.minHeight)
-            layout(placed.width, height) { placed.place(0, -(placed.height - height + 1) / 2) }
-        },
-        onTextLayout = { lines[0] = it.lineCount },
-        style = TextStyle(
-            color = color,
-            fontFamily = Arad,
-            fontSize = wholePixels(size),
-            fontWeight = FontWeight(weight),
-            lineHeight = lineHeight,
-            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-            platformStyle = PlatformTextStyle(includeFontPadding = false),
-            textAlign = align,
-            // A Latin title reads left to right and still lines up with the Persian around it.
-            textDirection = TextDirection.Content,
-        ),
-        maxLines = maxLines,
-        overflow = TextOverflow.Ellipsis,
+    // Compose adds room when a line is lower than the letters of the font can be. React Native does not.
+    val exact = modifier.layout { words, limits ->
+        val placed = words.measure(limits)
+        val height = if (lines[0] == 0) placed.height else minOf(placed.height, lines[0] * ceil(lineHeight.toPx()).toInt()).coerceAtLeast(limits.minHeight)
+        layout(placed.width, height) { placed.place(0, -(placed.height - height + 1) / 2) }
+    }
+    val style = TextStyle(
+        color = color,
+        fontFamily = Arad,
+        fontSize = wholePixels(size),
+        fontWeight = FontWeight(weight),
+        lineHeight = lineHeight,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        textAlign = align,
+        // A Latin title reads left to right and still lines up with the Persian around it.
+        textDirection = TextDirection.Content,
     )
+    val counted = { result: TextLayoutResult -> lines[0] = result.lineCount }
+    if (lead.isEmpty()) {
+        BasicText(text, exact, style, counted, TextOverflow.Ellipsis, maxLines = maxLines)
+    } else {
+        val whole = buildAnnotatedString {
+            withStyle(SpanStyle(color = colors.text, fontWeight = FontWeight.Bold)) { append(lead) }
+            append(text)
+        }
+        BasicText(whole, exact, style, counted, TextOverflow.Ellipsis, maxLines = maxLines)
+    }
 }
 
 /** A border of 1 dp, in whole pixels rounded down like those of React Native. */
@@ -144,7 +154,6 @@ fun Focusable(
     label: String? = null,
     selected: Boolean? = null,
     padding: PaddingValues = PaddingValues(),
-    onFocus: (Boolean) -> Unit = {},
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
@@ -176,12 +185,7 @@ fun Focusable(
                 }
             }
             .then(modifier)
-            .onFocusChanged {
-                if (focused != it.isFocused) {
-                    focused = it.isFocused
-                    onFocus(it.isFocused)
-                }
-            }
+            .onFocusChanged { focused = it.isFocused }
             .then(if (selected == null) Modifier else Modifier.semantics { this.selected = selected })
             .then(if (label == null) Modifier else Modifier.semantics { contentDescription = label })
             .clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick)

@@ -25,15 +25,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.fazli.vispar.core.SIDE_RAIL_WIDTH
+import com.fazli.vispar.core.Tab
 import com.fazli.vispar.core.railMetrics
 
-enum class Tab(val label: String, val longLabel: String, val icon: Icons) {
-    HOME("خانه", "خانه", Icons.HOME),
-    MOVIES("فیلم", "فیلم‌ها", Icons.FILM),
-    SERIES("سریال", "سریال‌ها", Icons.TV),
-    SEARCH("جستجو", "جستجو", Icons.SEARCH),
-    LIBRARY("کتابخانه", "کتابخانه", Icons.LIBRARY),
-    SETTINGS("تنظیمات", "تنظیمات", Icons.SETTINGS),
+private val Tab.icon get() = when (this) {
+    Tab.HOME -> Icons.HOME
+    Tab.MOVIES -> Icons.FILM
+    Tab.SERIES -> Icons.TV
+    Tab.SEARCH -> Icons.SEARCH
+    Tab.LIBRARY -> Icons.LIBRARY
+    Tab.SETTINGS -> Icons.SETTINGS
 }
 
 /** Phones and upright tablets. Settings are in the header of the home page there. */

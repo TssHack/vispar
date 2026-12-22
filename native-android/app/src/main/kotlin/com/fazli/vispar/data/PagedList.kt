@@ -5,10 +5,8 @@ import com.fazli.vispar.core.Paging
 import com.fazli.vispar.core.Poster
 import com.fazli.vispar.core.fetchNewest
 import com.fazli.vispar.core.isDue
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -124,14 +122,5 @@ class PagedList(private val type: ContentType, private val catalogue: Catalogue,
                 refreshing = false
             }
         }
-    }
-
-    private suspend fun <T> withRetry(run: suspend () -> T): T = try {
-        run()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: CatalogueError) {
-        delay(1000)
-        run()
     }
 }
