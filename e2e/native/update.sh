@@ -32,9 +32,14 @@ wait_for() {
   return 1
 }
 
-# The card of the saved title says that it is in the list.
-saved() { wait_for 'content-desc="[^"]+ · در لیست من"' | grep -oE 'content-desc="[^"]+"'; }
+# The card of the saved title says that it is in the list. Its row is below the slider.
+saved() {
+  adb shell input swipe 540 1800 540 900 800
+  wait_for 'content-desc="[^"]+ · در لیست من"' | grep -oE 'content-desc="[^"]+"'
+}
 
+# Both apps then hold still, and only a screen that holds still can be read.
+adb shell settings put global transition_animation_scale 0
 adb install -g "$released" >/dev/null
 start
 button=$(wait_for 'content-desc="افزودن به لیست من"')
@@ -50,6 +55,7 @@ adb shell am force-stop "$package"
 adb logcat -c
 adb install -r -g "$kotlin"
 start
+wait_for 'content-desc="(افزودن به|حذف از) لیست من"' >/dev/null
 after=$(saved)
 echo "After the update: $after"
 adb exec-out screencap -p >"$shots/2-updated.png"
