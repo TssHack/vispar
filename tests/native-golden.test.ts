@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
 
 import { createRotation, endpointsFor, type Endpoint } from '@/api/endpoints';
@@ -10,12 +11,19 @@ import { parsePosterList, parseReleases, parseSearch, parseSeasons } from '@/api
 import { playablePosters, playableSeasons } from '@/api/playable';
 import type { Poster, Season, Source } from '@/api/types';
 import { activeCount, applyFilters, EMPTY_FILTERS, optionsFrom, type Filters } from '@/filters/filters';
+import { buildBackup, mergeLibrary, parseBackup } from '@/lib/backup';
 import { containerOf, isTrailer } from '@/lib/containers';
+import { parseDescription } from '@/lib/description';
 import { faClock, faNum, faScore, faVersion, faYear, isStreamOnly, joinMeta, qualityLabel, qualityRank, setDigitStyle, shortQuality } from '@/lib/format';
+import { addRecent, migrateRecent, normalizeSearch, removeRecent } from '@/lib/recentSearches';
 import { clampSeason, locateEpisode, nextUp } from '@/lib/seasons';
 import { pickSource, sortSources } from '@/lib/sources';
+import { setSubtitleChoice, subtitleStore, type SubtitleChoice, type SubtitleLibrary } from '@/lib/subtitles/store';
+import { canResume, continueWatching, findSaved, history, isFinished, lastEpisodeMark, libraryStore, progressKey, saveProgress, toggleFavorite, type EpisodeRef, type Library, type Progress } from '@/library/store';
+import { describeAudio, findAudio, migrateChoices, playbackChoices, rememberPlayback, type PlaybackChoices } from '@/player/choices';
 import { cleanQuery, compactText, fallbackPlans, matchCached, normalizeWords, rankResults, startsAtWordBoundary, titleMatches } from '@/search/query';
 import { splitCompound } from '@/search/split';
+import { migrateSettings } from '@/settings/store';
 
 /**
  * The Android app in Kotlin (native-android) has its own copy of these rules. The answers of this copy
@@ -191,5 +199,87 @@ describe('answers the Kotlin app must give too', () => {
       ...cases('activeCount', activeCount, all.map((x): [Filters] => [x])),
       ...cases('optionsFrom', optionsFrom, [[list], [[]]]),
     ]);
+  });
+
+  it('the library and its backup', () => {
+    const at = <A extends unknown[]>(run: (...a: A) => unknown) => (now: number, ...a: A) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+      try {
+        return run(...a);
+      } finally {
+        vi.useRealTimers();
+      }
+    };
+    const on = <A extends unknown[]>(change: (...a: A) => unknown) => (library: Library, ...a: A) => {
+      libraryStore.set(library);
+      change(...a);
+      return libraryStore.get();
+    };
+    const film = poster('فیلم', { id: 1, genres: [{ id: 2, title: 'درام' }], duration: '2h' });
+    const serie = poster('سریال', { id: 1, type: 'serie', sources: [] });
+    const saved = ({ rating: _r, ...p }: Poster) => p;
+    const ep = (episodeId: number, episodeIndex = 0): EpisodeRef => ({ seasonIndex: 0, episodeIndex, episodeId, title: `ق ${episodeId}` });
+    const entry = (p: Poster, position: number, updatedAt: number, episode?: EpisodeRef): Progress => ({ key: progressKey(p.type, p.id, episode?.episodeId), poster: saved(p), position, duration: 6000, updatedAt, ...(episode ? { episode } : {}) });
+    const of = (...list: Progress[]): Library['progress'] => Object.fromEntries(list.map((p) => [p.key, p]));
+    const empty: Library = { favorites: [], progress: {} };
+    const some: Library = {
+      favorites: [{ poster: saved(film), addedAt: 5 }, { poster: saved(serie), addedAt: 9 }],
+      progress: of(entry(film, 900.5, 10), entry(serie, 5990, 20, ep(7)), entry(serie, 40, 30, ep(8, 1)), entry(poster('سه', { id: 3 }), 5, 40), entry(poster('چهار', { id: 4 }), 3000, 30)),
+    };
+    const small = (id: number) => poster('', { id, sources: [] });
+    const full: Library = { favorites: [], progress: of(...Array.from({ length: 300 }, (_, i) => entry(small(1000 + i), 100, (i * 7) % 300))) };
+    const text = (v: unknown) => JSON.stringify(v);
+    const good = { app: 'vispar', kind: 'library', version: 1, favorites: [{ poster: { id: 1, type: 'movie', title: 'x', sources: [{ url: 'http://evil' }], genres: [{ id: 1, title: 'a' }, { id: 'x' }], junk: 1, rating: 3 }, addedAt: 4 }, { poster: { id: 2, type: 'film', title: 'y' } }, 'z', { poster: { id: 3, type: 'serie', title: '' } }], progress: { a: { poster: { id: 1, type: 'movie', title: 'x' }, position: 1, duration: 2, episode: { seasonIndex: 1, episodeIndex: 2, episodeId: 3 } }, b: { poster: { id: 1, type: 'movie', title: 'x' }, position: 1, duration: 0 }, c: 5, d: { poster: { id: 1, type: 'movie', title: 'x' }, position: 1, duration: 9, updatedAt: 'x', episode: { seasonIndex: 1 } } } };
+    const newer: Library = { favorites: [{ poster: saved(poster('نو', { id: 50 })), addedAt: 7 }, some.favorites[0]!], progress: of(entry(film, 1200, 99), entry(serie, 100, 1, ep(8, 1)), entry(poster('نو', { id: 50 }), 77, 5)) };
+    const shape = ({ library, ...counts }: ReturnType<typeof mergeLibrary>) => ({ ...counts, favorites: library.favorites, keys: Object.keys(library.progress).sort(), film: library.progress['movie:1'] ?? null });
+    golden('library', [
+      ...cases('progressKey', (t: 'movie' | 'serie', id: number, e: number | null) => progressKey(t, id, e ?? undefined), [['movie', 5, null], ['serie', 5, 7], ['serie', 5, 0]]),
+      ...cases('isFinished', isFinished, [[{ position: 95, duration: 100 }], [{ position: 5000, duration: 6000 }], [{ position: 5881, duration: 6000 }], [{ position: 5, duration: 0 }], [{ position: 0, duration: 100 }]] as [Progress][]),
+      ...cases('canResume', canResume, [[{ position: 30, duration: 6000 }], [{ position: 31, duration: 6000 }], [{ position: 5990, duration: 6000 }]] as [Progress][]),
+      ...cases('toggleFavorite', at(on(toggleFavorite)), [[77, empty, film], [77, some, film], [77, some, poster('نو', { id: 9 })], [77, some, { ...serie, id: 2 }]]),
+      ...cases('saveProgress', at(on((p: Poster, episode: EpisodeRef | null, position: number, duration: number) => saveProgress({ poster: p, position, duration, ...(episode ? { episode } : {}) }))), [[88, empty, film, null, 12.5, 6000], [88, some, film, null, 100, 6000], [88, some, serie, ep(8, 1), 100, 1500], [88, some, film, null, 5, 0]]),
+      { fn: 'saveProgressFull', args: [300, 999], out: Object.keys((at(on(() => saveProgress({ poster: film, position: 9, duration: 6000 })))(999, full) as Library).progress).sort() },
+      ...cases('continueWatching', (l: Library) => continueWatching(l.progress).map((p) => p.key), [[some], [empty], [newer]]),
+      ...cases('history', (l: Library) => history(l.progress).map((p) => p.key), [[some], [empty]]),
+      ...cases('lastEpisode', (l: Library, id: number) => { const m = lastEpisodeMark(l.progress, id); return m ? JSON.parse(m) : null; }, [[some, 1], [some, 2], [newer, 1]]),
+      ...cases('findSaved', (l: Library, t: 'movie' | 'serie', id: number) => { libraryStore.set(l); return findSaved(t, id)?.title ?? null; }, [[some, 'movie', 1], [some, 'movie', 4], [some, 'serie', 4], [some, 'serie', 1]]),
+      ...cases('buildBackup', (l: Library, now: number) => JSON.parse(buildBackup(l, now)), [[some, 5], [empty, 6]]),
+      ...cases('parseBackup', parseBackup, [[''], ['  '], ['{'], ['[]'], ['5'], [text({ app: 'x' })], [text({ ...good, version: 2 })], [text(good)], [` ${text(good)}\n`], [text({ app: 'vispar', kind: 'library', version: 1 })]]),
+      ...cases('mergeLibrary', (a: Library, b: Library) => shape(mergeLibrary(a, b)), [[some, newer], [newer, some], [empty, some], [some, empty], [some, some]]),
+    ]);
+  });
+
+  it('settings and choices', () => {
+    const plain = (v: unknown) => {
+      const { externalPlayer: _e, junk: _j, ...s } = migrateSettings(v) as unknown as Record<string, unknown>;
+      return s;
+    };
+    const tracks = [{ language: 'eng', label: 'English (Persian dub)' }, { language: 'per', label: 'Track 2' }, { language: 'und', label: 'دوبله فارسی' }, { language: 'pt-BR', label: 'Português' }, { language: '', label: '' }, { language: 'fa', label: ' دوبله ' }];
+    const many = <V,>(n: number, value: V): Record<string, V> => Object.fromEntries(Array.from({ length: n }, (_, i) => [`k${i}`, value]));
+    const remember = (all: PlaybackChoices, key: string, patch: object) => { playbackChoices.set(all); rememberPlayback(key, patch); return Object.entries(playbackChoices.get()); };
+    const rememberSubtitle = (all: SubtitleLibrary, key: string, patch: SubtitleChoice) => { subtitleStore.set(all); setSubtitleChoice(key, patch); return Object.entries(subtitleStore.get()); };
+    golden('settings', [
+      ...cases('readSettings', plain, [[null], [{}], ['x'], [[]], [{ externalPlayer: true }], [{ externalPlayer: true, playerMode: 'vlc' }], [{ externalPlayer: false }], [{ accent: 'teal', density: 'large', digits: 'en', reduceMotion: true, home: { genres: false }, junk: 5 }],
+        [{ skipSeconds: 20, playbackEngine: 'x', videoFit: 'zoom', subtitlesEnabled: 'yes', subtitleLanguage: 'de', subtitleSize: 5, subtitleBackground: null, subtitleLift: 15, subtitleAutoProbe: 1 }], [{ skipSeconds: 30, playbackEngine: 'vlc', videoFit: 'cover', subtitleLift: 40, subtitleSize: 'lg', subtitleBackground: 'none', subtitleLanguage: 'auto', downloaderMode: 'adm', defaultQuality: '720', notifyNotices: false }]]),
+      ...cases('describeAudio', describeAudio, tracks.map((t): [typeof t] => [t])),
+      ...cases('findAudio', (l: typeof tracks, c: { language: string; label: string }) => { const t = findAudio(l, c); return t ? l.indexOf(t) : -1; }, [[tracks, { language: 'fa', label: 'دوبله' }], [tracks, { language: 'fa', label: 'x' }], [tracks, { language: 'en', label: '' }], [tracks, { language: 'ja', label: 'Track 2' }], [tracks, { language: '', label: 'Track 2' }], [tracks, { language: '', label: '' }], [tracks, { language: 'pt', label: '' }]]),
+      ...cases('readPlaybackChoices', migrateChoices, [[null], [[1]], [{ a: { rate: 1.5 }, b: { rate: 9 }, c: null, d: { audio: { language: 'fa', label: 'x' }, quality: '' }, e: { audio: { language: 'fa' } }, f: { quality: '720', rate: '1' } }]]),
+      ...cases('rememberPlayback', remember, [[{ a: { rate: 2 }, b: { quality: '480' } }, 'a', { quality: '720' }], [{}, 'x', { rate: 1.25 }]]),
+      { fn: 'rememberPlaybackFull', args: [300, 'new'], out: remember(many(300, { rate: 2 }), 'new', { rate: 1 }).map(([k]) => k).slice(0, 2) },
+      ...cases('rememberSubtitle', rememberSubtitle, [[{ a: { language: 'fa' }, b: { off: true } }, 'a', { offsetMs: 500 }], [{}, 'x', { url: 'https://a.test/x.srt' }]]),
+      ...cases('normalizeSearch', normalizeSearch, [['  علي   كبير '], ['خانه\u200cکاغذی'], ['a\u00a0b'], ['']]),
+      ...cases('addRecent', addRecent, [[['dune', 'علی'], 'علي'], [['dune'], 'DUNE '], [['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8'], 'new'], [['x1'], 'a'], [[], '  ']]),
+      ...cases('removeRecent', removeRecent, [[['dune', 'علی'], 'علي'], [['dune'], 'x']]),
+      ...cases('readRecent', migrateRecent, [[['b2', 'a1', 5, 'B2', '']], [{ list: ['x1'] }], [null], ['x']]),
+    ]);
+  });
+
+  it('description cards', () => {
+    const card = 'نام اصلی: Dune\nژانر : درام ، علمی\nمحصول کشور：آمریکا\nرده سنی:\nکارگردان: Denis\n\nخلاصه داستان: پل آتریدیز...\n\n\n\nادامه: دارد\nزیرنویس چسبیده پارسی\n';
+    golden('description', cases('parseDescription', parseDescription, [
+      [''], ['  \n '], ['یک داستان ساده'], ['پاراگراف: با دونقطه'], ['ژانر: درام'], [card], [card.replace(/\n/g, '\r\n')], ['ژانر: درام\nکشور: ایران\nزبان: فارسی'], ['ژانر: درام\nکشور: ایران\nزبان: فارسی\nمتن آزاد'],
+      ['نام اصلی سریال : Dark\nوضعیت\u200cسریال: x\nخلاصه\u200cی سریال داستان یک شهر\nوضعیت سریال: به پایان رسیده است\nتعداد قسمت\u200cها: ۱۰\nدوبله فارسی\nHardSub'], ['خلاصه داستان:'], ['خلاصه فیلم قصه‌ای کوتاه\n\nکیفیت: 1080'], ['ژانر: الف\nژانر: ب\nخلاصه داستان: م'], ['نام فیلم:   تلماسه  \nخلاصه داستان : متن با زیرنویس فارسی چسبیده در وسط\nآخر'],
+    ].map((a) => a as [string])));
   });
 });

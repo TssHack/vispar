@@ -1,0 +1,16 @@
+[
+{"fn":"parseDescription","args":[""],"out":{"synopsis":"","fields":{},"note":""}},
+{"fn":"parseDescription","args":["  \n "],"out":{"synopsis":"","fields":{},"note":""}},
+{"fn":"parseDescription","args":["یک داستان ساده"],"out":{"synopsis":"یک داستان ساده","fields":{},"note":""}},
+{"fn":"parseDescription","args":["پاراگراف: با دونقطه"],"out":{"synopsis":"پاراگراف: با دونقطه","fields":{},"note":""}},
+{"fn":"parseDescription","args":["ژانر: درام"],"out":{"synopsis":"ژانر: درام","fields":{},"note":""}},
+{"fn":"parseDescription","args":["نام اصلی: Dune\nژانر : درام ، علمی\nمحصول کشور：آمریکا\nرده سنی:\nکارگردان: Denis\n\nخلاصه داستان: پل آتریدیز...\n\n\n\nادامه: دارد\nزیرنویس چسبیده پارسی\n"],"out":{"synopsis":"پل آتریدیز...\n\nادامه: دارد","fields":{"originalTitle":"Dune","genres":"درام ، علمی","country":"آمریکا","director":"Denis"},"note":"زیرنویس چسبیده پارسی"}},
+{"fn":"parseDescription","args":["نام اصلی: Dune\r\nژانر : درام ، علمی\r\nمحصول کشور：آمریکا\r\nرده سنی:\r\nکارگردان: Denis\r\n\r\nخلاصه داستان: پل آتریدیز...\r\n\r\n\r\n\r\nادامه: دارد\r\nزیرنویس چسبیده پارسی\r\n"],"out":{"synopsis":"پل آتریدیز...\n\nادامه: دارد","fields":{"originalTitle":"Dune","genres":"درام ، علمی","country":"آمریکا","director":"Denis"},"note":"زیرنویس چسبیده پارسی"}},
+{"fn":"parseDescription","args":["ژانر: درام\nکشور: ایران\nزبان: فارسی"],"out":{"synopsis":"","fields":{"genres":"درام","country":"ایران","language":"فارسی"},"note":""}},
+{"fn":"parseDescription","args":["ژانر: درام\nکشور: ایران\nزبان: فارسی\nمتن آزاد"],"out":{"synopsis":"","fields":{"genres":"درام","country":"ایران","language":"فارسی"},"note":""}},
+{"fn":"parseDescription","args":["نام اصلی سریال : Dark\nوضعیت‌سریال: x\nخلاصه‌ی سریال داستان یک شهر\nوضعیت سریال: به پایان رسیده است\nتعداد قسمت‌ها: ۱۰\nدوبله فارسی\nHardSub"],"out":{"synopsis":"داستان یک شهر","fields":{"originalTitle":"Dark","status":"x","episodes":"۱۰"},"note":"دوبله فارسی، HardSub"}},
+{"fn":"parseDescription","args":["خلاصه داستان:"],"out":{"synopsis":"","fields":{},"note":""}},
+{"fn":"parseDescription","args":["خلاصه فیلم قصه‌ای کوتاه\n\nکیفیت: 1080"],"out":{"synopsis":"قصه‌ای کوتاه","fields":{"quality":"1080"},"note":""}},
+{"fn":"parseDescription","args":["ژانر: الف\nژانر: ب\nخلاصه داستان: م"],"out":{"synopsis":"م","fields":{"genres":"الف"},"note":""}},
+{"fn":"parseDescription","args":["نام فیلم:   تلماسه  \nخلاصه داستان : متن با زیرنویس فارسی چسبیده در وسط\nآخر"],"out":{"synopsis":"متن با زیرنویس فارسی چسبیده در وسط\nآخر","fields":{"persianTitle":"تلماسه"},"note":""}}
+]

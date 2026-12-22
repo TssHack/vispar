@@ -29,11 +29,13 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [x] Persian digits, scores, times, qualities and file kinds
 - [x] Choice of a file, next episode, finding a saved episode
 - [x] Search: clean-up, fallbacks, word splitting, ranking
-- [ ] Recent searches
+- [x] Recent searches
 - [x] Filters and sorting (the alphabetical order is still to be compared on a device)
-- [ ] Library, progress, history cap, backup and restore
-- [ ] Settings, with everything earlier versions saved
-- [ ] Description cards
+- [x] Library, progress, history cap, backup and restore
+- [x] Settings, with everything earlier versions saved
+- [x] Description cards
+- [x] Audio, speed, quality and subtitle remembered for each title
+- [ ] The store itself on a device: opening the data of the released app, and going back
 - [ ] Versions, update choice, messages from the server
 - [ ] Subtitles: encodings, SRT/VTT, sidecar files, tracks inside MKV
 

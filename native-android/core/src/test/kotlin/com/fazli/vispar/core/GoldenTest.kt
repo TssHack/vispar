@@ -25,7 +25,10 @@ import org.junit.Test
  * ones. If a file changed, a rule changed there: change it here too.
  */
 class GoldenTest {
-    private val json = Json { encodeDefaults = true }
+    private val json = Json {
+        encodeDefaults = true
+        ignoreUnknownKeys = true
+    }
 
     private class Args(val json: Json, val list: JsonArray) {
         operator fun get(i: Int): JsonElement = list[i]
@@ -109,12 +112,76 @@ class GoldenTest {
         "optionsFrom" to { a -> out(optionsFrom(a.of(0))) },
     )
 
-    /** 8 and 8.0 are one number, as in JavaScript. */
+    private fun library(e: JsonElement) = readLibrary(e)
+    private fun toggled(l: Library, p: SavedPoster, now: Long) = l.withFavorite(p, !l.isFavorite(p.type, p.id), now)
+    private fun Args.saved(i: Int): SavedPoster = of<Poster>(i).saved()
+
+    private fun Merged.shape() = JsonObject(
+        mapOf(
+            "addedFavorites" to out(addedFavorites), "addedProgress" to out(addedProgress), "updatedProgress" to out(updatedProgress),
+            "favorites" to out(library.favorites), "keys" to out(library.progress.keys.sorted()), "film" to out(library.progress["movie:1"]),
+        ),
+    )
+
+    private fun BackupResult.shape() = when (this) {
+        is BackupResult.Read -> JsonObject(mapOf("ok" to JsonPrimitive(true), "library" to out(library)))
+        is BackupResult.Failed -> JsonObject(mapOf("ok" to JsonPrimitive(false), "reason" to JsonPrimitive(problem.key)))
+    }
+
+    private inline fun <reified V> Map<String, V>.rows(): JsonElement = JsonArray(entries.map { (k, v) -> JsonArray(listOf(JsonPrimitive(k), out(v))) })
+
+    private val storeRules: Map<String, (Args) -> JsonElement> = mapOf(
+        "progressKey" to { a -> out(progressKey(a.of(0), a.of(1), a.of(2))) },
+        "isFinished" to { a -> out(times(a[0]).finished) },
+        "canResume" to { a -> out(times(a[0]).resumable) },
+        "toggleFavorite" to { a -> out(toggled(library(a[1]), a.saved(2), a.of(0))) },
+        "saveProgress" to { a -> out(library(a[1]).withProgress(a.saved(2), a.of(3), a.of(4), a.of(5), a.of(0))) },
+        "saveProgressFull" to { a ->
+            fun film(id: Long) = SavedPoster(id, ContentType.MOVIE, "", "", "", 0, 0.0, emptyList())
+            val full = (0 until a.int(0)).map { Progress("movie:${1000 + it}", film(1000L + it), null, 100.0, 6000.0, it * 7L % 300) }
+            out(Library(progress = full.associateBy { it.key }).withProgress(film(1), null, 9.0, 6000.0, a.of(1)).progress.keys.sorted())
+        },
+        "continueWatching" to { a -> out(library(a[0]).continueWatching().map { it.key }) },
+        "history" to { a -> out(library(a[0]).history().map { it.key }) },
+        "lastEpisode" to { a ->
+            library(a[0]).lastEpisode(a.of(1))?.let { JsonArray(listOf(out(it.seasonIndex), out(it.episodeIndex), out(it.finished), out(it.episodeId))) } ?: JsonNull
+        },
+        "findSaved" to { a -> out(library(a[0]).find(a.of(1), a.of(2))?.title) },
+        "buildBackup" to { a -> json.parseToJsonElement(buildBackup(library(a[0]), a.of(1))) },
+        "parseBackup" to { a -> parseBackup(a.text(0)).shape() },
+        "mergeLibrary" to { a -> mergeLibrary(library(a[0]), library(a[1])).shape() },
+        "readSettings" to { a -> out(readSettings(a[0])) },
+        "describeAudio" to { a -> out(describeAudio(a.of(0))) },
+        "findAudio" to { a -> out(findAudio(a.of(0), a.of(1))) },
+        "readPlaybackChoices" to { a -> out(readPlaybackChoices(a[0])) },
+        "rememberPlayback" to { a ->
+            val patch = a.of<PlaybackChoice>(2)
+            a.of<Map<String, PlaybackChoice>>(0).remember(a.text(1)) { it.copy(rate = patch.rate ?: it.rate, quality = patch.quality ?: it.quality) }.rows()
+        },
+        "rememberPlaybackFull" to { a ->
+            out((0 until a.int(0)).associate { "k$it" to PlaybackChoice(rate = 2.0) }.remember(a.text(1)) { it.copy(rate = 1.0) }.keys.take(2))
+        },
+        "rememberSubtitle" to { a ->
+            val patch = a.of<SubtitleChoice>(2)
+            a.of<Map<String, SubtitleChoice>>(0).rememberSubtitle(a.text(1)) { it.copy(url = patch.url ?: it.url, offsetMs = patch.offsetMs ?: it.offsetMs) }.rows()
+        },
+        "normalizeSearch" to { a -> out(normalizeSearch(a.text(0))) },
+        "addRecent" to { a -> out(addRecent(a.of(0), a.text(1))) },
+        "removeRecent" to { a -> out(removeRecent(a.of(0), a.text(1))) },
+        "readRecent" to { a -> out(readRecent(a[0])) },
+        "parseDescription" to { a -> out(parseDescription(a.text(0))) },
+    )
+
+    private fun times(e: JsonElement) = e.jsonObject.let {
+        Progress("", SavedPoster(1, ContentType.MOVIE, "", "", "", 0, 0.0, emptyList()), null, it.getValue("position").jsonPrimitive.double, it.getValue("duration").jsonPrimitive.double, 0)
+    }
+
+    /** 8 and 8.0 are one number, as in JavaScript, and a field that is null is as good as missing. */
     private fun plain(e: JsonElement): Any? = when (e) {
         is JsonNull -> null
         is JsonPrimitive -> if (e.isString) e.content else e.content.toBooleanStrictOrNull() ?: e.content.toDouble()
         is JsonArray -> e.map(::plain)
-        is JsonObject -> e.mapValues { plain(it.value) }
+        is JsonObject -> e.mapValues { plain(it.value) }.filterValues { it != null }
     }
 
     private fun check(name: String) {
@@ -123,7 +190,7 @@ class GoldenTest {
         assertTrue("$name is empty", cases.size > 5)
         val wrong = cases.mapNotNull { case ->
             val fn = case.getValue("fn").jsonPrimitive.content
-            val rule = rules[fn] ?: return@mapNotNull "$fn: not in the Kotlin app"
+            val rule = rules[fn] ?: storeRules[fn] ?: return@mapNotNull "$fn: not in the Kotlin app"
             val expected = plain(case.getValue("out"))
             val got = runCatching { plain(rule(Args(json, case.getValue("args").jsonArray))) }.getOrElse { "threw $it" }
             if (got == expected) null else "$fn(${case["args"].toString().take(200)})\n    expected $expected\n    got      $got"
@@ -137,4 +204,7 @@ class GoldenTest {
     @Test fun seasons() = check("seasons")
     @Test fun search() = check("search")
     @Test fun filters() = check("filters")
+    @Test fun library() = check("library")
+    @Test fun settings() = check("settings")
+    @Test fun description() = check("description")
 }
