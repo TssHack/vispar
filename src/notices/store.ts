@@ -61,8 +61,10 @@ export async function announceNotices(): Promise<Notice | null> {
   if (!newest) return null;
   // Marked first: a second run while this one waits must not send it again.
   seenNotices.set((s) => ({ ...s, notified: remember(s.notified, fresh.map((n) => n.id)) }));
-  await notifyLocal({ title: newest.title, body: newest.body, url: newest.url ?? '/' });
-  return newest;
+  if (await notifyLocal({ title: newest.title, body: newest.body, url: newest.url ?? '/' })) return newest;
+  // It never showed, so a later look may try again.
+  seenNotices.set((s) => ({ ...s, notified: s.notified.filter((id) => id !== newest.id) }));
+  return null;
 }
 
 export async function checkNotices(): Promise<void> {

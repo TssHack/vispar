@@ -95,6 +95,7 @@ describe('announcing messages', () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
+    app.notify.mockResolvedValue(true);
     app.permission.value = 'granted';
     app.settings.notifyNotices = true;
   });
@@ -116,6 +117,16 @@ describe('announcing messages', () => {
     await store.readFeed();
     await Promise.all([store.announceNotices(), store.announceNotices()]);
     expect(app.notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('tries again later when the notification could not be shown', async () => {
+    const store = await load();
+    answer(recent('a', 1));
+    app.notify.mockResolvedValueOnce(false);
+    await store.checkNotices();
+    await store.announceNotices();
+    await store.announceNotices();
+    expect(app.notify).toHaveBeenCalledTimes(2);
   });
 
   it('waits for permission, and says nothing about a closed message or with the switch off', async () => {

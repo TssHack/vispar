@@ -23,11 +23,10 @@ const SKIPPED = 'vispar.update.skipped';
 const AUTO_INTERVAL = 12 * 60 * 60 * 1000;
 
 export type CheckOptions = {
+  /** Nobody asked for this check: Shell opens the sheet once, unless the viewer skipped or closed it. */
   silent?: boolean;
   /** Allow checking GitHub releases even on plain web (fallback when the content server is unreachable). */
   allowWeb?: boolean;
-  /** Do not open UpdateSheet immediately; lets the boot splash open it after its intro finishes. */
-  deferOpen?: boolean;
   /** Override fetch timeout for the GitHub Releases request. */
   timeoutMs?: number;
 };
@@ -72,6 +71,11 @@ const releaseChecksSupported = target !== null;
 const otaSupported = Platform.OS !== 'web' && Updates.isEnabled && !__DEV__;
 /** With GitHub's answer in hand, a slow answer of our server is not worth more waiting: it is used when it comes. */
 const FEED_GRACE_MS = 1000;
+/** The other way round: our server has an update, and GitHub gets this much longer to name a newer one. */
+const GITHUB_GRACE_MS = 3000;
+/** A check that GitHub does not answer is not repeated on every return to the app. */
+const RETRY_GAP = 30 * 60 * 1000;
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 const offerFrom = (github: GithubRelease[], server: ServerRelease[], linuxPackage: LinuxPackage | null) =>
   offerUpdate(github, server, { version: currentVersion, target, tv: Platform.isTV, linuxPackage });
@@ -92,6 +96,8 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   const [linuxPackage, setLinuxPackage] = useState<LinuxPackage | null>(null);
   const inflight = useRef<Promise<void> | null>(null);
   const wantOpenRef = useRef(false);
+  /** When a check last ran, answered or not. */
+  const triedAt = useRef(0);
 
   // The desktop shell knows whether it is an AppImage or a deb/rpm/pacman install.
   useEffect(() => {
@@ -131,40 +137,46 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const checkNow = useCallback(
-    async ({ silent = false, allowWeb = false, deferOpen = false, timeoutMs }: CheckOptions = {}) => {
-      if (!silent && !deferOpen) wantOpenRef.current = true;
+    async ({ silent = false, allowWeb = false, timeoutMs }: CheckOptions = {}) => {
+      if (!silent) wantOpenRef.current = true;
       if (inflight.current) return inflight.current;
+      triedAt.current = Date.now();
 
       const canCheckReleases = releaseChecksSupported || allowWeb;
       const run = (async () => {
         setCheck('checking');
         try {
           const limit = timeoutMs ? { timeoutMs } : undefined;
-          const asked = canCheckReleases ? readFeed({ force: true, ...limit }).then(() => true, () => false) : Promise.resolve(false);
-          // Run OTA and GitHub release checks in parallel so a stalled OTA check never delays the release check.
-          const [, releasesResult] = await Promise.allSettled([checkOta(), canCheckReleases ? api.releases(limit) : Promise.resolve(null)]);
+          const ota = checkOta();
           if (!canCheckReleases) {
+            await ota;
             setCheck('done');
             return;
           }
-          const answer = releasesResult.status === 'fulfilled' ? releasesResult.value : null;
-          await (answer ? Promise.race([asked, new Promise((done) => setTimeout(done, FEED_GRACE_MS))]) : asked);
-          if (answer) {
-            setGithub(answer);
-            const now = Date.now();
-            setLastCheckedAt(now);
-            AsyncStorage.setItem(LAST_CHECK, String(now)).catch(() => {});
-          }
-          const linux = target === 'linux' ? await readLinuxPackage().catch(() => null) : null;
-          const found = offerFrom(answer ?? githubRef.current, lastFeed().releases, linux);
-          const skipped = await AsyncStorage.getItem(SKIPPED).catch(() => null);
-          setSkippedVersion(skipped);
+          const linux = target === 'linux' ? readLinuxPackage().catch(() => null) : Promise.resolve(null);
+          const asked = readFeed({ force: true, ...limit }).then(() => true, () => false);
+          // Kept whenever it comes, also after this check stopped waiting for it.
+          const answered = api.releases(limit).then(
+            (list) => {
+              setGithub(list);
+              const now = Date.now();
+              setLastCheckedAt(now);
+              AsyncStorage.setItem(LAST_CHECK, String(now)).catch(() => {});
+              return list;
+            },
+            () => null,
+          );
+          const enough = asked.then(async (ok) => {
+            const sent = ok ? offerFrom([], lastFeed().releases, await linux) : null;
+            return sent ? wait(GITHUB_GRACE_MS) : new Promise<void>(() => {});
+          });
+          // OTA, GitHub and our server are asked in parallel, so a stalled one delays the others little or not at all.
+          const answer = await Promise.race([Promise.all([answered, ota]).then(([list]) => list), enough.then(() => null)]);
+          await (answer ? Promise.race([asked, wait(FEED_GRACE_MS)]) : asked);
+          setSkippedVersion(await AsyncStorage.getItem(SKIPPED).catch(() => null));
           // Only GitHub lists every release, so without its answer "up to date" is not proven.
           setCheck(answer ? 'done' : 'error');
-          // A manual check always shows the sheet; a deferred splash check lets Shell open it after the intro.
-          if (found && (wantOpenRef.current || (!deferOpen && (!silent || found.required || skipped !== found.release.tagName)))) {
-            setSheetOpen(true);
-          }
+          if (wantOpenRef.current && offerFrom(answer ?? githubRef.current, lastFeed().releases, await linux)) setSheetOpen(true);
         } catch {
           setCheck('error');
         } finally {
@@ -198,7 +210,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       void (async () => {
         const last = Number((await AsyncStorage.getItem(LAST_CHECK).catch(() => null)) ?? 0);
         if (last && alive) setLastCheckedAt(last);
-        if (Date.now() - last > AUTO_INTERVAL) void checkNow({ silent: true });
+        if (Date.now() - last > AUTO_INTERVAL && Date.now() - triedAt.current > RETRY_GAP) void checkNow({ silent: true });
         else void checkOta();
       })();
     });

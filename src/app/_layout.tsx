@@ -132,7 +132,6 @@ function Shell() {
     void up.checkNow({
       silent: true,
       allowWeb: effectiveNet === 'server',
-      deferOpen: true,
       timeoutMs: BOOT_UPDATE_FETCH_TIMEOUT_MS,
     });
     // `checkedAt`: while the server stays down, each new look at it is also the moment to retry a failed check.
@@ -140,6 +139,8 @@ function Shell() {
 
   // Open UpdateSheet once the splash intro finishes (or immediately if the content server is down).
   useEffect(() => {
+    // Taken back by the server: if it is sent again, it is news again.
+    if (!up.release) autoOpenedKey.current = null;
     const key = autoOpenKeyForBootUpdate({
       status: up.status,
       releaseTag: up.release?.tagName ?? null,
@@ -193,7 +194,6 @@ function Shell() {
       void up.checkNow({
         silent: true,
         allowWeb: effectiveNet === 'server',
-        deferOpen: true,
         timeoutMs: BOOT_UPDATE_FETCH_TIMEOUT_MS,
       });
     }

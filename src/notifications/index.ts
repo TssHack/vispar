@@ -59,7 +59,8 @@ export async function notifyLocal(msg: LocalNotice): Promise<boolean> {
   try {
     if (isWeb) {
       const opts: NotificationOptions = { body: msg.body, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', dir: 'rtl', lang: 'fa', data: { url: msg.url ?? '/' } };
-      const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+      // The desktop app has the API but refuses it for its own address (`app://`).
+      const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration().catch(() => undefined) : undefined;
       if (reg) await reg.showNotification(msg.title, opts);
       else {
         const note = new Notification(msg.title, opts);
