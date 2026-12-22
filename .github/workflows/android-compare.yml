@@ -1,0 +1,83 @@
+name: Compare the two Android apps
+
+# Pictures of the Expo app and the Kotlin app on the same emulator (docs/android-native.md).
+on:
+  workflow_dispatch:
+    inputs:
+      expo:
+        description: Run ID of "Android builds" with the x86_64 files of the Expo app
+        required: true
+      kotlin:
+        description: Run ID of "Android (Kotlin)"; empty takes pictures of the Expo app only
+        required: false
+  pull_request:
+    paths: ['.github/workflows/android-compare.yml', 'e2e/native/**']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  pictures:
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [phone, tv]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DEVICE: ${{ matrix.device }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get both apps
+        env:
+          EXPO: ${{ inputs.expo }}
+          KOTLIN: ${{ inputs.kotlin }}
+        run: |
+          mkdir -p apks shots
+          [[ "$EXPO" =~ ^[0-9]+$ ]]
+          gh run download "$EXPO" -n "vispar-$([[ "$DEVICE" == tv ]] && echo tv || echo mobile)-x86_64-apk" -D apks/e
+          mv apks/e/*.apk apks/expo.apk
+          if [[ -n "$KOTLIN" ]]; then
+            [[ "$KOTLIN" =~ ^[0-9]+$ ]]
+            gh run download "$KOTLIN" -n vispar-kotlin-debug -D apks/k
+            mv apks/k/*.apk apks/kotlin.apk
+          fi
+      - name: Start Android and take the pictures
+        run: |
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME" "$HOME/.android"
+          image="system-images;android-33;default;x86_64"
+          device=pixel_6
+          if [[ "$DEVICE" == tv ]]; then
+            image=$(sdkmanager --list | awk '/system-images;android-3[1-6];android-tv;x86_64 / {print $1}' | sort -V | tail -1)
+            device=tv_1080p
+          fi
+          sdkmanager --install emulator "$image" >/dev/null
+          echo no | avdmanager create avd --force -d "$device" -n compare -k "$image" -p "$ANDROID_AVD_HOME/compare.avd"
+          emulator -avd compare -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect >shots/emulator.log 2>&1 &
+          timeout 180 adb wait-for-device
+          timeout 240 bash -c '
+            answers=0
+            until (( answers == 10 )); do
+              if timeout 10 adb shell getprop sys.boot_completed | grep -q 1; then answers=$((answers + 1)); else answers=0; fi
+              sleep 1
+            done'
+          adb shell input keyevent 82
+          bash e2e/native/compare.sh apks shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-${{ matrix.device }}
+          path: shots
+  script:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash -n e2e/native/compare.sh && shellcheck e2e/native/compare.sh
