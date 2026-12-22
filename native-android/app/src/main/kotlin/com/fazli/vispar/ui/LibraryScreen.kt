@@ -79,8 +79,9 @@ fun LibraryScreen(app: VisparApp, claim: FocusClaim, links: Links) {
     val top = 14.dp + if (phone) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() else 0.dp
     val ask = rememberConfirm()
 
-    // The first poster, or the button of the empty list.
-    fun place(of: Shelf): Any = if (of == Shelf.LIST && library.favorites.isEmpty()) START else "shelf/$of"
+    fun place(of: Shelf) = "shelf/$of"
+    // Coming back to a list that is empty by now, the remote finds no poster to start at. A first visit leaves it in the side bar.
+    val start = if (library.favorites.isEmpty() && claim.returned) Modifier.claims(claim, START) else Modifier
     // The buttons are drawn anew with the list under them.
     val choose = { to: Shelf ->
         claim.handTo(place(to))
@@ -105,13 +106,13 @@ fun LibraryScreen(app: VisparApp, claim: FocusClaim, links: Links) {
                 Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Txt("کتابخانه", Modifier.fillMaxWidth().semantics { heading() }, size = if (window.isTv) 30f else 26f, weight = 800)
                     FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                        Chip("لیست من · ${format.num(library.favorites.size)}", { choose(Shelf.LIST) }, shelf == Shelf.LIST, Role.Tab, Modifier.claims(claim, place(Shelf.LIST)))
+                        Chip("لیست من · ${format.num(library.favorites.size)}", { choose(Shelf.LIST) }, shelf == Shelf.LIST, Role.Tab, start.claims(claim, place(Shelf.LIST)))
                         Chip("ادامه‌ی تماشا · ${format.num(watching.size)}", { choose(Shelf.CONTINUE) }, shelf == Shelf.CONTINUE, Role.Tab, Modifier.claims(claim, place(Shelf.CONTINUE)))
                         Chip("تاریخچه", { choose(Shelf.HISTORY) }, shelf == Shelf.HISTORY, Role.Tab, Modifier.claims(claim, place(Shelf.HISTORY)))
                         Spacer(Modifier.weight(1f))
                         if (shelf == Shelf.LIST && library.favorites.isNotEmpty()) {
                             Button({ ask("پاک کردن لیست من", "همه‌ی موارد لیست حذف می‌شوند.") {
-                                claim.handTo(START)
+                                claim.handTo(place(Shelf.LIST))
                                 app.library.update { it.copy(favorites = emptyList()) }
                             } }, text = "پاک کردن لیست", icon = Icons.TRASH, look = ButtonLook.GHOST)
                         }

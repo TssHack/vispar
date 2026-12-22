@@ -72,6 +72,8 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - When the episodes of a series are asked for again after ten minutes and that fails, those already read stay on
   the page. The Expo app shows the error in their place.
 - The questions before clearing a list follow the theme chosen in the app. In the Expo app they follow the device.
+- On a TV the remote stays in the search field while results come in. In the Expo app the first result takes it, in the
+  middle of a word and with the keyboard still open.
 
 ## The signing key
 Releases are signed with the debug key of the Expo template, which is public. Anyone can sign an APK
