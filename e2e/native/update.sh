@@ -13,6 +13,8 @@ start() { adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1 >
 
 # The screen as text. It fails while something moves, and the emulator drops a connection now and then.
 screen() {
+  # Without this a failed read would show the screen before it, which may be the other app.
+  timeout 20 adb shell rm -f /sdcard/window.xml || return 0
   timeout 20 adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
   timeout 20 adb exec-out cat /sdcard/window.xml 2>/dev/null | sed 's|>|>\n|g' || true
 }
@@ -41,7 +43,7 @@ saved() {
     found=$(screen | grep -oE 'content-desc="[^"]+ · در لیست من"' | sort -u || true)
     if [ -n "$found" ]; then echo "$found"; return 0; fi
   done
-  wait_for 'content-desc="[^"]+ · در لیست من"' >/dev/null
+  wait_for 'content-desc="[^"]+ · در لیست من"' | grep -oE 'content-desc="[^"]+"'
 }
 
 # Both apps then hold still, and only a screen that holds still can be read.
@@ -67,7 +69,7 @@ echo "After the update: $after"
 adb exec-out screencap -p >"$shots/2-updated.png"
 adb logcat -d -b crash | tee "$shots/crash.log"
 [ ! -s "$shots/crash.log" ]
-if [ "$before" != "$after" ]; then
+if [ -z "$before" ] || [ "$before" != "$after" ]; then
   echo "::error::The saved list changed with the update"
   exit 1
 fi
