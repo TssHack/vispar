@@ -71,6 +71,23 @@ titles() {
     keys LEFT CENTER
     sleep 3
     shot "$1-6-files"
+    # The top of the page has no control: it must come back all the same.
+    adb shell input keyevent KEYCODE_BACK
+    sleep 2
+    keys UP UP UP UP UP UP UP
+    sleep 2
+    shot "$1-7-top"
+    # Another series without a connection, which then comes back by itself: the remote must not get lost.
+    adb shell input keyevent KEYCODE_BACK
+    sleep 3
+    adb shell "svc wifi disable; svc data disable"
+    sleep 3
+    keys LEFT CENTER
+    sleep 8
+    shot "$1-8-offline"
+    adb shell "svc wifi enable; svc data enable"
+    sleep 25
+    shot "$1-9-online"
   else
     tap 693 919
     sleep 6

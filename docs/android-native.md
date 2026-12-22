@@ -63,7 +63,10 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [ ] TalkBack labels, 44 dp targets, reduced motion
 
 ## Allowed differences
-- The IMDb score on the slider of a TV stays on one line. The Expo app breaks it in two there.
+- The IMDb score on the slider and the title pages of a TV stays on one line. The Expo app breaks it in two there,
+  or leaves the room for it.
+- On the title pages of a TV, "down" goes to the next control however much text lies between. The Expo app first
+  moves the page by half a screen, and the control follows with the second press.
 - The top bar of wide windows starts below the status bar of the device. In the Expo app the two overlap.
 - The remove button of a continue-watching card is beside the title, as in the Expo app since #269.
 - When the episodes of a series are asked for again after ten minutes and that fails, those already read stay on
