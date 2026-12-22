@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
 
 import { createRotation, endpointsFor, type Endpoint } from '@/api/endpoints';
@@ -238,7 +239,7 @@ describe('answers the Kotlin app must give too', () => {
       ...cases('canResume', canResume, [[{ position: 30, duration: 6000 }], [{ position: 31, duration: 6000 }], [{ position: 5990, duration: 6000 }]] as [Progress][]),
       ...cases('toggleFavorite', at(on(toggleFavorite)), [[77, empty, film], [77, some, film], [77, some, poster('نو', { id: 9 })], [77, some, { ...serie, id: 2 }]]),
       ...cases('saveProgress', at(on((p: Poster, episode: EpisodeRef | null, position: number, duration: number) => saveProgress({ poster: p, position, duration, ...(episode ? { episode } : {}) }))), [[88, empty, film, null, 12.5, 6000], [88, some, film, null, 100, 6000], [88, some, serie, ep(8, 1), 100, 1500], [88, some, film, null, 5, 0]]),
-      { fn: 'saveProgressFull', args: [text(full), 999], out: Object.keys((at(on(() => saveProgress({ poster: film, position: 9, duration: 6000 })))(999, full) as Library).progress).sort() },
+      { fn: 'saveProgressFull', args: [300, 999], out: Object.keys((at(on(() => saveProgress({ poster: film, position: 9, duration: 6000 })))(999, full) as Library).progress).sort() },
       ...cases('continueWatching', (l: Library) => continueWatching(l.progress).map((p) => p.key), [[some], [empty], [newer]]),
       ...cases('history', (l: Library) => history(l.progress).map((p) => p.key), [[some], [empty]]),
       ...cases('lastEpisode', (l: Library, id: number) => { const m = lastEpisodeMark(l.progress, id); return m ? JSON.parse(m) : null; }, [[some, 1], [some, 2], [newer, 1]]),

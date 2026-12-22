@@ -137,8 +137,9 @@ class GoldenTest {
         "toggleFavorite" to { a -> out(toggled(library(a[1]), a.saved(2), a.of(0))) },
         "saveProgress" to { a -> out(library(a[1]).withProgress(a.saved(2), a.of(3), a.of(4), a.of(5), a.of(0))) },
         "saveProgressFull" to { a ->
-            val film = SavedPoster(1, ContentType.MOVIE, "", "", "", 0, 0.0, emptyList())
-            out(library(json.parseToJsonElement(a.text(0))).withProgress(film, null, 9.0, 6000.0, a.of(1)).progress.keys.sorted())
+            fun film(id: Long) = SavedPoster(id, ContentType.MOVIE, "", "", "", 0, 0.0, emptyList())
+            val full = (0 until a.int(0)).map { Progress("movie:${1000 + it}", film(1000L + it), null, 100.0, 6000.0, it * 7L % 300) }
+            out(Library(progress = full.associateBy { it.key }).withProgress(film(1), null, 9.0, 6000.0, a.of(1)).progress.keys.sorted())
         },
         "continueWatching" to { a -> out(library(a[0]).continueWatching().map { it.key }) },
         "history" to { a -> out(library(a[0]).history().map { it.key }) },
