@@ -25,11 +25,12 @@ Android app until the new one matches it. Nothing changes for viewers before the
 Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 
 ### Logic (`core`, plain Kotlin)
-- [ ] Reading the catalogue, leaving out what cannot be played, server order and rests
-- [ ] Persian digits, scores, times, qualities and file kinds
-- [ ] Choice of a file, next episode, finding a saved episode
-- [ ] Search: clean-up, fallbacks, word splitting, ranking, recent searches
-- [ ] Filters and sorting
+- [x] Reading the catalogue, leaving out what cannot be played, server order and rests
+- [x] Persian digits, scores, times, qualities and file kinds
+- [x] Choice of a file, next episode, finding a saved episode
+- [x] Search: clean-up, fallbacks, word splitting, ranking
+- [ ] Recent searches
+- [x] Filters and sorting (the alphabetical order is still to be compared on a device)
 - [ ] Library, progress, history cap, backup and restore
 - [ ] Settings, with everything earlier versions saved
 - [ ] Description cards
