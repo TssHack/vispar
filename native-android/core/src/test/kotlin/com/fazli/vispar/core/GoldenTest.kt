@@ -16,6 +16,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -206,6 +207,14 @@ class GoldenTest {
             JsonArray(listOf(JsonPrimitive(shapes[l.shape]), JsonPrimitive(l.gutter), JsonPrimitive(l.posterWidth), JsonPrimitive(l.cardWidth)))
         },
         "gridMetrics" to { a -> out(gridMetrics(windowLayout(a.int(0), a.int(1), a[2].jsonPrimitive.boolean, a.text(3)))) },
+        "titleMetrics" to { a -> out(titleMetrics(windowLayout(a.int(0), a.int(1), a[2].jsonPrimitive.boolean, a.text(3)))) },
+        "similarTo" to { a -> ids(similarTo(a.of(0), a.of<List<Poster>>(1))) },
+        "lookUp" to { a ->
+            val pages = a.of<List<List<Poster>?>>(4)
+            fun answer(list: List<Poster>?) = list ?: error("network")
+            val found = runCatching { runBlocking { lookUp(a.of(0), a.of(1), a.textOrNull(2), { answer(a.of(3)) }, { if (it < pages.size) answer(pages[it]) else emptyList() }, a.int(5)) } }
+            out(if (found.isFailure) "failed" else found.getOrNull()?.title)
+        },
         "railMetrics" to { a -> out(railMetrics(a.int(0), a.int(1))) },
         "tvHeroHeight" to { a -> out(tvHeroHeight(a.int(0))) },
         "tvHeroTitleSize" to { a -> out(tvHeroTitleSize(a.int(0))) },
@@ -240,4 +249,5 @@ class GoldenTest {
     @Test fun settings() = check("settings")
     @Test fun description() = check("description")
     @Test fun layout() = check("layout")
+    @Test fun titles() = check("titles")
 }

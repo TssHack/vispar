@@ -25,6 +25,7 @@ import { faNum } from '@/lib/format';
 import { appPlatform } from '@/lib/platform';
 import { clampSeason, locateEpisode, nextUp } from '@/lib/seasons';
 import { pickSource } from '@/lib/sources';
+import { titleMetrics } from '@/lib/titleLayout';
 import { getSettings } from '@/settings/store';
 import { useTheme } from '@/theme/ThemeProvider';
 import { tapSlop } from '@/theme/tokens';
@@ -36,9 +37,8 @@ export default function SeriesScreen() {
   const { colors } = useTheme();
   // Text must not run under the status bar once the backdrop has scrolled away (#91).
   const scrim = useStatusScrim();
-  // Room inside the page's scroll view (the window width minus its scrollbar), for the episode columns.
-  const { contentWidth } = useLayout();
-  const { isTV, isWide, width, gutter } = useLayout();
+  const layout = useLayout();
+  const { isTV } = layout;
   const seasonDrag = useDragScroll();
   const seriesId = Number(id);
   const q = usePoster('serie', seriesId);
@@ -88,13 +88,7 @@ export default function SeriesScreen() {
   const next = nextUp(list, last);
   const nextLabel = next ? `${next.resume ? 'ادامه‌ی' : 'پخش'} ${seasonLabel(next.s)} · قسمت ${faNum(next.e + 1)}` : '';
 
-  const twoCols = isWide || isTV || width >= 700;
-  // Episodes fill the width: two columns on tablets and TV, more on wide desktop windows.
-  const epAvail = contentWidth - gutter * 2;
-  // Smaller thumbnails on narrow phones, so the title keeps room next to them.
-  const epArtW = width < 400 ? 112 : 136;
-  const epCols = !twoCols ? 1 : isTV ? 2 : Math.max(2, Math.floor((epAvail + 14) / (440 + 14)));
-  const epWidth = twoCols ? (isTV ? Math.min(560, (epAvail - 16) / 2) : Math.floor((epAvail - 14 * (epCols - 1)) / epCols)) : undefined;
+  const { columns, episode: epWidth, art: epArtW } = titleMetrics(layout);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -168,7 +162,7 @@ export default function SeriesScreen() {
               </Text>
             </View>
 
-            <View style={{ gap: 14, flexDirection: twoCols ? 'row' : 'column', flexWrap: 'wrap' }}>
+            <View style={{ gap: 14, flexDirection: columns > 1 ? 'row' : 'column', flexWrap: 'wrap' }}>
               {(season?.episodes ?? []).map((ep, i) => (
                 <EpisodeRow
                   key={ep.id || i}
@@ -177,7 +171,7 @@ export default function SeriesScreen() {
                   season={shownIdx}
                   index={i}
                   current={at?.s === shownIdx && at.e === i}
-                  width={epWidth}
+                  width={epWidth ?? undefined}
                   artWidth={epArtW}
                   onPlay={playEpisode}
                   onMore={showMore}

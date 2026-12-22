@@ -20,7 +20,7 @@ data class WindowLayout(
     val isWide get() = shape == Shape.WIDE
 }
 
-private fun round(x: Double): Int = Math.floor(x + 0.5).toInt()
+internal fun round(x: Double): Int = Math.floor(x + 0.5).toInt()
 
 fun windowLayout(width: Int, height: Int, tv: Boolean, density: String): WindowLayout {
     val shape = when {

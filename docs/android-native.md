@@ -46,10 +46,12 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
   lacks its search field, links are missing)
 - [ ] Home: slider, rows, continue watching, messages (slider and rows compared; continue watching was not
   seen with a watched film, messages are missing)
-- [ ] Films and series: grid, filters, sorting, endless scroll
+- [ ] Films and series: grid, filters, sorting, endless scroll (compared on a phone in both themes and on a TV in
+  the dark one; the sorted list and turning the device were not seen running)
 - [ ] Search with recent searches
 - [ ] Library: list and history
-- [ ] Film page and series page with seasons and episodes
+- [ ] Film page and series page with seasons and episodes (written; playing, playing elsewhere and downloading
+  only say that they are not ready)
 - [ ] Settings: every switch and section
 - [ ] Player: gestures, controls, speed, sound, quality, subtitles, next episode, resume
 - [ ] Play with / download with other apps
@@ -61,9 +63,14 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [ ] TalkBack labels, 44 dp targets, reduced motion
 
 ## Allowed differences
-- The IMDb score on the slider of a TV stays on one line. The Expo app breaks it in two there.
+- The IMDb score on the slider and the title pages of a TV stays on one line. The Expo app breaks it in two there,
+  or leaves the room for it.
+- On the title pages of a TV, "down" goes to the next control however much text lies between. The Expo app first
+  moves the page by half a screen, and the control follows with the second press.
 - The top bar of wide windows starts below the status bar of the device. In the Expo app the two overlap.
 - The remove button of a continue-watching card is beside the title, as in the Expo app since #269.
+- When the episodes of a series are asked for again after ten minutes and that fails, those already read stay on
+  the page. The Expo app shows the error in their place.
 
 ## The signing key
 Releases are signed with the debug key of the Expo template, which is public. Anyone can sign an APK

@@ -26,26 +26,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fazli.vispar.VisparApp
+import com.fazli.vispar.core.ContentType
+import com.fazli.vispar.core.PlayContext
 import com.fazli.vispar.core.Poster
-import com.fazli.vispar.core.SavedPoster
+import com.fazli.vispar.core.Tab
 import com.fazli.vispar.core.continueWatching
 import com.fazli.vispar.core.isFavorite
 import com.fazli.vispar.core.optionsFrom
+import com.fazli.vispar.core.pickSource
 import com.fazli.vispar.core.saved
 import com.fazli.vispar.core.withFavorite
 
-/** Where the home page can lead to. */
-class HomeActions(
-    val open: (Poster) -> Unit,
-    val play: (Poster) -> Unit,
-    val resume: (SavedPoster) -> Unit,
-    val select: (Tab) -> Unit,
-    val genre: (String) -> Unit,
-    val claim: FocusClaim,
-)
-
 @Composable
-fun HomeScreen(app: VisparApp, actions: HomeActions) {
+fun HomeScreen(app: VisparApp, links: Links, claim: FocusClaim, select: (Tab) -> Unit) {
     val settings by app.settings.value.collectAsStateWithLifecycle()
     val library by app.library.value.collectAsStateWithLifecycle()
     val movieList by app.movies.value.collectAsStateWithLifecycle()
@@ -66,8 +59,8 @@ fun HomeScreen(app: VisparApp, actions: HomeActions) {
     val phone = !window.isTv && !window.isWide
     val show = settings.home
 
-    fun card(withType: Boolean): @Composable (Poster, (Boolean) -> Unit) -> Unit = { poster, onFocus ->
-        PosterCard(poster, window.posterWidth, library.marks(poster), settings.showRatings, { actions.open(poster) }, showType = withType, onFocus = onFocus)
+    fun card(withType: Boolean): @Composable (Poster, Modifier) -> Unit = { poster, modifier ->
+        PosterCard(poster, window.posterWidth, library.marks(poster), settings.showRatings, { links.open(poster) }, modifier, showType = withType)
     }
 
     Column(
@@ -81,8 +74,8 @@ fun HomeScreen(app: VisparApp, actions: HomeActions) {
             Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = window.gutter.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { Logo(30) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(Icons.SETTINGS, "تنظیمات") { actions.select(Tab.SETTINGS) }
-                    IconButton(Icons.SEARCH, "جستجو") { actions.select(Tab.SEARCH) }
+                    IconButton(Icons.SETTINGS, "تنظیمات") { select(Tab.SETTINGS) }
+                    IconButton(Icons.SEARCH, "جستجو") { select(Tab.SEARCH) }
                 }
             }
         }
@@ -90,10 +83,13 @@ fun HomeScreen(app: VisparApp, actions: HomeActions) {
             featured,
             loading = movieList.loading && movies.isEmpty(),
             auto = settings.heroAuto,
-            claim = actions.claim,
+            claim = claim,
             isFavorite = { library.isFavorite(it.type, it.id) },
-            onPlay = actions.play,
-            onOpen = actions.open,
+            onPlay = { p ->
+                val source = if (p.type == ContentType.MOVIE) pickSource(p.sources, settings.defaultQuality) else null
+                if (source != null) links.play(source, PlayContext(p.type, p.id, p.title)) else links.open(p)
+            },
+            onOpen = links.open,
             onFavorite = { p ->
                 val on = !library.isFavorite(p.type, p.id)
                 app.library.update { it.withFavorite(p.saved(), on, System.currentTimeMillis()) }
@@ -101,28 +97,28 @@ fun HomeScreen(app: VisparApp, actions: HomeActions) {
         )
         if (genres.isNotEmpty() && !window.isTv) {
             LazyRow(Modifier.padding(top = 18.dp), contentPadding = PaddingValues(horizontal = window.gutter.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(genres.take(12)) { Chip(it, { actions.genre(it) }) }
+                items(genres.take(12)) { Chip(it, { links.genre(ContentType.MOVIE, it) }) }
             }
         }
         if (show.continueWatching) {
-            ContinueRail(watching, { actions.resume(it.poster) }, { p -> app.library.update { it.copy(progress = it.progress - p.key) } }, { actions.select(Tab.LIBRARY) })
+            ContinueRail(watching, claim, links.resume, { p -> app.library.update { it.copy(progress = it.progress - p.key) } }, { select(Tab.LIBRARY) })
         }
-        if (show.myList && mine.isNotEmpty()) Rail("لیست من", mine, card(true), onSeeAll = { actions.select(Tab.LIBRARY) })
+        if (show.myList && mine.isNotEmpty()) Rail("لیست من", mine, card(true), claim, onSeeAll = { select(Tab.LIBRARY) })
         if (show.movies) {
             Rail(
-                "تازه‌ترین فیلم‌ها", movies, card(false),
+                "تازه‌ترین فیلم‌ها", movies, card(false), claim,
                 loading = movieList.loading, error = movieList.error, onRetry = app.movies::more,
-                onSeeAll = { actions.select(Tab.MOVIES) }, onEnd = app.movies::more, steady = true,
+                onSeeAll = { select(Tab.MOVIES) }, onEnd = app.movies::more, steady = true,
             )
         }
         if (show.series) {
             Rail(
-                "سریال‌های جدید", series, card(false),
+                "سریال‌های جدید", series, card(false), claim,
                 loading = seriesList.loading, error = seriesList.error, onRetry = app.series::more,
-                onSeeAll = { actions.select(Tab.SERIES) }, onEnd = app.series::more, steady = true,
+                onSeeAll = { select(Tab.SERIES) }, onEnd = app.series::more, steady = true,
             )
         }
-        if (show.topRated && topRated.size >= 4) Rail("برترین‌ها از نظر IMDb", topRated, card(true), subtitle = "از میان فیلم‌ها و سریال‌های تازه", steady = true)
-        if (show.genres) genreRows.forEach { (genre, items) -> key(genre) { Rail(genre, items, card(true), steady = true) } }
+        if (show.topRated && topRated.size >= 4) Rail("برترین‌ها از نظر IMDb", topRated, card(true), claim, subtitle = "از میان فیلم‌ها و سریال‌های تازه", steady = true)
+        if (show.genres) genreRows.forEach { (genre, items) -> key(genre) { Rail(genre, items, card(true), claim, steady = true) } }
     }
 }

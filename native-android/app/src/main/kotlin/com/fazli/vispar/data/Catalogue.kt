@@ -4,9 +4,13 @@ import com.fazli.vispar.core.ContentType
 import com.fazli.vispar.core.Endpoint
 import com.fazli.vispar.core.Poster
 import com.fazli.vispar.core.Rotation
+import com.fazli.vispar.core.Season
 import com.fazli.vispar.core.StoreJson
 import com.fazli.vispar.core.parsePosters
+import com.fazli.vispar.core.parseSearch
+import com.fazli.vispar.core.parseSeasons
 import com.fazli.vispar.core.playablePosters
+import com.fazli.vispar.core.playableSeasons
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
@@ -18,6 +22,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -52,18 +57,38 @@ class Catalogue(client: OkHttpClient, endpoints: List<Endpoint>) {
         // The catalogue is never empty, so an empty first page is a fault. A later one ends the list.
         read(listOf(type.key, "by", "filtres", "0", "created", "$page"), { it is JsonArray && (page > 0 || it.isNotEmpty()) }) { json, own ->
             parsePosters(json, type).let { if (own) playablePosters(it) else it }
-        }
+        }.also(::remember)
+
+    suspend fun search(text: String): List<Poster> {
+        val words = text.trim()
+        if (words.isEmpty()) return emptyList()
+        // These two addresses end with a slash.
+        return read(listOf("search", words), { it is JsonArray || (it as? JsonObject)?.get("posters") is JsonArray }, slash = true) { json, own ->
+            parseSearch(json).let { if (own) playablePosters(it) else it }
+        }.also(::remember)
+    }
+
+    suspend fun seasons(series: Long): List<Season> = read(listOf("season", "by", "serie", "$series"), { it is JsonArray }, slash = true) { json, own ->
+        parseSeasons(json).let { if (own) playableSeasons(it) else it }
+    }
+
+    /** Every title that was read, by its number: the server cannot be asked for one. Used on the main thread only. */
+    private val titles = LinkedHashMap<Pair<ContentType, Long>, Poster>()
+    val known: Collection<Poster> get() = titles.values
+    fun known(type: ContentType, id: Long): Poster? = titles[type to id]
+
+    private fun remember(posters: List<Poster>) = posters.forEach { titles[it.type to it.id] = it }
 
     /**
      * From the first server with a real answer: one can also say "200" to an error message. The public
      * server has already left out what cannot be played; an answer of the other one (`own`) is cleaned here.
      */
-    private suspend fun <T> read(path: List<String>, valid: (JsonElement) -> Boolean, parse: (JsonElement, Boolean) -> T): T {
+    private suspend fun <T> read(path: List<String>, valid: (JsonElement) -> Boolean, slash: Boolean = false, parse: (JsonElement, Boolean) -> T): T {
         val servers = rotation.order()
         servers.forEachIndexed { i, server ->
             val last = i == servers.lastIndex
             try {
-                val text = get(server, path, if (server.key.isNotEmpty() && !last) FIRST_TIMEOUT_MS else TIMEOUT_MS)
+                val text = get(server, path, slash, if (server.key.isNotEmpty() && !last) FIRST_TIMEOUT_MS else TIMEOUT_MS)
                 val result = withContext(Dispatchers.Default) {
                     val json = runCatching { StoreJson.parseToJsonElement(text) }.getOrNull()
                     if (json == null || !valid(json)) throw CatalogueError("invalid response")
@@ -82,10 +107,11 @@ class Catalogue(client: OkHttpClient, endpoints: List<Endpoint>) {
         throw CatalogueError("network")
     }
 
-    private suspend fun get(server: Endpoint, path: List<String>, timeoutMs: Long): String {
+    private suspend fun get(server: Endpoint, path: List<String>, slash: Boolean, timeoutMs: Long): String {
         val url = server.base.toHttpUrl().newBuilder().apply {
             path.forEach(::addPathSegment)
             if (server.key.isNotEmpty()) addPathSegment(server.key)
+            if (slash) addPathSegment("")
         }.build()
         val client = http.newBuilder().callTimeout(timeoutMs, TimeUnit.MILLISECONDS).build()
         val call = client.newCall(Request.Builder().url(url).header("Accept", "application/json").build())

@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fazli.vispar.core.ContentType
 import com.fazli.vispar.core.Library
@@ -70,7 +71,7 @@ fun Library.marks(poster: Poster): TitleMarks {
 private val Veil = Cinema.scrim.copy(alpha = 0.75f)
 
 @Composable
-fun PosterCard(poster: Poster, width: Int, marks: TitleMarks, showRating: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier, showType: Boolean = false, onFocus: (Boolean) -> Unit = {}) {
+fun PosterCard(poster: Poster, width: Int, marks: TitleMarks, showRating: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier, showType: Boolean = false) {
     val serie = poster.type == ContentType.SERIE
     val meta = joinMeta(format.year(poster.year), poster.genres.firstOrNull()?.title)
     // On narrow cards the series tag fills the corner already.
@@ -83,7 +84,6 @@ fun PosterCard(poster: Poster, width: Int, marks: TitleMarks, showRating: Boolea
         // A link in the Expo app. Compose has no such role, and "button" would be wrong.
         role = null,
         label = joinMeta(poster.title, meta, if (marks.favorite) "در لیست من" else null),
-        onFocus = onFocus,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Art(poster.image, poster.id, Modifier.size(width.dp, (width * 1.5).roundToInt().dp)) {
@@ -110,21 +110,21 @@ fun PosterCard(poster: Poster, width: Int, marks: TitleMarks, showRating: Boolea
 
 /** Fills from the left in both directions of writing, like every film's time. */
 @Composable
-private fun ProgressLine(share: Float, track: Color, modifier: Modifier) {
+fun ProgressLine(share: Float, track: Color, modifier: Modifier, height: Dp = 4.dp) {
     val accent = colors.accent
-    Box(modifier.fillMaxWidth().height(4.dp).background(track), contentAlignment = androidx.compose.ui.AbsoluteAlignment.CenterLeft) {
+    Box(modifier.fillMaxWidth().height(height).background(track), contentAlignment = androidx.compose.ui.AbsoluteAlignment.CenterLeft) {
         Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).fillMaxHeight().background(accent))
     }
 }
 
 @Composable
-fun ContinueCard(item: Progress, width: Int, onResume: () -> Unit, onRemove: (() -> Unit)?) {
+fun ContinueCard(item: Progress, width: Int, onResume: () -> Unit, onRemove: (() -> Unit)?, modifier: Modifier = Modifier) {
     val share = if (item.duration > 0) (item.position / item.duration).toFloat() else 0f
     val left = maxOf(0.0, item.duration - item.position)
     val sub = item.episode?.let { "فصل ${format.num(it.seasonIndex + 1)} · قسمت ${format.num(it.episodeIndex + 1)}" }
         ?: "${format.num(ceil(left / 60).toInt())} دقیقه مانده"
     Box(Modifier.width(width.dp)) {
-        Focusable(onResume, Modifier.width(width.dp), ringRadius = 14.dp, grow = true, label = "ادامه‌ی ${item.poster.title}، $sub") {
+        Focusable(onResume, modifier.width(width.dp), ringRadius = 14.dp, grow = true, label = "ادامه‌ی ${item.poster.title}، $sub") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Art(
                     item.poster.cover.ifEmpty { item.poster.image },
@@ -222,7 +222,8 @@ fun errorText(error: CatalogueError): String = when {
 fun Rail(
     title: String,
     items: List<Poster>,
-    card: @Composable (Poster, onFocus: (Boolean) -> Unit) -> Unit,
+    card: @Composable (Poster, Modifier) -> Unit,
+    claim: FocusClaim,
     subtitle: String? = null,
     loading: Boolean = false,
     error: CatalogueError? = null,
@@ -268,7 +269,7 @@ fun Rail(
                         contentPadding = PaddingValues(horizontal = gutter, vertical = if (window.isTv) 12.dp else 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(gap),
                     ) {
-                        items(visible, key = { it.key }) { poster -> card(poster) {} }
+                        items(visible, key = { it.key }) { poster -> card(poster, Modifier.claims(claim, "$title/${poster.key}")) }
                     }
                 }
             }
@@ -277,7 +278,7 @@ fun Rail(
 }
 
 @Composable
-fun ContinueRail(items: List<Progress>, onResume: (Progress) -> Unit, onRemove: (Progress) -> Unit, onSeeAll: () -> Unit) {
+fun ContinueRail(items: List<Progress>, claim: FocusClaim, onResume: (Progress) -> Unit, onRemove: (Progress) -> Unit, onSeeAll: () -> Unit) {
     if (items.isEmpty()) return
     Column(Modifier.padding(top = 24.dp)) {
         SectionHeader("ادامه‌ی تماشا", onSeeAll = onSeeAll)
@@ -288,7 +289,7 @@ fun ContinueRail(items: List<Progress>, onResume: (Progress) -> Unit, onRemove: 
             contentPadding = PaddingValues(horizontal = window.gutter.dp, vertical = if (window.isTv) 12.dp else 4.dp),
             horizontalArrangement = Arrangement.spacedBy(if (window.isTv) 22.dp else 12.dp),
         ) {
-            items(items, key = { it.key }) { p -> ContinueCard(p, window.cardWidth, { onResume(p) }, if (window.isTv) null else ({ onRemove(p) })) }
+            items(items, key = { it.key }) { p -> ContinueCard(p, window.cardWidth, { onResume(p) }, if (window.isTv) null else ({ onRemove(p) }), Modifier.claims(claim, "continue/${p.key}")) }
         }
     }
 }

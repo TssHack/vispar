@@ -1,0 +1,74 @@
+package com.fazli.vispar.core
+
+import kotlinx.serialization.Serializable
+
+enum class Tab(val label: String, val longLabel: String = label) {
+    HOME("خانه"),
+    MOVIES("فیلم", "فیلم‌ها"),
+    SERIES("سریال", "سریال‌ها"),
+    SEARCH("جستجو"),
+    LIBRARY("کتابخانه"),
+    SETTINGS("تنظیمات"),
+}
+
+@Serializable
+sealed interface Page {
+    /** Pages opened later have higher numbers. */
+    val id: Int
+
+    /** The tabs. `genre`: chosen on another page, on its way to the list. */
+    @Serializable
+    data class Tabs(override val id: Int, val tab: Tab = Tab.HOME, val genre: String? = null) : Page
+
+    /** `name`: Android may end the app while it is out of sight, and with it all that the lists have read. */
+    @Serializable
+    data class Title(override val id: Int, val kind: ContentType, val title: Long, val name: String = "") : Page {
+        val key get() = TitleKey(kind, title, name)
+    }
+}
+
+/** The pages on top of each other. The tabs lie at the bottom, and once more on top when a genre is opened from a title. */
+@Serializable
+data class Pages(val stack: List<Page> = listOf(Page.Tabs(0)), private val count: Int = 1) {
+    val top: Page get() = stack.last()
+
+    /** Whether "back" stays in the app. */
+    val canGoBack: Boolean get() = stack.size > 1 || (top as? Page.Tabs)?.tab != Tab.HOME
+
+    fun find(id: Int): Page? = stack.find { it.id == id }
+
+    private fun push(page: (Int) -> Page) = Pages(stack + page(count), count + 1)
+
+    private fun change(id: Int, run: (Page.Tabs) -> Page.Tabs) = copy(stack = stack.map { if (it is Page.Tabs && it.id == id) run(it) else it })
+
+    fun select(id: Int, tab: Tab) = change(id) { it.copy(tab = tab, genre = null) }
+
+    fun open(type: ContentType, title: Long, name: String = ""): Pages {
+        val now = top
+        // A second tap while the page is on its way.
+        return if (now is Page.Title && now.kind == type && now.title == title) this else push { Page.Title(it, type, title, name) }
+    }
+
+    /** The list of one genre: films from a film, series from a series. */
+    fun genre(type: ContentType, genre: String): Pages {
+        val tab = if (type == ContentType.SERIE) Tab.SERIES else Tab.MOVIES
+        val now = top
+        return if (now is Page.Tabs) change(now.id) { it.copy(tab = tab, genre = genre) } else push { Page.Tabs(it, tab, genre) }
+    }
+
+    /** The list has the genre now. */
+    fun genreTaken(id: Int) = change(id) { it.copy(genre = null) }
+
+    /** From a title that does not exist. */
+    fun home() = Pages(stack.dropLast(1) + Page.Tabs(count), count + 1)
+
+    /** From another tab first to the home tab, then to the page below. */
+    fun back(): Pages {
+        val now = top
+        return when {
+            now is Page.Tabs && now.tab != Tab.HOME -> select(now.id, Tab.HOME)
+            stack.size > 1 -> copy(stack = stack.dropLast(1))
+            else -> this
+        }
+    }
+}

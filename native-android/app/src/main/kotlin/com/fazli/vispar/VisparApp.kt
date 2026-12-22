@@ -13,15 +13,22 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.fazli.vispar.core.ContentType
 import com.fazli.vispar.core.Library
+import com.fazli.vispar.core.Poster
+import com.fazli.vispar.core.Season
+import com.fazli.vispar.core.TitleKey
 import com.fazli.vispar.core.Settings
 import com.fazli.vispar.core.StoreJson
 import com.fazli.vispar.core.Stored
 import com.fazli.vispar.core.endpointsFor
+import com.fazli.vispar.core.find
+import com.fazli.vispar.core.lookUp
 import com.fazli.vispar.core.readLibrary
 import com.fazli.vispar.core.readSettings
 import com.fazli.vispar.core.writeSettings
+import com.fazli.vispar.data.Answers
 import com.fazli.vispar.data.Catalogue
 import com.fazli.vispar.data.PagedList
+import com.fazli.vispar.ui.Toaster
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,6 +51,20 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
     val movies by lazy { PagedList(ContentType.MOVIE, catalogue, scope) }
     val series by lazy { PagedList(ContentType.SERIE, catalogue, scope) }
 
+    /** One title. What a list or the search has read is there at once, and so is what the library keeps. */
+    val titles by lazy {
+        Answers<TitleKey, Poster?>(scope, ready = { (type, id) ->
+            // A film without files cannot be played: those of a restored backup are looked up.
+            found(type, id)?.takeIf { type == ContentType.SERIE || it.sources.isNotEmpty() }
+        }) { (type, id, name) -> lookUp(type, id, found(type, id)?.title ?: name, catalogue::search, { catalogue.page(type, it) }) }
+    }
+    val seasons by lazy { Answers<Long, List<Season>>(scope, freshMs = 10 * 60_000L) { catalogue.seasons(it) } }
+    val known: Collection<Poster> get() = catalogue.known
+
+    private fun found(type: ContentType, id: Long): Poster? = catalogue.known(type, id) ?: library.value.value.find(type, id)?.poster()
+
+    val toaster = Toaster()
+
     val isTv by lazy { (getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION }
 
     /** A TV that wakes up is back before its network is. */
@@ -54,6 +75,8 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
                 scope.launch {
                     movies.online()
                     series.online()
+                    titles.online()
+                    seasons.online()
                 }
             }
         })
