@@ -28,6 +28,16 @@ android {
         buildConfigField("String", "API_KEY", "\"${System.getenv("EXPO_PUBLIC_API_KEY").orEmpty()}\"")
     }
 
+    // The key of the released APKs, so that this app installs over them. Without it: the key of the machine.
+    System.getenv("VISPAR_KEYSTORE")?.let { path ->
+        signingConfigs.named("debug") {
+            storeFile = file(path)
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

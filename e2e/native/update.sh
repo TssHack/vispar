@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Installs the Kotlin app over the released one, the way every viewer will get it, and checks that Android
+# accepts it as an update and that the saved list is still there (docs/android-native.md).
+# Usage: update.sh <released.apk> <kotlin.apk> <folder for the pictures>
+set -euo pipefail
+released=$1
+kotlin=$2
+shots=$3
+mkdir -p "$shots"
+package=com.fazli.vispar
+
+start() { adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
+
+# The screen as text. It fails while something moves, and the emulator drops a connection now and then.
+screen() {
+  adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
+  adb exec-out cat /sdcard/window.xml 2>/dev/null | sed 's|>|>\n|g' || true
+}
+
+# Waits until a line of the screen matches, and prints it.
+wait_for() {
+  local n found
+  for n in $(seq 1 30); do
+    found=$(screen | grep -m1 -E "$1" || true)
+    if [ -n "$found" ]; then echo "$found"; return 0; fi
+    sleep 2
+  done
+  echo "::error::Not on the screen after a minute: $1" >&2
+  adb exec-out screencap -p >"$shots/failed.png" || true
+  return 1
+}
+
+# The card of the saved title says that it is in the list.
+saved() { wait_for 'content-desc="[^"]+ · در لیست من"' | grep -oE 'content-desc="[^"]+"'; }
+
+adb install -g "$released" >/dev/null
+start
+button=$(wait_for 'content-desc="افزودن به لیست من"')
+read -r left top right bottom <<<"$(grep -oE 'bounds="[^"]+"' <<<"$button" | grep -oE '[0-9]+' | tr '\n' ' ')"
+adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
+before=$(saved)
+echo "Saved in the released app: $before"
+adb exec-out screencap -p >"$shots/1-released.png"
+sleep 3
+adb shell am force-stop "$package"
+
+# Android refuses here when the key, the package or the version does not fit.
+adb logcat -c
+adb install -r -g "$kotlin"
+start
+after=$(saved)
+echo "After the update: $after"
+adb exec-out screencap -p >"$shots/2-updated.png"
+adb logcat -d -b crash | tee "$shots/crash.log"
+[ ! -s "$shots/crash.log" ]
+if [ "$before" != "$after" ]; then
+  echo "::error::The saved list changed with the update"
+  exit 1
+fi
