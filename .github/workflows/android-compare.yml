@@ -24,10 +24,13 @@ jobs:
       fail-fast: false
       matrix:
         device: [phone, tv]
+        # Apart, because the emulator of a TV rarely lasts for both.
+        theme: [dark, light]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       DEVICE: ${{ matrix.device }}
+      THEMES: ${{ matrix.theme }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
@@ -76,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: pictures-${{ matrix.device }}
+          name: pictures-${{ matrix.device }}-${{ matrix.theme }}
           path: shots
   script:
     if: github.event_name == 'pull_request'

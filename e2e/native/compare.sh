@@ -34,7 +34,7 @@ keys() {
 
 for app in expo kotlin; do
   [ -f "$apks/$app.apk" ] || continue
-  for theme in dark light; do
+  for theme in ${THEMES:-dark light}; do
     adb shell cmd uimode night "$([ "$theme" = dark ] && echo yes || echo no)"
     adb install -r -g "$apks/$app.apk" >/dev/null
     adb logcat -c
@@ -51,12 +51,16 @@ for app in expo kotlin; do
       keys RIGHT UP UP UP UP UP UP DOWN CENTER
       sleep 8
       shot "$app-$theme-4-films"
-      keys DOWN DOWN
+      keys UP
       sleep 2
-      shot "$app-$theme-5-further"
-      keys UP UP UP CENTER
+      keys CENTER
       sleep 3
-      shot "$app-$theme-6-filters"
+      shot "$app-$theme-5-filters"
+      adb shell input keyevent KEYCODE_BACK
+      sleep 2
+      keys DOWN DOWN DOWN
+      sleep 2
+      shot "$app-$theme-6-further"
     else
       for step in 2 3; do
         adb shell input swipe $((width / 2)) $((height * 3 / 4)) $((width / 2)) $((height / 4)) 600
