@@ -7,7 +7,7 @@ import java.math.RoundingMode
 class Format(private val latin: Boolean = false) {
     fun num(value: String): String {
         if (latin) return value.map { if (it in '۰'..'۹') '0' + (it - '۰') else it }.joinToString("")
-        return value.replace(DECIMAL_POINT, "$1٫").map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
+        return value.replace(DECIMAL_POINT, "$1٫$2").map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
     }
 
     fun num(value: Int): String = num(value.toString())
@@ -36,7 +36,7 @@ class Format(private val latin: Boolean = false) {
     fun year(year: Int): String = if (year > 0) num(year) else ""
 
     private companion object {
-        val DECIMAL_POINT = Regex("([0-9])\\.(?=[0-9])")
+        val DECIMAL_POINT = Regex("([0-9])\\.([0-9])")
     }
 }
 
