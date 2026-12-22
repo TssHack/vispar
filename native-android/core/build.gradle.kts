@@ -11,6 +11,7 @@ dependencies {
     api(libs.serialization.json)
     api(libs.coroutines.core)
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
 }
 
 tasks.test {
