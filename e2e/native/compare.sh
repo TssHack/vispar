@@ -45,6 +45,22 @@ swipe_up() {
   sleep 4
 }
 
+# The connection of adb goes through the same network, so the device does this part by itself.
+offline() {
+  adb shell "setsid nohup sh -c '
+    svc wifi disable; svc data disable; sleep 3
+    input keyevent KEYCODE_DPAD_LEFT; sleep 1; input keyevent KEYCODE_DPAD_CENTER; sleep 8
+    screencap -p /sdcard/offline.png
+    svc wifi enable; svc data enable; sleep 25
+    screencap -p /sdcard/online.png' >/dev/null 2>&1 &"
+  sleep 50
+  adb kill-server
+  adb start-server
+  timeout 60 adb wait-for-device
+  adb pull /sdcard/offline.png "$shots/$1-8-offline.png"
+  adb pull /sdcard/online.png "$shots/$1-9-online.png"
+}
+
 # A film and a series: from the top to the end, and the files of an episode.
 titles() {
   if [ "${DEVICE:-phone}" = tv ]; then
@@ -80,14 +96,7 @@ titles() {
     # Another series without a connection, which then comes back by itself: the remote must not get lost.
     adb shell input keyevent KEYCODE_BACK
     sleep 3
-    adb shell "svc wifi disable; svc data disable"
-    sleep 3
-    keys LEFT CENTER
-    sleep 8
-    shot "$1-8-offline"
-    adb shell "svc wifi enable; svc data enable"
-    sleep 25
-    shot "$1-9-online"
+    offline "$1"
   else
     tap 693 919
     sleep 6
