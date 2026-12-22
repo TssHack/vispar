@@ -110,6 +110,12 @@ class GoldenTest {
         "applyFilters" to { a -> ids(applyFilters(a.of(0), a.of(1))) },
         "activeCount" to { a -> out(a.of<Filters>(0).activeCount) },
         "optionsFrom" to { a -> out(optionsFrom(a.of(0))) },
+        "pageFailed" to { a -> out(pageFailed(a.of(0))) },
+        "loadsMore" to { a -> out(loadsMore(a.of(0))) },
+        "searchesOn" to { a ->
+            val s = a[1].jsonObject
+            out(searchesOn(a.of(0), s.getValue("filtering").jsonPrimitive.boolean, s.getValue("found").jsonPrimitive.int, s.getValue("pages").jsonPrimitive.int))
+        },
     )
 
     private fun library(e: JsonElement) = readLibrary(e)
@@ -199,6 +205,7 @@ class GoldenTest {
             val l = windowLayout(a.int(0), a.int(1), a[2].jsonPrimitive.boolean, a.text(3))
             JsonArray(listOf(JsonPrimitive(shapes[l.shape]), JsonPrimitive(l.gutter), JsonPrimitive(l.posterWidth), JsonPrimitive(l.cardWidth)))
         },
+        "gridMetrics" to { a -> out(gridMetrics(windowLayout(a.int(0), a.int(1), a[2].jsonPrimitive.boolean, a.text(3)))) },
         "railMetrics" to { a -> out(railMetrics(a.int(0), a.int(1))) },
         "tvHeroHeight" to { a -> out(tvHeroHeight(a.int(0))) },
         "tvHeroTitleSize" to { a -> out(tvHeroTitleSize(a.int(0))) },

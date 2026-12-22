@@ -3,5 +3,14 @@
     <style name="Theme.Vispar" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/start_background</item>
     </style>
+    <!-- The windows of sheets come and go like those of the Expo app. -->
+    <style name="SheetSlide">
+        <item name="android:windowEnterAnimation">@anim/sheet_slide_in</item>
+        <item name="android:windowExitAnimation">@anim/sheet_slide_out</item>
+    </style>
+    <style name="SheetFade">
+        <item name="android:windowEnterAnimation">@anim/sheet_fade_in</item>
+        <item name="android:windowExitAnimation">@anim/sheet_fade_out</item>
+    </style>
     <color name="start_background">#08080C</color>
 </resources>

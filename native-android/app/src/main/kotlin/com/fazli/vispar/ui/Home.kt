@@ -26,13 +26,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fazli.vispar.VisparApp
-import com.fazli.vispar.core.ContentType
 import com.fazli.vispar.core.Poster
 import com.fazli.vispar.core.SavedPoster
 import com.fazli.vispar.core.continueWatching
 import com.fazli.vispar.core.isFavorite
 import com.fazli.vispar.core.optionsFrom
-import com.fazli.vispar.core.progressKey
 import com.fazli.vispar.core.saved
 import com.fazli.vispar.core.withFavorite
 
@@ -69,10 +67,7 @@ fun HomeScreen(app: VisparApp, actions: HomeActions) {
     val show = settings.home
 
     fun card(withType: Boolean): @Composable (Poster, (Boolean) -> Unit) -> Unit = { poster, onFocus ->
-        // Cards of series have no progress line; their episodes do.
-        val progress = if (poster.type == ContentType.MOVIE) library.progress[progressKey(poster.type, poster.id)] else null
-        val share = if (progress != null && progress.duration > 0) (progress.position / progress.duration).toFloat() else 0f
-        PosterCard(poster, window.posterWidth, TitleMarks(library.isFavorite(poster.type, poster.id), share), settings.showRatings, { actions.open(poster) }, withType, onFocus)
+        PosterCard(poster, window.posterWidth, library.marks(poster), settings.showRatings, { actions.open(poster) }, showType = withType, onFocus = onFocus)
     }
 
     Column(

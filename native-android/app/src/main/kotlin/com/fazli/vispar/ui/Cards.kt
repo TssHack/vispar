@@ -45,10 +45,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.fazli.vispar.core.ContentType
+import com.fazli.vispar.core.Library
 import com.fazli.vispar.core.Poster
 import com.fazli.vispar.core.Progress
+import com.fazli.vispar.core.isFavorite
 import com.fazli.vispar.core.joinMeta
 import com.fazli.vispar.core.keepPlace
+import com.fazli.vispar.core.progressKey
 import com.fazli.vispar.data.CatalogueError
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -58,17 +61,23 @@ import kotlinx.coroutines.flow.filter
 /** What a card needs to know about its title. */
 class TitleMarks(val favorite: Boolean, val progress: Float)
 
+fun Library.marks(poster: Poster): TitleMarks {
+    // Cards of series have no progress line; their episodes do.
+    val seen = if (poster.type == ContentType.MOVIE) progress[progressKey(poster.type, poster.id)] else null
+    return TitleMarks(isFavorite(poster.type, poster.id), if (seen != null && seen.duration > 0) (seen.position / seen.duration).toFloat() else 0f)
+}
+
 private val Veil = Cinema.scrim.copy(alpha = 0.75f)
 
 @Composable
-fun PosterCard(poster: Poster, width: Int, marks: TitleMarks, showRating: Boolean, onOpen: () -> Unit, showType: Boolean = false, onFocus: (Boolean) -> Unit = {}) {
+fun PosterCard(poster: Poster, width: Int, marks: TitleMarks, showRating: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier, showType: Boolean = false, onFocus: (Boolean) -> Unit = {}) {
     val serie = poster.type == ContentType.SERIE
     val meta = joinMeta(format.year(poster.year), poster.genres.firstOrNull()?.title)
     // On narrow cards the series tag fills the corner already.
     val bookmark = marks.favorite && !(showType && serie && width < 150)
     Focusable(
         onOpen,
-        Modifier.width(width.dp),
+        modifier.width(width.dp),
         ringRadius = Radius.poster,
         grow = true,
         // A link in the Expo app. Compose has no such role, and "button" would be wrong.
@@ -156,7 +165,7 @@ private fun StayAtStart(list: LazyListState, first: String?) {
     }
 }
 
-private val Poster.key get() = "${type.key}-$id"
+val Poster.key get() = "${type.key}-$id"
 
 /** Fades and lifts its content in once. */
 @Composable

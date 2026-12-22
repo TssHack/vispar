@@ -1,5 +1,7 @@
 package com.fazli.vispar.ui
 
+import android.content.res.ColorStateList
+import android.widget.ProgressBar
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -46,6 +48,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -64,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import kotlin.math.ceil
@@ -200,6 +204,8 @@ fun Button(
     large: Boolean = false,
     padding: Dp = 18.dp,
     enabled: Boolean = true,
+    /** Shows a wheel and does nothing, but keeps the remote. */
+    busy: Boolean = false,
     label: String? = null,
 ) {
     val (bg, fg, border) = when (look) {
@@ -211,7 +217,7 @@ fun Button(
     val height = if (large) 54.dp else 48.dp
     val shape = RoundedCornerShape(Radius.button)
     Focusable(
-        onClick,
+        { if (!busy) onClick() },
         modifier
             .alpha(if (enabled) 1f else 0.5f)
             .height(height)
@@ -222,10 +228,10 @@ fun Button(
         padding = PaddingValues(horizontal = if (text == null) 0.dp else if (border == null) padding else padding + 1.dp),
         ringRadius = Radius.button,
         enabled = enabled,
-        label = label,
+        label = label ?: text.takeIf { busy },
         contentAlignment = Alignment.Center,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (busy) Wheel(fg) else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) Icon(icon, if (icon == Icons.PLAY) 16 else 20, fg)
             if (text != null) Txt(text, Modifier.weight(1f, fill = false), if (large) 16f else 15f, 800, fg, 1.3f, 1)
         }
@@ -309,7 +315,7 @@ fun Skeleton(modifier: Modifier, radius: Dp) {
 }
 
 @Composable
-fun ErrorState(message: String, onRetry: (() -> Unit)?, compact: Boolean = false) {
+fun ErrorState(message: String, onRetry: (() -> Unit)?, compact: Boolean = false, retrying: Boolean = false) {
     Column(
         Modifier.padding(if (compact) 16.dp else 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -317,9 +323,26 @@ fun ErrorState(message: String, onRetry: (() -> Unit)?, compact: Boolean = false
     ) {
         Icon(Icons.ALERT, if (compact) 24 else 36, colors.muted)
         Txt(message, color = colors.text2, align = TextAlign.Center)
-        if (onRetry != null) Button(onRetry, text = "تلاش دوباره", icon = Icons.REFRESH, look = ButtonLook.SURFACE)
+        if (onRetry != null) Button(onRetry, text = "تلاش دوباره", icon = Icons.REFRESH, look = ButtonLook.SURFACE, busy = retrying)
     }
 }
+
+@Composable
+fun EmptyState(title: String, body: String? = null, content: (@Composable () -> Unit)? = null) {
+    Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Txt(title, size = 16f, weight = 700, align = TextAlign.Center)
+        if (body != null) Txt(body, size = 13f, color = colors.muted, align = TextAlign.Center)
+        if (content != null) Box(Modifier.padding(top = 10.dp)) { content() }
+    }
+}
+
+/** Something is on its way: the wheel of Android itself, as in the Expo app. */
+@Composable
+fun Wheel(color: Color, modifier: Modifier = Modifier) = AndroidView(
+    factory = { ProgressBar(it, null, android.R.attr.progressBarStyle).apply { isIndeterminate = true } },
+    modifier = modifier.size(20.dp),
+    update = { it.indeterminateTintList = ColorStateList.valueOf(color.toArgb()) },
+)
 
 /** A V that holds a play button. `onDark` keeps the light triangle whatever the theme. */
 @Composable
