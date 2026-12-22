@@ -47,11 +47,15 @@ swipe_up() {
 
 # The connection of adb goes through the same network, so the device does this part by itself.
 offline() {
+  # A TV is on a cable, which only root can pull.
+  adb root || true
+  sleep 5
+  timeout 60 adb wait-for-device
   adb shell "setsid nohup sh -c '
-    svc wifi disable; svc data disable; sleep 3
+    svc wifi disable; svc data disable; ip link set eth0 down; sleep 3
     input keyevent KEYCODE_DPAD_LEFT; sleep 1; input keyevent KEYCODE_DPAD_CENTER; sleep 8
     screencap -p /sdcard/offline.png
-    svc wifi enable; svc data enable; sleep 25
+    svc wifi enable; svc data enable; ip link set eth0 up; sleep 25
     screencap -p /sdcard/online.png' >/dev/null 2>&1 &"
   sleep 50
   adb kill-server
