@@ -34,6 +34,14 @@ wait_for() {
   return 1
 }
 
+# Presses the button of the slide on screen.
+save_title() {
+  local button left top right bottom
+  button=$(wait_for 'content-desc="افزودن به لیست من"')
+  read -r left top right bottom <<<"$(grep -oE 'bounds="[^"]+"' <<<"$button" | grep -oE '[0-9]+' | tr '\n' ' ')"
+  adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
+}
+
 # The card of the saved title says that it is in the list. Its row is somewhere below the slider.
 saved() {
   local found
@@ -50,9 +58,7 @@ saved() {
 adb shell settings put global transition_animation_scale 0
 adb install -g "$released" >/dev/null
 start
-button=$(wait_for 'content-desc="افزودن به لیست من"')
-read -r left top right bottom <<<"$(grep -oE 'bounds="[^"]+"' <<<"$button" | grep -oE '[0-9]+' | tr '\n' ' ')"
-adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
+save_title
 before=$(saved)
 echo "Saved in the released app: $before"
 adb exec-out screencap -p >"$shots/1-released.png"
@@ -67,9 +73,31 @@ wait_for 'content-desc="(افزودن به|حذف از) لیست من"' >/dev/nu
 after=$(saved)
 echo "After the update: $after"
 adb exec-out screencap -p >"$shots/2-updated.png"
-adb logcat -d -b crash | tee "$shots/crash.log"
-[ ! -s "$shots/crash.log" ]
 if [ -z "$before" ] || [ "$before" != "$after" ]; then
   echo "::error::The saved list changed with the update"
+  exit 1
+fi
+
+# This app saves the title of the next slide too, and the released app must understand what it wrote.
+adb shell am force-stop "$package"
+start
+wait_for 'content-desc="حذف از لیست من"' >/dev/null
+adb shell input swipe 800 700 200 700 300
+save_title
+sleep 3
+both=$(saved)
+echo "Saved in this app: $both"
+[ "$(wc -l <<<"$both")" = 2 ]
+adb shell am force-stop "$package"
+adb install -r -g "$released"
+start
+wait_for 'content-desc="(افزودن به|حذف از) لیست من"' >/dev/null
+back=$(saved)
+echo "Back in the released app: $back"
+adb exec-out screencap -p >"$shots/3-back.png"
+adb logcat -d -b crash | tee "$shots/crash.log"
+[ ! -s "$shots/crash.log" ]
+if [ "$both" != "$back" ]; then
+  echo "::error::The released app does not read what this app saved"
   exit 1
 fi

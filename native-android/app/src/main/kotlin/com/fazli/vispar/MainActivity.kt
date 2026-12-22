@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fazli.vispar.core.windowLayout
 import com.fazli.vispar.ui.BottomNav
+import com.fazli.vispar.ui.FocusClaim
 import com.fazli.vispar.ui.HomeActions
 import com.fazli.vispar.ui.HomeScreen
 import com.fazli.vispar.ui.SideRail
@@ -114,10 +115,11 @@ class MainActivity : ComponentActivity() {
         // Back leads to the home page first, as in the Expo app.
         BackHandler(tab != Tab.HOME) { tab = Tab.HOME }
         val kept = rememberSaveableStateHolder()
+        val claim = remember { FocusClaim() }
         val page = @Composable {
             kept.SaveableStateProvider(tab) {
                 when (tab) {
-                    Tab.HOME -> HomeScreen(app, HomeActions(open = {}, play = {}, resume = {}, select = select, genre = {}))
+                    Tab.HOME -> HomeScreen(app, HomeActions(open = {}, play = {}, resume = {}, select = select, genre = {}, claim = claim))
                     // The other pages follow in the order of docs/android-native.md.
                     else -> Box(Modifier.fillMaxSize().background(colors.bg), contentAlignment = Alignment.Center) { Txt(tab.longLabel, size = 18f, weight = 800, align = TextAlign.Center) }
                 }

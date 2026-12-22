@@ -43,6 +43,7 @@ class HomeActions(
     val resume: (SavedPoster) -> Unit,
     val select: (Tab) -> Unit,
     val genre: (String) -> Unit,
+    val claim: FocusClaim,
 )
 
 @Composable
@@ -94,6 +95,7 @@ fun HomeScreen(app: VisparApp, actions: HomeActions) {
             featured,
             loading = movieList.loading && movies.isEmpty(),
             auto = settings.heroAuto,
+            claim = actions.claim,
             isFavorite = { library.isFavorite(it.type, it.id) },
             onPlay = actions.play,
             onOpen = actions.open,

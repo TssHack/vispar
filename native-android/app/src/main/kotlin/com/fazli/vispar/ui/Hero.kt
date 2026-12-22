@@ -105,9 +105,14 @@ private fun Slide(poster: Poster, favorite: Boolean, first: FocusRequester?, onP
     }
 }
 
+/** Lives as long as the window: the remote starts on the slider once, and later stays where the viewer put it. */
+class FocusClaim {
+    var done = false
+}
+
 /** The slider: moves on by itself unless motion is reduced, can be swiped, and has dots. */
 @Composable
-fun Hero(latest: List<Poster>, loading: Boolean, auto: Boolean, isFavorite: (Poster) -> Boolean, onPlay: (Poster) -> Unit, onOpen: (Poster) -> Unit, onFavorite: (Poster) -> Unit) {
+fun Hero(latest: List<Poster>, loading: Boolean, auto: Boolean, claim: FocusClaim, isFavorite: (Poster) -> Boolean, onPlay: (Poster) -> Unit, onOpen: (Poster) -> Unit, onFavorite: (Poster) -> Unit) {
     val gutter = if (window.isTv) 0.dp else window.gutter.dp
     val radius = if (window.isTv) 0.dp else Radius.hero
     val height = heroHeight(window).dp
@@ -149,12 +154,10 @@ fun Hero(latest: List<Poster>, loading: Boolean, auto: Boolean, isFavorite: (Pos
     val poster = slides.items[slides.index.coerceIn(0, count - 1)]
     SideEffect { last = poster.slide }
     val first = remember { FocusRequester() }
-    // Once: later the remote stays where the viewer put it.
-    var claimed by rememberSaveable { mutableStateOf(false) }
-    if (window.isTv && !claimed) {
+    if (window.isTv && !claim.done) {
         LaunchedEffect(Unit) {
             runCatching { first.requestFocus() }
-            claimed = true
+            claim.done = true
         }
     }
     Box(
