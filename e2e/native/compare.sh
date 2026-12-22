@@ -20,9 +20,21 @@ size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
 width=${size%x*}
 height=${size#*x}
 
+# In thousandths of the screen.
+tap() {
+  adb shell input tap $((width * $1 / 1000)) $((height * $2 / 1000))
+}
+
+keys() {
+  for key in "$@"; do
+    adb shell input keyevent "KEYCODE_DPAD_$key"
+    sleep 0.5
+  done
+}
+
 for app in expo kotlin; do
   [ -f "$apks/$app.apk" ] || continue
-  for theme in dark light; do
+  for theme in ${THEMES:-dark light}; do
     adb shell cmd uimode night "$([ "$theme" = dark ] && echo yes || echo no)"
     adb install -r -g "$apks/$app.apk" >/dev/null
     adb logcat -c
@@ -35,12 +47,41 @@ for app in expo kotlin; do
       adb shell input keyevent KEYCODE_DPAD_DOWN
       sleep 2
       shot "$app-$theme-2-down"
+      # Over the side bar to the films, where the first poster has the remote, and up to the filters.
+      keys RIGHT UP UP UP UP UP UP DOWN CENTER
+      sleep 8
+      shot "$app-$theme-4-films"
+      keys UP
+      sleep 2
+      keys CENTER
+      sleep 3
+      shot "$app-$theme-5-filters"
+      adb shell input keyevent KEYCODE_BACK
+      sleep 2
+      keys DOWN DOWN DOWN
+      sleep 2
+      shot "$app-$theme-6-further"
     else
       for step in 2 3; do
         adb shell input swipe $((width / 2)) $((height * 3 / 4)) $((width / 2)) $((height / 4)) 600
         sleep 4
         shot "$app-$theme-$step-scrolled"
       done
+      # The second tab, its filters, and one genre.
+      tap 693 919
+      sleep 6
+      shot "$app-$theme-4-films"
+      tap 870 149
+      sleep 3
+      shot "$app-$theme-5-filters"
+      adb shell input keyevent KEYCODE_BACK
+      sleep 2
+      tap 380 149
+      sleep 8
+      shot "$app-$theme-6-genre"
+      adb shell input swipe $((width / 2)) $((height * 3 / 4)) $((width / 2)) $((height / 4)) 600
+      sleep 4
+      shot "$app-$theme-7-further"
     fi
     adb logcat -d -b crash >"$shots/$app-$theme-crash.log" || true
     if [ -s "$shots/$app-$theme-crash.log" ]; then

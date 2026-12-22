@@ -78,8 +78,8 @@ All 57 Android files published so far (2.1.1 to 2.7.1, phone and TV) carry the s
 - have the same package and a higher `versionCode`;
 - pass "Update of the released app" in `android-native.yml`: it installs the newest release, saves a
   title, installs this app over it and looks for the title again, then saves one here and goes back.
-  The test uses the debug build and the saved list on a phone. Watch progress, settings, a TV and the
-  signed release file still have to be tried before the first release.
+  The test uses the shrunk release build and the saved list on a phone. Watch progress, settings and a
+  TV still have to be tried before the first release.
 
 ## Order
 1. Project, checks and logic.  2. Storage and settings.  3. Theme and components.  4. Home, lists,

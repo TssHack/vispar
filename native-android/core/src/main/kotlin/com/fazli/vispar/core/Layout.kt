@@ -59,6 +59,18 @@ fun windowLayout(width: Int, height: Int, tv: Boolean, density: String): WindowL
 const val SIDE_RAIL_WIDTH = 112
 
 @Serializable
+data class GridMetrics(val columns: Int, val cell: Int, val gap: Int)
+
+/** Columns, card width and gap of the poster grid. Cards grow to fill the row, and there are never fewer than three. */
+fun gridMetrics(l: WindowLayout): GridMetrics {
+    val usable = l.width - (if (l.isTv) SIDE_RAIL_WIDTH else 0) - l.gutter * 2
+    val gap = if (l.isTv) 22 else if (l.isWide) 18 else 10
+    val minCell = if (l.isWide || l.isTv) l.posterWidth else round(l.posterWidth * 0.88)
+    val columns = max(3, Math.floorDiv(usable + gap, minCell + gap))
+    return GridMetrics(columns, Math.floorDiv(usable - gap * (columns - 1), columns), gap)
+}
+
+@Serializable
 data class RailMetrics(val padV: Int, val logo: Int, val logoGap: Int, val item: Int, val gap: Int) {
     fun height(items: Int): Int = padV * 2 + logo + logoGap + items * item + max(0, items - 1) * gap
 }

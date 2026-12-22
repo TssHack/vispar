@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Poster } from '@/api/types';
 import { useLayout } from '@/hooks/useLayout';
 import { useFocusClaim } from '@/lib/focusClaim';
-import { SIDE_RAIL_WIDTH } from '@/lib/tvLayout';
+import { gridMetrics } from '@/lib/gridLayout';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { PosterCard } from './PosterCard';
@@ -49,14 +49,10 @@ export function CatalogGrid({
   empty,
 }: Props) {
   const { colors } = useTheme();
-  const { width, contentWidth, gutter, isTV, isWide, posterWidth, maxContent } = useLayout();
+  const layout = useLayout();
+  const { gutter, isTV, isWide, maxContent } = layout;
   const insets = useSafeAreaInsets();
-  const railWidth = isTV ? SIDE_RAIL_WIDTH : 0;
-  const usable = Math.min(contentWidth - railWidth, isWide ? maxContent : width) - gutter * 2;
-  const gap = isTV ? 22 : isWide ? 18 : 10;
-  const minCell = isWide || isTV ? posterWidth : Math.round(posterWidth * 0.88);
-  const columns = Math.max(3, Math.floor((usable + gap) / (minCell + gap)));
-  const cell = Math.floor((usable - gap * (columns - 1)) / columns);
+  const { columns, cell, gap } = gridMetrics(layout);
   const phone = !isTV && !isWide;
   const focus = useFocusClaim(isTV);
 

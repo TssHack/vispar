@@ -23,6 +23,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,8 +37,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fazli.vispar.core.ContentType
 import com.fazli.vispar.core.windowLayout
 import com.fazli.vispar.ui.BottomNav
+import com.fazli.vispar.ui.CatalogScreen
 import com.fazli.vispar.ui.FocusClaim
 import com.fazli.vispar.ui.HomeActions
 import com.fazli.vispar.ui.HomeScreen
@@ -115,13 +118,25 @@ class MainActivity : ComponentActivity() {
         // Back leads to the home page first, as in the Expo app.
         BackHandler(tab != Tab.HOME) { tab = Tab.HOME }
         val kept = rememberSaveableStateHolder()
-        val claim = remember { FocusClaim() }
-        val page = @Composable {
-            kept.SaveableStateProvider(tab) {
-                when (tab) {
-                    Tab.HOME -> HomeScreen(app, HomeActions(open = {}, play = {}, resume = {}, select = select, genre = {}, claim = claim))
-                    // The other pages follow in the order of docs/android-native.md.
-                    else -> Box(Modifier.fillMaxSize().background(colors.bg), contentAlignment = Alignment.Center) { Txt(tab.longLabel, size = 18f, weight = 800, align = TextAlign.Center) }
+        val claims = remember { Tab.entries.associateWith { FocusClaim() } }
+        // A genre chosen on another page, on its way to the list.
+        var asked by remember { mutableStateOf<String?>(null) }
+        val toGenre = { genre: String ->
+            asked = genre
+            tab = Tab.MOVIES
+        }
+        // One page that moves: turning a tablet or a phone puts it in another frame, with its filters and its place.
+        val page = remember {
+            movableContentOf {
+                kept.SaveableStateProvider(tab) {
+                    val claim = claims.getValue(tab)
+                    when (tab) {
+                        Tab.HOME -> HomeScreen(app, HomeActions(open = {}, play = {}, resume = {}, select = select, genre = toGenre, claim = claim))
+                        Tab.MOVIES -> CatalogScreen(app, ContentType.MOVIE, tab.longLabel, claim, asked, { asked = null }, onOpen = {})
+                        Tab.SERIES -> CatalogScreen(app, ContentType.SERIE, tab.longLabel, claim, null, {}, onOpen = {})
+                        // The other pages follow in the order of docs/android-native.md.
+                        else -> Box(Modifier.fillMaxSize().background(colors.bg), contentAlignment = Alignment.Center) { Txt(tab.longLabel, size = 18f, weight = 800, align = TextAlign.Center) }
+                    }
                 }
             }
         }

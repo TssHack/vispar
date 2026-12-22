@@ -13,11 +13,13 @@ import { parsePosterList, parseReleases, parseSearch, parseSeasons } from '@/api
 import { playablePosters, playableSeasons } from '@/api/playable';
 import type { Poster, Season, Source } from '@/api/types';
 import { activeCount, applyFilters, EMPTY_FILTERS, optionsFrom, type Filters } from '@/filters/filters';
+import { loadsMore, pageFailed, searchesOn } from '@/filters/paging';
 import { buildBackup, mergeLibrary, parseBackup } from '@/lib/backup';
 import { useLayout } from '@/hooks/useLayout';
 import { containerOf, isTrailer } from '@/lib/containers';
 import { parseDescription } from '@/lib/description';
 import { faClock, faNum, faScore, faVersion, faYear, isStreamOnly, joinMeta, qualityLabel, qualityRank, setDigitStyle, shortQuality } from '@/lib/format';
+import { gridMetrics } from '@/lib/gridLayout';
 import { keepPlace, keepSlide, toSlide, type Slides } from '@/lib/keepPlace';
 import { addRecent, migrateRecent, normalizeSearch, removeRecent } from '@/lib/recentSearches';
 import { clampSeason, locateEpisode, nextUp } from '@/lib/seasons';
@@ -197,12 +199,16 @@ describe('answers the Kotlin app must give too', () => {
       poster('c', { id: 3, year: 1999, imdb: 9, genres: g('کمدی'), sources: [source('720p')] }), poster('d', { id: 4, year: 2019, imdb: 6, type: 'serie', sources: [], genres: g('درام'), country: c('ایران', 'آمریکا') }), poster('e', { id: 5, year: 2024, imdb: 8.2, sources: [source('2160p')] }),
     ];
     const f = (o: Partial<Filters>): Filters => ({ ...EMPTY_FILTERS, ...o });
+    const states = [0, 1, 2, 3, 4, 5, 6, 7].map((n): Parameters<typeof loadsMore> => [{ hasNextPage: !!(n & 1), isFetchingNextPage: !!(n & 2), isFetchNextPageError: !!(n & 4) }]);
     // Alphabetical order comes from the system's own collation, so it is compared on a device instead.
     const all = [f({}), f({ genres: ['درام'] }), f({ countries: ['ایران'] }), f({ decades: [2020, 1990] }), f({ minImdb: 8 }), f({ quality: '1080' }), f({ quality: '2160', genres: ['اکشن'] }), f({ sort: 'imdb' }), f({ sort: 'yearDesc' }), f({ sort: 'yearAsc' }), f({ genres: ['درام', 'کمدی'], minImdb: 6, sort: 'imdb' })];
     golden('filters', [
       ...cases('applyFilters', (l: Poster[], x: Filters) => applyFilters(l, x).map((p) => p.id), all.map((x): [Poster[], Filters] => [list, x])),
       ...cases('activeCount', activeCount, all.map((x): [Filters] => [x])),
       ...cases('optionsFrom', optionsFrom, [[list], [[]]]),
+      ...cases('pageFailed', pageFailed, states),
+      ...cases('loadsMore', loadsMore, states),
+      ...cases('searchesOn', searchesOn, states.flatMap(([q]) => [[true, 3, 2], [true, 24, 2], [true, 23, 14], [true, 0, 15], [false, 0, 1]].map(([filtering, found, pages]) => [q, { filtering, found, pages }] as Parameters<typeof searchesOn>))),
     ]);
   });
 
@@ -281,6 +287,10 @@ describe('answers the Kotlin app must give too', () => {
   });
 
   it('window sizes and what keeps its place', () => {
+    const grid = (...a: Parameters<typeof layout>) => {
+      layout(...a);
+      return gridMetrics(useLayout());
+    };
     const layout = (width: number, height: number, tv: boolean, density: string) => {
       Object.assign(device, { width, height, density });
       device.platform.isTV = tv;
@@ -293,8 +303,10 @@ describe('answers the Kotlin app must give too', () => {
     const other = { ...a, type: 'serie' as const };
     const slides = (items: Poster[], index: number, latest = items): Slides<Poster> => ({ items, index, latest });
     const answer = (s: Slides<Poster>) => [s.items.map((p) => p.id), s.index, s.latest.map((p) => p.id)];
+    const every = windows.flatMap(([w, h]) => ['compact', 'normal', 'large'].flatMap((x): [number, number, boolean, string][] => [[w, h, false, x], [w, h, true, x]]));
     golden('layout', [
-      ...cases('layout', layout, windows.flatMap(([w, h]) => ['compact', 'normal', 'large'].flatMap((x): [number, number, boolean, string][] => [[w, h, false, x], [w, h, true, x]]))),
+      ...cases('layout', layout, every),
+      ...cases('gridMetrics', grid, every),
       ...cases('railMetrics', railMetrics, heights.flatMap(([h]) => [1, 5, 6, 9].map((n): [number, number] => [h, n]))),
       ...cases('tvHeroHeight', tvHeroHeight, heights),
       ...cases('tvHeroTitleSize', tvHeroTitleSize, heights),
