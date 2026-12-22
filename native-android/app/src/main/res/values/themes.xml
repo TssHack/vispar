@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Vispar" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/start_background</item>
+    </style>
+    <color name="start_background">#08080C</color>
+</resources>

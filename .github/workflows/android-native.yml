@@ -1,0 +1,61 @@
+name: Android (Kotlin)
+
+# The Kotlin app of native-android/ (docs/android-native.md). It is not released yet: the released APKs
+# still come from android.yml.
+on:
+  pull_request:
+    paths: ['native-android/**', '.github/workflows/android-native.yml', 'app.json']
+  push:
+    branches: [main]
+    paths: ['native-android/**', '.github/workflows/android-native.yml', 'app.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-native-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_VERSION: 9.9.4
+
+defaults:
+  run:
+    working-directory: native-android
+
+jobs:
+  rules:
+    name: Same answers as the Expo app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - run: gradle :core:test --stacktrace
+
+  app:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - run: gradle :app:lintDebug :app:assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vispar-kotlin-debug
+          path: native-android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
