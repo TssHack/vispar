@@ -1,7 +1,6 @@
 package com.fazli.vispar.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,7 +100,7 @@ fun TopNav(current: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier)
 @Composable
 fun IconButton(icon: Icons, label: String, size: Int = 44, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
-    Focusable(onClick, Modifier.size(size.dp).background(colors.surface, shape).border(1.dp, colors.line, shape), ringRadius = 14.dp, label = label, contentAlignment = Alignment.Center) {
+    Focusable(onClick, Modifier.size(size.dp).background(colors.surface, shape).outline(colors.line, shape), ringRadius = 14.dp, label = label, contentAlignment = Alignment.Center) {
         Icon(icon, 20)
     }
 }

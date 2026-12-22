@@ -13,20 +13,22 @@ start() { adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1 >
 
 # The screen as text. It fails while something moves, and the emulator drops a connection now and then.
 screen() {
-  adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
-  adb exec-out cat /sdcard/window.xml 2>/dev/null | sed 's|>|>\n|g' || true
+  timeout 20 adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
+  timeout 20 adb exec-out cat /sdcard/window.xml 2>/dev/null | sed 's|>|>\n|g' || true
 }
 
 # Waits until a line of the screen matches, and prints it.
 wait_for() {
-  local n found
-  for n in $(seq 1 30); do
+  local found
+  local until=$((SECONDS + 90))
+  while ((SECONDS < until)); do
     found=$(screen | grep -m1 -E "$1" || true)
     if [ -n "$found" ]; then echo "$found"; return 0; fi
     sleep 2
   done
-  echo "::error::Not on the screen after a minute: $1" >&2
-  adb exec-out screencap -p >"$shots/failed.png" || true
+  echo "::error::Not on the screen in time: $1" >&2
+  timeout 20 adb exec-out screencap -p >"$shots/failed.png" || true
+  screen >"$shots/failed.xml"
   return 1
 }
 

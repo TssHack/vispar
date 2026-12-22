@@ -50,6 +50,14 @@ class PagedList(private val type: ContentType, private val catalogue: Catalogue,
         }
     }
 
+    /** The first page, unless it is there or on its way. */
+    fun start() {
+        if (state.value.pages.isEmpty()) more()
+    }
+
+    /** The connection works again: a first page that failed is read once more. */
+    fun online() = if (state.value.error != null) start() else refresh()
+
     /** For a viewer who comes back after a while: puts what was added since in front. */
     fun refresh() {
         val now = System.currentTimeMillis()

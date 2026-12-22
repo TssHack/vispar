@@ -1,18 +1,25 @@
 package com.fazli.vispar.ui
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
+import kotlin.math.ceil
 
 class IconPart(private val data: String, val stroked: Boolean, val filled: Boolean) {
     val path: Path by lazy { PathParser().parsePathString(data).toPath() }
@@ -73,12 +80,21 @@ enum class Icons(vararg val parts: IconPart) {
 /** Icons only decorate: the control around them has the name. */
 @Composable
 fun Icon(icon: Icons, size: Int = 22, color: Color = colors.text, strokeWidth: Float = 1.8f) {
-    Canvas(Modifier.size(size.dp)) {
-        scale(this.size.width / 24f, pivot = androidx.compose.ui.geometry.Offset.Zero) {
-            for (part in icon.parts) {
-                if (part.filled) drawPath(part.path, color, style = Fill)
-                if (part.stroked) drawPath(part.path, color, style = Stroke(strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    Box(
+        Modifier.size(size.dp).drawSmooth {
+            scale(this.size.width / 24f, pivot = Offset.Zero) {
+                for (part in icon.parts) {
+                    if (part.filled) drawPath(part.path, color, style = Fill)
+                    if (part.stroked) drawPath(part.path, color, style = Stroke(strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
             }
-        }
-    }
+        },
+    )
+}
+
+/** Draws once into a picture, as the Expo app does with its icons: drawn straight to the screen, some devices leave the edges jagged. */
+fun Modifier.drawSmooth(draw: DrawScope.() -> Unit): Modifier = drawWithCache {
+    val picture = ImageBitmap(ceil(size.width).toInt().coerceAtLeast(1), ceil(size.height).toInt().coerceAtLeast(1))
+    CanvasDrawScope().draw(this, layoutDirection, Canvas(picture), size, draw)
+    onDrawBehind { drawImage(picture) }
 }

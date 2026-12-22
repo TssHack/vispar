@@ -41,11 +41,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -65,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 object Radius {
@@ -86,25 +89,39 @@ fun Txt(
     align: TextAlign = TextAlign.Right,
     /** Whether a line may be broken. */
     wrap: Boolean = true,
-) = BasicText(
-    text,
-    modifier,
-    style = TextStyle(
-        color = color,
-        fontFamily = Arad,
-        fontSize = wholePixels(size),
-        fontWeight = FontWeight(weight),
-        lineHeight = (size * line).roundToInt().sp,
-        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None, LineHeightStyle.Mode.Tight),
-        platformStyle = PlatformTextStyle(includeFontPadding = false),
-        textAlign = align,
-        // A Latin title reads left to right and still lines up with the Persian around it.
-        textDirection = TextDirection.Content,
-    ),
-    maxLines = maxLines,
-    softWrap = wrap,
-    overflow = TextOverflow.Ellipsis,
-)
+) {
+    val lineHeight = (size * line).roundToInt().sp
+    val lines = remember { intArrayOf(0) }
+    BasicText(
+        text,
+        // Compose adds room when a line is lower than the letters of the font can be. React Native does not.
+        modifier.layout { text, limits ->
+            val placed = text.measure(limits)
+            val height = if (lines[0] == 0) placed.height else minOf(placed.height, lines[0] * ceil(lineHeight.toPx()).toInt()).coerceAtLeast(limits.minHeight)
+            layout(placed.width, height) { placed.place(0, -(placed.height - height + 1) / 2) }
+        },
+        onTextLayout = { lines[0] = it.lineCount },
+        style = TextStyle(
+            color = color,
+            fontFamily = Arad,
+            fontSize = wholePixels(size),
+            fontWeight = FontWeight(weight),
+            lineHeight = lineHeight,
+            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+            platformStyle = PlatformTextStyle(includeFontPadding = false),
+            textAlign = align,
+            // A Latin title reads left to right and still lines up with the Persian around it.
+            textDirection = TextDirection.Content,
+        ),
+        maxLines = maxLines,
+        softWrap = wrap,
+        overflow = if (wrap) TextOverflow.Ellipsis else TextOverflow.Visible,
+    )
+}
+
+/** A border of 1 dp, in whole pixels rounded down like those of React Native. */
+@Composable
+fun Modifier.outline(color: Color, shape: Shape) = border(with(LocalDensity.current) { floor(1.dp.toPx()).coerceAtLeast(1f).toDp() }, color, shape)
 
 /** React Native rounds the size of letters up to whole pixels; without that, lines come out narrower here. */
 @Composable
@@ -203,7 +220,7 @@ fun Button(
             .height(height)
             .defaultMinSize(minWidth = height)
             .background(bg, shape)
-            .then(if (border == null) Modifier else Modifier.border(1.dp, border, shape)),
+            .then(if (border == null) Modifier else Modifier.outline(border, shape)),
         // A border takes room beside the content.
         padding = PaddingValues(horizontal = if (text == null) 0.dp else if (border == null) padding else padding + 1.dp),
         ringRadius = Radius.button,
@@ -226,7 +243,7 @@ fun Chip(text: String, onClick: () -> Unit, selected: Boolean = false, role: Rol
         Modifier
             .height(36.dp)
             .background(if (selected) colors.chipActiveBg else colors.surface, shape)
-            .then(if (selected) Modifier else Modifier.border(1.dp, colors.line, shape)),
+            .then(if (selected) Modifier else Modifier.outline(colors.line, shape)),
         padding = PaddingValues(horizontal = if (selected) 16.dp else 17.dp),
         ringRadius = 18.dp,
         role = role,
@@ -308,7 +325,7 @@ fun ErrorState(message: String, onRetry: (() -> Unit)?, compact: Boolean = false
 fun LogoMark(size: Int, onDark: Boolean = false) {
     val play = if (onDark || colors.dark) Color(0xFFF7F3EA) else Color(0xFF16141C)
     Box(
-        Modifier.size(size.dp).drawWithContent {
+        Modifier.size(size.dp).drawSmooth {
             val u = this.size.width / 100f
             val v = Path().apply {
                 moveTo(24 * u, 27 * u)

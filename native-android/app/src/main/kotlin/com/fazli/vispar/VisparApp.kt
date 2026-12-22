@@ -4,6 +4,8 @@ import android.app.Application
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
+import android.net.ConnectivityManager
+import android.net.Network
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -43,6 +45,19 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
     val series by lazy { PagedList(ContentType.SERIE, catalogue, scope) }
 
     val isTv by lazy { (getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION }
+
+    /** A TV that wakes up is back before its network is. */
+    override fun onCreate() {
+        super.onCreate()
+        getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                scope.launch {
+                    movies.online()
+                    series.online()
+                }
+            }
+        })
+    }
 
     /** The theme is stored as a plain word, not as JSON, and apart from the settings. */
     suspend fun themePreference(): String = runCatching { storage.get("vispar.theme") }.getOrNull()?.takeIf { it == "dark" || it == "light" } ?: "system"

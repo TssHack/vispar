@@ -9,8 +9,7 @@ package=com.fazli.vispar
 
 # The connection to a busy emulator drops now and then. Only the picture is tried again, not the app.
 shot() {
-  local n
-  for n in 1 2 3; do
+  for _ in 1 2 3; do
     if adb exec-out screencap -p >"$shots/$1.png" && [ -s "$shots/$1.png" ]; then return 0; fi
     sleep 2
     timeout 60 adb wait-for-device

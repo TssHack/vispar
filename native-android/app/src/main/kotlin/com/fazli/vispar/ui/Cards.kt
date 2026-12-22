@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -24,11 +25,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -68,6 +71,8 @@ fun PosterCard(poster: Poster, width: Int, marks: TitleMarks, showRating: Boolea
         Modifier.width(width.dp),
         ringRadius = Radius.poster,
         grow = true,
+        // A link in the Expo app. Compose has no such role, and "button" would be wrong.
+        role = null,
         label = joinMeta(poster.title, meta, if (marks.favorite) "در لیست من" else null),
         onFocus = onFocus,
     ) {
@@ -141,12 +146,29 @@ fun ContinueCard(item: Progress, width: Int, onResume: () -> Unit, onRemove: (()
     }
 }
 
+/** A row at its beginning stays there when something new comes in front. A lazy row would keep the old first card in place. */
+@Composable
+private fun StayAtStart(list: LazyListState, first: String?) {
+    val before = remember { arrayOf(first) }
+    SideEffect {
+        if (before[0] != first && list.firstVisibleItemIndex == 0) list.requestScrollToItem(0, list.firstVisibleItemScrollOffset)
+        before[0] = first
+    }
+}
+
+private val Poster.key get() = "${type.key}-$id"
+
 /** Fades and lifts its content in once. */
 @Composable
 fun FadeIn(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val still = reducedMotion
-    val shown = remember { Animatable(if (still) 1f else 0f) }
-    LaunchedEffect(Unit) { shown.animateTo(1f, tween(420, easing = EaseOut)) }
+    // Not again when the viewer comes back to the page.
+    var seen by rememberSaveable { mutableStateOf(false) }
+    val shown = remember { Animatable(if (still || seen) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        seen = true
+        shown.animateTo(1f, tween(420, easing = EaseOut))
+    }
     Box(
         modifier.graphicsLayer {
             alpha = shown.value
@@ -203,6 +225,8 @@ fun Rail(
     if (!loading && error == null && items.isEmpty()) return
     val gap = if (window.isTv) 22.dp else 12.dp
     val gutter = window.gutter.dp
+    // Two cards with one key would end the app.
+    val titles = remember(items) { items.distinctBy { it.key } }
     FadeIn(Modifier.padding(top = 24.dp)) {
         Column {
             SectionHeader(title, subtitle, onSeeAll)
@@ -216,8 +240,9 @@ fun Rail(
                     val scrolled by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset * 2 > (list.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: Int.MAX_VALUE) } }
                     var focused by remember { mutableStateOf(false) }
                     val inside = steady && (scrolled || window.isTv && focused)
-                    val shown = remember { arrayOf(items) }
-                    val visible = remember(items, inside) { keepPlace(shown[0], items, inside).also { shown[0] = it } }
+                    val shown = remember { arrayOf(titles) }
+                    val visible = remember(titles, inside) { keepPlace(shown[0], titles, inside).also { shown[0] = it } }
+                    StayAtStart(list, visible.firstOrNull()?.key)
                     val atEnd by rememberUpdatedState(onEnd)
                     LaunchedEffect(list) {
                         snapshotFlow {
@@ -234,7 +259,7 @@ fun Rail(
                         contentPadding = PaddingValues(horizontal = gutter, vertical = if (window.isTv) 12.dp else 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(gap),
                     ) {
-                        items(visible, key = { "${it.type.key}-${it.id}" }) { poster -> card(poster) {} }
+                        items(visible, key = { it.key }) { poster -> card(poster) {} }
                     }
                 }
             }
@@ -247,7 +272,10 @@ fun ContinueRail(items: List<Progress>, onResume: (Progress) -> Unit, onRemove: 
     if (items.isEmpty()) return
     Column(Modifier.padding(top = 24.dp)) {
         SectionHeader("ادامه‌ی تماشا", onSeeAll = onSeeAll)
+        val list = rememberLazyListState()
+        StayAtStart(list, items.first().key)
         LazyRow(
+            state = list,
             contentPadding = PaddingValues(horizontal = window.gutter.dp, vertical = if (window.isTv) 12.dp else 4.dp),
             horizontalArrangement = Arrangement.spacedBy(if (window.isTv) 22.dp else 12.dp),
         ) {

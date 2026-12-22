@@ -19,11 +19,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +53,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val AUTO_MS = 7000L
+
+private val Poster.slide get() = "${type.key}-$id"
 
 /** The first `growing` children share what is left of the width equally, on top of their own (`flexGrow`, not `weight`). */
 @Composable
@@ -107,7 +111,9 @@ fun Hero(latest: List<Poster>, loading: Boolean, auto: Boolean, isFavorite: (Pos
     val gutter = if (window.isTv) 0.dp else window.gutter.dp
     val radius = if (window.isTv) 0.dp else Radius.hero
     val height = heroHeight(window).dp
-    var slides by remember { mutableStateOf(Slides(latest, 0, latest)) }
+    // The slide on screen is still there when the viewer comes back to the page.
+    var last by rememberSaveable { mutableStateOf("") }
+    var slides by remember { mutableStateOf(Slides(latest, maxOf(0, latest.indexOfFirst { it.slide == last }), latest)) }
     var together by remember { mutableStateOf(loading) }
     if (slides.latest !== latest || together != loading) {
         // Until the films are in, the slides are still being put together and none of them was chosen.
@@ -141,8 +147,16 @@ fun Hero(latest: List<Poster>, loading: Boolean, auto: Boolean, isFavorite: (Pos
     }
 
     val poster = slides.items[slides.index.coerceIn(0, count - 1)]
+    SideEffect { last = poster.slide }
     val first = remember { FocusRequester() }
-    if (window.isTv) LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    // Once: later the remote stays where the viewer put it.
+    var claimed by rememberSaveable { mutableStateOf(false) }
+    if (window.isTv && !claimed) {
+        LaunchedEffect(Unit) {
+            runCatching { first.requestFocus() }
+            claimed = true
+        }
+    }
     Box(
         Modifier.padding(horizontal = gutter).pointerInput(Unit) {
             var moved = 0f

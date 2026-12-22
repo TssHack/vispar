@@ -58,13 +58,24 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [ ] TalkBack labels, 44 dp targets, reduced motion
 
 ## Allowed differences
-- None yet.
+- The IMDb score on the slider of a TV stays on one line. The Expo app breaks it in two there.
+- The top bar of wide windows starts below the status bar of the device. In the Expo app the two overlap.
+- The remove button of a continue-watching card is beside the title, as in the Expo app since #269.
 
 ## The signing key
 Releases are signed with the debug key of the Expo template, which is public. Anyone can sign an APK
 that Android accepts as an update of Vispar. A new key cannot simply replace it: Android refuses an
 update with another key, and reinstalling loses the library. APK Signature Scheme v3 can hand over from
 the old key to a new one on Android 9 and later. This is to be decided before the first Kotlin release.
+
+All 57 Android files published so far (2.1.1 to 2.7.1, phone and TV) carry the same certificate, SHA-256
+`FA:C6:17:45:…`, so one signing key serves everybody who has the app. A release of the Kotlin app must:
+- be signed with that key, or with a new one that the old key vouches for (v3 rotation; Android 8 and
+  earlier still need a file with the old signature);
+- have the same package and a higher `versionCode`;
+- pass "Update of the released app" in `android-native.yml`: it installs the newest release, saves a
+  title, installs this app over it and looks for the title again. That test is about phones; a TV still
+  has to be tried before the first release.
 
 ## Order
 1. Project, checks and logic.  2. Storage and settings.  3. Theme and components.  4. Home, lists,

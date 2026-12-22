@@ -39,7 +39,13 @@ private const val TIMEOUT_MS = 30_000L
 /** With another server to turn to, waiting the full time for a silent one only delays the viewer. */
 private const val FIRST_TIMEOUT_MS = 6_000L
 
-class Catalogue(private val http: OkHttpClient, endpoints: List<Endpoint>) {
+class Catalogue(client: OkHttpClient, endpoints: List<Endpoint>) {
+    /** Only the time of the whole call counts: OkHttp would give up on a slow server after 10 seconds. */
+    private val http = client.newBuilder()
+        .connectTimeout(0, TimeUnit.MILLISECONDS)
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .writeTimeout(0, TimeUnit.MILLISECONDS)
+        .build()
     private val rotation = Rotation(endpoints)
 
     suspend fun page(type: ContentType, page: Int): List<Poster> =
@@ -85,12 +91,15 @@ class Catalogue(private val http: OkHttpClient, endpoints: List<Endpoint>) {
         val call = client.newCall(Request.Builder().url(url).header("Accept", "application/json").build())
         // Messages never carry the address: it holds the key.
         val response = call.await()
-        return response.use {
-            if (!it.isSuccessful) throw CatalogueError("HTTP ${it.code}", it.code)
-            try {
-                withContext(Dispatchers.IO) { it.body.string() }
-            } catch (e: IOException) {
-                throw e.asError()
+        // Closing it may read from the network too.
+        return withContext(Dispatchers.IO) {
+            response.use {
+                if (!it.isSuccessful) throw CatalogueError("HTTP ${it.code}", it.code)
+                try {
+                    it.body.string()
+                } catch (e: IOException) {
+                    throw e.asError()
+                }
             }
         }
     }

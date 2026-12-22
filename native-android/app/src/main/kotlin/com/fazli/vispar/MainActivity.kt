@@ -1,8 +1,11 @@
 package com.fazli.vispar
 
+import android.database.ContentObserver
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings.Global
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -60,8 +64,8 @@ class MainActivity : ComponentActivity() {
             app.settings.load()
             app.library.load()
             theme = app.themePreference()
-            app.movies.more()
-            app.series.more()
+            app.movies.start()
+            app.series.start()
         }
         LifecycleEventEffect(Lifecycle.Event.ON_STOP) { app.saveNow() }
         LifecycleEventEffect(Lifecycle.Event.ON_START) {
@@ -73,7 +77,7 @@ class MainActivity : ComponentActivity() {
         val layout = with(LocalDensity.current) {
             remember(size, settings.density) { windowLayout(size.width.toDp().value.toInt(), size.height.toDp().value.toInt(), app.isTv, settings.density) }
         }
-        val still = remember { Global.getFloat(contentResolver, Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+        val still = deviceStill()
         VisparTheme(known, settings, layout, still) {
             val dark = colors.dark
             SideEffect {
@@ -84,6 +88,23 @@ class MainActivity : ComponentActivity() {
             }
             Shell(app)
         }
+    }
+
+    /** Whether animations are off on the device. Followed, because it can change while the app is open. */
+    @Composable
+    private fun deviceStill(): Boolean {
+        fun read() = Global.getFloat(contentResolver, Global.TRANSITION_ANIMATION_SCALE, 1f) == 0f
+        var still by remember { mutableStateOf(read()) }
+        DisposableEffect(Unit) {
+            val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    still = read()
+                }
+            }
+            contentResolver.registerContentObserver(Global.getUriFor(Global.TRANSITION_ANIMATION_SCALE), false, observer)
+            onDispose { contentResolver.unregisterContentObserver(observer) }
+        }
+        return still
     }
 
     @Composable
