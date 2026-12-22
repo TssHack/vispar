@@ -72,5 +72,8 @@ suspend fun lookUp(type: ContentType, id: Long, title: String?, search: suspend 
     return null
 }
 
+/** What a title is found by. `name`: as the page before had it, for when nothing else in the app knows it. */
+data class TitleKey(val type: ContentType, val id: Long, val name: String)
+
 /** What the player needs to find the files, the next episode and the place to save the progress. */
 data class PlayContext(val type: ContentType, val id: Long, val title: String, val season: Int? = null, val episode: Int? = null)

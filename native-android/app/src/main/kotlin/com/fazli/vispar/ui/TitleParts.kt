@@ -60,9 +60,9 @@ private fun SquareButton(icon: Icons, label: String, size: Dp, modifier: Modifie
     ) { Icon(icon, if (icon == Icons.PLAY) 14 else 18, if (primary) colors.onAccent else colors.text) }
 }
 
-/** One row for each file: its quality, "play", "play with…" and, where there is a file to keep, "download". */
+/** `sheet`: the remote starts here. One row for each file: its quality, "play", "play with…" and, where there is a file to keep, "download". */
 @Composable
-fun SourceList(sources: List<Source>, context: PlayContext, links: Links, claim: FocusClaim? = null, onDone: () -> Unit = {}) {
+fun SourceList(sources: List<Source>, context: PlayContext, links: Links, claim: FocusClaim, sheet: Boolean = false, onDone: () -> Unit = {}) {
     val sorted = remember(sources) { sortSources(sources) }
     if (sorted.isEmpty()) {
         Txt("لینک پخشی برای این مورد ثبت نشده است.", Modifier.fillMaxWidth(), size = 13f, color = colors.muted)
@@ -107,11 +107,11 @@ fun SourceList(sources: List<Source>, context: PlayContext, links: Links, claim:
                         color = colors.muted,
                     )
                 }
-                SquareButton(Icons.PLAY, "پخش ${source.quality}", button, if (recommended && claim != null) Modifier.claims(claim, START) else Modifier, primary = recommended) {
+                SquareButton(Icons.PLAY, "پخش ${source.quality}", button, Modifier.claims(claim, if (sheet && recommended) START else "file/$i"), primary = recommended) {
                     onDone()
                     links.play(source, context)
                 }
-                SquareButton(Icons.EXTERNAL, "پخش ${source.quality} با پلیر دیگر", button) {
+                SquareButton(Icons.EXTERNAL, "پخش ${source.quality} با پلیر دیگر", button, Modifier.claims(claim, "file/$i/with")) {
                     onDone()
                     links.playWith(source, context)
                 }
@@ -158,14 +158,14 @@ fun QualitySheet(title: String, subtitle: String, sources: List<Source>, context
                 CloseButton(onClose)
             }
             Txt("کیفیت یا برنامه‌ی پخش را انتخاب کنید", Modifier.fillMaxWidth(), size = 13f, weight = 700, color = colors.text2)
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { SourceList(sources, context, links, claim, onClose) }
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { SourceList(sources, context, links, claim, sheet = true, onDone = onClose) }
         }
     }
 }
 
 /** An episode with its picture and how far it was watched, and beside it the way to its files. */
 @Composable
-fun EpisodeRow(show: Poster, episode: Episode, index: Int, progress: Progress?, current: Boolean, artWidth: Int, modifier: Modifier, play: Modifier, onPlay: () -> Unit, onMore: () -> Unit) {
+fun EpisodeRow(show: Poster, episode: Episode, index: Int, progress: Progress?, current: Boolean, artWidth: Int, modifier: Modifier, play: Modifier, more: Modifier, onPlay: () -> Unit, onMore: () -> Unit) {
     val share = if (progress != null && progress.duration > 0) (progress.position / progress.duration).toFloat() else 0f
     val done = progress?.finished == true
     val number = format.num(index + 1)
@@ -195,17 +195,17 @@ fun EpisodeRow(show: Poster, episode: Episode, index: Int, progress: Progress?, 
                 }
             }
         }
-        Focusable(onMore, Modifier.size(40.dp), ringRadius = 12.dp, label = "کیفیت‌ها و دانلود قسمت $number", contentAlignment = Alignment.Center) { Icon(Icons.MORE, 20, colors.muted) }
+        Focusable(onMore, more.size(40.dp), ringRadius = 12.dp, label = "کیفیت‌ها و دانلود قسمت $number", contentAlignment = Alignment.Center) { Icon(Icons.MORE, 20, colors.muted) }
     }
 }
 
 @Composable
-fun GenreChips(genres: List<String>, onOpen: (String) -> Unit) {
+fun GenreChips(genres: List<String>, claim: FocusClaim, onOpen: (String) -> Unit) {
     val shape = CircleShape
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (genre in genres) {
             // A link in the Expo app, like the cards.
-            Focusable({ onOpen(genre) }, Modifier.outline(colors.line, shape), ringRadius = 999.dp, role = null, label = "ژانر $genre", padding = PaddingValues(horizontal = 13.dp, vertical = 5.dp)) {
+            Focusable({ onOpen(genre) }, Modifier.claims(claim, "genre/$genre").outline(colors.line, shape), ringRadius = 999.dp, role = null, label = "ژانر $genre", padding = PaddingValues(horizontal = 13.dp, vertical = 5.dp)) {
                 Txt(genre, size = 12f, color = colors.text2)
             }
         }

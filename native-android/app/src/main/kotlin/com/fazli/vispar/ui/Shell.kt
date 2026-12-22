@@ -36,6 +36,11 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import com.fazli.vispar.VisparApp
@@ -95,7 +100,7 @@ fun Shell(app: VisparApp) {
         // The player and the other apps follow in the order of docs/android-native.md.
         val later = { what: String -> app.toaster.show("$what در این نسخه‌ی آزمایشی هنوز آماده نیست", Icons.INFO) }
         Links(
-            open = { pages = pages.open(it.type, it.id) },
+            open = { pages = pages.open(it.type, it.id, it.title) },
             genre = { type, genre -> pages = pages.genre(type, genre) },
             back = back,
             home = { pages = pages.home() },
@@ -123,15 +128,25 @@ fun Shell(app: VisparApp) {
                 }
             }
             kept.SaveableStateProvider(id) {
-                when (page) {
-                    is Page.Tabs -> TabsPage(app, page, claim(page), links, { pages = pages.select(id, it) }, { pages = pages.genreTaken(id) })
-                    is Page.Title -> TitleScreen(app, page, claim(page), links)
+                Box(Modifier.fillMaxSize().inert(id != pages.top.id)) {
+                    when (page) {
+                        is Page.Tabs -> TabsPage(app, page, claim(page), links, { pages = pages.select(id, it) }, { pages = pages.genreTaken(id) })
+                        is Page.Title -> TitleScreen(app, page, claim(page), links)
+                    }
                 }
+                claim(page).StartOverIfGone()
             }
         }
         ToastHost(app.toaster)
     }
 }
+
+/** A page that is on its way out is still drawn, and soon not even that: a tap or a key must not reach it. */
+private fun Modifier.inert(leaving: Boolean) = this
+    .pointerInput(leaving) {
+        if (leaving) awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
+    }
+    .onPreviewKeyEvent { leaving && it.key != Key.Back }
 
 @Composable
 private fun TabsPage(app: VisparApp, page: Page.Tabs, claim: FocusClaim, links: Links, select: (Tab) -> Unit, genreTaken: () -> Unit) {

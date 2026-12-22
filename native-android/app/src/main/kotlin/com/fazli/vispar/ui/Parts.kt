@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
@@ -227,7 +228,8 @@ fun Button(
             .height(height)
             .defaultMinSize(minWidth = height)
             .background(bg, shape)
-            .then(if (border == null) Modifier else Modifier.outline(border, shape)),
+            .then(if (border == null) Modifier else Modifier.outline(border, shape))
+            .then(if (busy) Modifier.semantics { disabled() } else Modifier),
         // A border takes room beside the content.
         padding = PaddingValues(horizontal = if (text == null) 0.dp else if (border == null) padding else padding + 1.dp),
         ringRadius = Radius.button,

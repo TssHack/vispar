@@ -2,6 +2,7 @@ package com.fazli.vispar.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,8 +25,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -34,15 +37,23 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -74,20 +85,43 @@ import com.fazli.vispar.core.similarTo
 import com.fazli.vispar.core.titleMetrics
 import com.fazli.vispar.core.withFavorite
 import com.fazli.vispar.data.Load
+import kotlinx.coroutines.launch
+
+/** Places of the remote besides the play button. */
+private const val LIST = "list"
+private const val RETRY = "retry"
+
+/** Text has nothing the remote could stop on. Where no control follows, up and down move the page itself. */
+@Composable
+private fun Modifier.scrollsPastControls(list: LazyListState): Modifier {
+    if (!window.isTv) return this
+    val focus = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
+    return onKeyEvent {
+        val down = it.key == Key.DirectionDown
+        if (it.type != KeyEventType.KeyDown || !down && it.key != Key.DirectionUp) return@onKeyEvent false
+        if (focus.moveFocus(if (down) FocusDirection.Down else FocusDirection.Up)) return@onKeyEvent true
+        if (!(if (down) list.canScrollForward else list.canScrollBackward)) return@onKeyEvent false
+        val half = list.layoutInfo.viewportSize.height / 2f
+        scope.launch { list.animateScrollBy(if (down) half else -half) }
+        true
+    }
+}
 
 /** The page of a film or a series. */
 @Composable
 fun TitleScreen(app: VisparApp, page: Page.Title, claim: FocusClaim, links: Links) {
-    val key = page.kind to page.title
+    val key = page.key
     val state by remember(key) { app.titles.of(key) }.collectAsStateWithLifecycle()
     when (val now = state) {
-        is Load.Loading -> Placeholder(links) { Wheel(colors.accent) }
+        is Load.Loading -> {
+            // Also when the app asks again by itself: "try again" had the remote, and it is gone.
+            LaunchedEffect(Unit) { claim.handTo(START) }
+            Placeholder(links) { Wheel(colors.accent) }
+        }
         is Load.Failed -> Placeholder(links) {
             Box(Modifier.claims(claim, START).focusGroup()) {
-                ErrorState(errorText(now.error), {
-                    claim.handTo(START)
-                    app.titles.load(key)
-                })
+                ErrorState(errorText(now.error), { app.titles.load(key) })
             }
         }
         is Load.Done -> {
@@ -143,8 +177,8 @@ private fun TitlePage(app: VisparApp, poster: Poster, claim: FocusClaim, links: 
     val show = if (poster.type == ContentType.SERIE) seriesPart(app, poster, library, m, gap, claim, links) else moviePart(poster, library, settings.defaultQuality, gap, claim, links)
 
     Box(Modifier.fillMaxSize().background(colors.bg)) {
-        LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = 48.dp)) {
-            item(key = "top", contentType = "top") { Top(app, poster, library, m, gap, show.meta, links, show.action) }
+        LazyColumn(Modifier.fillMaxSize().scrollsPastControls(list), list, PaddingValues(bottom = 48.dp)) {
+            item(key = "top", contentType = "top") { Top(app, poster, library, m, gap, show.meta, claim, links, show.action) }
             show.body(this)
             if (similar.isNotEmpty()) {
                 item(key = "similar", contentType = "similar") {
@@ -184,6 +218,8 @@ private fun SectionTitle(title: String, count: String? = null) = Row(Modifier.fi
 private fun moviePart(movie: Poster, library: Library, quality: String, gap: Dp, claim: FocusClaim, links: Links): Part {
     val context = remember(movie) { PlayContext(movie.type, movie.id, movie.title) }
     val source = remember(movie, quality) { pickSource(movie.sources, quality) }
+    // A button that does nothing cannot have the remote.
+    LaunchedEffect(source == null) { if (source == null) claim.moveFrom(START, LIST) }
     val seen = library.progress[progressKey(movie.type, movie.id)]
     val short = source?.let { shortQuality(it.quality) }.orEmpty()
     val label = when {
@@ -212,7 +248,7 @@ private fun moviePart(movie: Poster, library: Library, quality: String, gap: Dp,
         item(key = "files", contentType = "files") {
             Section(gap) {
                 SectionTitle("کیفیت‌ها", "${format.num(movie.sources.size)} منبع")
-                SourceList(movie.sources, context, links)
+                SourceList(movie.sources, context, links, claim)
             }
         }
         item(key = "specs", contentType = "specs") {
@@ -260,8 +296,9 @@ private fun seriesPart(app: VisparApp, show: Poster, library: Library, m: TitleM
         if (source != null) links.play(source, context(s, e)) else app.toaster.show("برای این قسمت لینکی ثبت نشده", Icons.ALERT)
     }
     val next = nextUp(seasons, last)
-    // The button that waits for the episodes goes away when they cannot be read, and the remote was on it.
-    LaunchedEffect(error != null) { if (error != null) claim.handTo(START) }
+    // The button that waits for the episodes goes away when there are none, and "try again" when they are asked for.
+    val without = next == null && !loading
+    LaunchedEffect(without) { if (without) claim.moveFrom(START, LIST) else claim.moveFrom(RETRY, START) }
 
     files?.let { (fs, fe) ->
         val episode = seasons.getOrNull(fs)?.episodes?.getOrNull(fe) ?: return@let
@@ -277,7 +314,7 @@ private fun seriesPart(app: VisparApp, show: Poster, library: Library, m: TitleM
 
     return Part(
         meta = if (seasons.isEmpty()) null else "${numbers.num(seasons.size)} فصل · ${numbers.num(seasons.sumOf { it.episodes.size })} قسمت",
-        action = if (next == null && !loading) {
+        action = if (without) {
             null
         } else {
             {
@@ -305,11 +342,8 @@ private fun seriesPart(app: VisparApp, show: Poster, library: Library, m: TitleM
                             Skeleton(Modifier.fillMaxWidth().height(50.dp), 16.dp)
                             repeat(3) { Skeleton(Modifier.fillMaxWidth().height(78.dp), 12.dp) }
                         }
-                        error != null -> Box(Modifier.fillMaxWidth().claims(claim, START).focusGroup(), contentAlignment = Alignment.Center) {
-                            ErrorState(errorText(error), {
-                                claim.handTo(START)
-                                app.seasons.load(show.id)
-                            }, compact = true)
+                        error != null -> Box(Modifier.fillMaxWidth().claims(claim, RETRY).focusGroup(), contentAlignment = Alignment.Center) {
+                            ErrorState(errorText(error), { app.seasons.load(show.id) }, compact = true)
                         }
                         else -> Txt("هنوز قسمتی برای این سریال ثبت نشده است.", Modifier.fillMaxWidth(), size = 13f, color = colors.muted)
                     }
@@ -319,7 +353,7 @@ private fun seriesPart(app: VisparApp, show: Poster, library: Library, m: TitleM
         }
         item(key = "seasons", contentType = "seasons") {
             Section(gap, 14.dp) {
-                SeasonTabs(seasons.indices.map(::name), s) { chosen = it }
+                SeasonTabs(seasons.indices.map(::name), s, claim) { chosen = it }
                 SectionTitle("قسمت‌ها", "${format.num(season.episodes.size)} قسمت")
             }
         }
@@ -340,6 +374,7 @@ private fun seriesPart(app: VisparApp, show: Poster, library: Library, m: TitleM
                         artWidth = m.art,
                         modifier = (m.episode?.let { Modifier.width(it.dp) } ?: Modifier.weight(1f)).fillMaxHeight(),
                         play = Modifier.claims(claim, "$s/$i"),
+                        more = Modifier.claims(claim, "$s/$i/more"),
                         onPlay = { play(s, i) },
                         onMore = { files = s to i },
                     )
@@ -350,15 +385,15 @@ private fun seriesPart(app: VisparApp, show: Poster, library: Library, m: TitleM
 }
 
 @Composable
-private fun SeasonTabs(names: List<String>, current: Int, onChoose: (Int) -> Unit) {
+private fun SeasonTabs(names: List<String>, current: Int, claim: FocusClaim, onChoose: (Int) -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Row(Modifier.horizontalScroll(rememberScrollState())) {
-        Row(Modifier.background(colors.surface, shape).outline(colors.line, shape).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.selectableGroup().background(colors.surface, shape).outline(colors.line, shape).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             names.forEachIndexed { i, name ->
                 val active = i == current
                 Focusable(
                     { onChoose(i) },
-                    Modifier.widthIn(min = 84.dp).height(40.dp).background(if (active) colors.chipActiveBg else Color.Transparent, RoundedCornerShape(12.dp)),
+                    Modifier.claims(claim, "season/$i").widthIn(min = 84.dp).height(40.dp).background(if (active) colors.chipActiveBg else Color.Transparent, RoundedCornerShape(12.dp)),
                     ringRadius = 12.dp,
                     role = Role.Tab,
                     selected = active,
@@ -403,12 +438,12 @@ private fun WrapRow(modifier: Modifier, grow: Boolean, content: @Composable () -
 
 /** The picture behind, the poster, the name, the buttons and the story. */
 @Composable
-private fun Top(app: VisparApp, poster: Poster, library: Library, m: TitleMetrics, gap: Dp, extraMeta: String?, links: Links, action: (@Composable () -> Unit)?) {
+private fun Top(app: VisparApp, poster: Poster, library: Library, m: TitleMetrics, gap: Dp, extraMeta: String?, claim: FocusClaim, links: Links, action: (@Composable () -> Unit)?) {
     val big = window.isWide || window.isTv
     val genres = remember(poster) { poster.genres.map { it.title }.distinct() }
     val bg = colors.bg
 
-    val chips = @Composable { if (genres.isNotEmpty()) GenreChips(genres) { links.genre(poster.type, it) } }
+    val chips = @Composable { if (genres.isNotEmpty()) GenreChips(genres, claim) { links.genre(poster.type, it) } }
     val buttons = @Composable {
         val favorite = library.isFavorite(poster.type, poster.id)
         WrapRow((if (big) Modifier.widthIn(max = 640.dp) else Modifier).fillMaxWidth(), grow = action != null) {
@@ -418,12 +453,13 @@ private fun Top(app: VisparApp, poster: Poster, library: Library, m: TitleMetric
                     app.library.update { it.withFavorite(poster.saved(), !favorite, System.currentTimeMillis()) }
                     if (favorite) app.toaster.show("از لیست من حذف شد", Icons.BOOKMARK) else app.toaster.show("به لیست من اضافه شد", Icons.BOOKMARK_FILLED)
                 },
+                Modifier.claims(claim, LIST),
                 icon = if (favorite) Icons.BOOKMARK_FILLED else Icons.BOOKMARK,
                 look = ButtonLook.SURFACE,
                 large = true,
                 label = if (favorite) "حذف از لیست من" else "افزودن به لیست من",
             )
-            Button({ links.share(poster) }, icon = Icons.SHARE, look = ButtonLook.SURFACE, large = true, label = "اشتراک‌گذاری")
+            Button({ links.share(poster) }, Modifier.claims(claim, "share"), icon = Icons.SHARE, look = ButtonLook.SURFACE, large = true, label = "اشتراک‌گذاری")
         }
     }
 
@@ -458,7 +494,7 @@ private fun Top(app: VisparApp, poster: Poster, library: Library, m: TitleMetric
                 if (genres.isNotEmpty()) chips()
                 buttons()
             }
-            Story(poster, big)
+            Story(poster, big, claim)
         }
     }
 }
@@ -491,7 +527,7 @@ private fun Names(poster: Poster, extraMeta: String?, big: Boolean) {
 private val People = listOf("director" to "کارگردان", "cast" to "ستارگان", "language" to "زبان", "ageRating" to "رده‌ی سنی", "network" to "شبکه")
 
 @Composable
-private fun Story(poster: Poster, big: Boolean) {
+private fun Story(poster: Poster, big: Boolean, claim: FocusClaim) {
     val card = remember(poster) { parseDescription(poster.description) }
     val people = remember(card) { People.mapNotNull { (key, name) -> card.fields[key]?.takeIf { it.isNotEmpty() }?.let { name to it } } }
     if (card.synopsis.isEmpty() && people.isEmpty()) return
@@ -508,7 +544,7 @@ private fun Story(poster: Poster, big: Boolean) {
             }
         }
         if (card.synopsis.length > 180) {
-            Focusable({ whole = !whole }, ringRadius = 8.dp, padding = PaddingValues(vertical = 4.dp)) {
+            Focusable({ whole = !whole }, Modifier.claims(claim, "whole"), ringRadius = 8.dp, padding = PaddingValues(vertical = 4.dp)) {
                 Txt(if (whole) "بستن" else "بیشتر بخوانید", size = 13f, weight = 700, color = colors.accentText)
             }
         }

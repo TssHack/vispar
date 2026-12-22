@@ -20,8 +20,11 @@ sealed interface Page {
     @Serializable
     data class Tabs(override val id: Int, val tab: Tab = Tab.HOME, val genre: String? = null) : Page
 
+    /** `name`: Android may end the app while it is out of sight, and with it all that the lists have read. */
     @Serializable
-    data class Title(override val id: Int, val kind: ContentType, val title: Long) : Page
+    data class Title(override val id: Int, val kind: ContentType, val title: Long, val name: String = "") : Page {
+        val key get() = TitleKey(kind, title, name)
+    }
 }
 
 /** The pages on top of each other. The tabs lie at the bottom, and once more on top when a genre is opened from a title. */
@@ -40,10 +43,10 @@ data class Pages(val stack: List<Page> = listOf(Page.Tabs(0)), private val count
 
     fun select(id: Int, tab: Tab) = change(id) { it.copy(tab = tab, genre = null) }
 
-    fun open(type: ContentType, title: Long): Pages {
+    fun open(type: ContentType, title: Long, name: String = ""): Pages {
         val now = top
         // A second tap while the page is on its way.
-        return if (now is Page.Title && now.kind == type && now.title == title) this else push { Page.Title(it, type, title) }
+        return if (now is Page.Title && now.kind == type && now.title == title) this else push { Page.Title(it, type, title, name) }
     }
 
     /** The list of one genre: films from a film, series from a series. */

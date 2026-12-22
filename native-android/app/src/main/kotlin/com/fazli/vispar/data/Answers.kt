@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
+/** So many answers are kept for pages that are not on screen. */
+private const val KEPT = 40
+
 /** Something a page waits for. */
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>
@@ -14,7 +17,7 @@ sealed interface Load<out T> {
     class Done<T>(val value: T, val at: Long) : Load<T>
 }
 
-/** Answers of the catalogue by key, kept as long as the app. `ready`: an answer that is there without asking. */
+/** Answers of the catalogue by key. `ready`: an answer that is there without asking, looked for whenever a page opens. */
 class Answers<K, T>(private val scope: CoroutineScope, private val freshMs: Long = Long.MAX_VALUE, private val ready: (K) -> T? = { null }, private val read: suspend (K) -> T) {
     private val all = HashMap<K, MutableStateFlow<Load<T>>>()
     private val reading = HashSet<K>()
@@ -23,7 +26,10 @@ class Answers<K, T>(private val scope: CoroutineScope, private val freshMs: Long
 
     /** For a page that opens: asks unless there is a fresh answer. An old one stays on screen meanwhile. */
     fun of(key: K): StateFlow<Load<T>> {
-        val state = all.getOrPut(key) { MutableStateFlow(ready(key)?.let { Load.Done(it, System.currentTimeMillis()) } ?: Load.Loading) }
+        if (all.size > KEPT) all.entries.removeAll { (other, state) -> other != key && other !in reading && state.subscriptionCount.value == 0 }
+        val state = all.getOrPut(key) { MutableStateFlow(Load.Loading) }
+        // The lists may have read it again since.
+        ready(key)?.let { if ((state.value as? Load.Done)?.value != it) state.value = Load.Done(it, System.currentTimeMillis()) }
         val now = state.value
         if (now !is Load.Done || !now.found || System.currentTimeMillis() - now.at >= freshMs) load(key)
         return state

@@ -66,6 +66,8 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - The IMDb score on the slider of a TV stays on one line. The Expo app breaks it in two there.
 - The top bar of wide windows starts below the status bar of the device. In the Expo app the two overlap.
 - The remove button of a continue-watching card is beside the title, as in the Expo app since #269.
+- When the episodes of a series are asked for again after ten minutes and that fails, those already read stay on
+  the page. The Expo app shows the error in their place.
 
 ## The signing key
 Releases are signed with the debug key of the Expo template, which is public. Anyone can sign an APK

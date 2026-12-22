@@ -70,8 +70,9 @@ class PagesTest {
 
     @Test
     fun `the pages survive being written down`() {
-        val pages = start.open(ContentType.MOVIE, 5).genre(ContentType.MOVIE, "درام")
+        val pages = start.open(ContentType.MOVIE, 5, "هامون").genre(ContentType.MOVIE, "درام")
         val text = StoreJson.encodeToString(Pages.serializer(), pages)
         assertEquals(pages, StoreJson.decodeFromString(Pages.serializer(), text))
+        assertEquals(TitleKey(ContentType.MOVIE, 5, "هامون"), (pages.back().back().top as Page.Title).key)
     }
 }

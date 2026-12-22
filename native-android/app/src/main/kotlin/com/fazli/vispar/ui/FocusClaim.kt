@@ -3,6 +3,7 @@ package com.fazli.vispar.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -10,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.delay
 
 /** The place of a page where the remote starts. */
 const val START = 0
@@ -36,9 +38,28 @@ class FocusClaim {
         next = place
     }
 
+    /** The control at `place` is gone: if the remote was there or on its way, it goes to another one. */
+    fun moveFrom(place: Any, to: Any) {
+        if ((next ?: last) == place) next = to
+    }
+
+    /** How often the viewer came back. */
+    private var returns by mutableIntStateOf(0)
+
     /** The page is on top again. */
     fun again() {
         next = last
+        returns++
+    }
+
+    /** What the viewer left may be gone meanwhile, like a title taken off the list: then the remote starts over. */
+    @Composable
+    fun StartOverIfGone() {
+        if (!window.isTv || returns == 0) return
+        LaunchedEffect(returns) {
+            delay(700)
+            if (next == last) next = START
+        }
     }
 }
 

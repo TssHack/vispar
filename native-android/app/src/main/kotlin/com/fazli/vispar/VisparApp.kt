@@ -15,6 +15,7 @@ import com.fazli.vispar.core.ContentType
 import com.fazli.vispar.core.Library
 import com.fazli.vispar.core.Poster
 import com.fazli.vispar.core.Season
+import com.fazli.vispar.core.TitleKey
 import com.fazli.vispar.core.Settings
 import com.fazli.vispar.core.StoreJson
 import com.fazli.vispar.core.Stored
@@ -52,10 +53,10 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
 
     /** One title. What a list or the search has read is there at once, and so is what the library keeps. */
     val titles by lazy {
-        Answers<Pair<ContentType, Long>, Poster?>(scope, ready = { (type, id) ->
+        Answers<TitleKey, Poster?>(scope, ready = { (type, id) ->
             // A film without files cannot be played: those of a restored backup are looked up.
             found(type, id)?.takeIf { type == ContentType.SERIE || it.sources.isNotEmpty() }
-        }) { (type, id) -> lookUp(type, id, found(type, id)?.title, catalogue::search, { catalogue.page(type, it) }) }
+        }) { (type, id, name) -> lookUp(type, id, found(type, id)?.title ?: name, catalogue::search, { catalogue.page(type, it) }) }
     }
     val seasons by lazy { Answers<Long, List<Season>>(scope, freshMs = 10 * 60_000L) { catalogue.seasons(it) } }
     val known: Collection<Poster> get() = catalogue.known

@@ -29,9 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -78,7 +75,7 @@ private fun GrowRow(modifier: Modifier, growing: Int, content: @Composable () ->
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Slide(poster: Poster, favorite: Boolean, first: FocusRequester?, onPlay: () -> Unit, onOpen: () -> Unit, onFavorite: () -> Unit) {
+private fun Slide(poster: Poster, favorite: Boolean, claim: FocusClaim, onPlay: () -> Unit, onOpen: () -> Unit, onFavorite: () -> Unit) {
     val big = window.isWide || window.isTv
     // A TV of 540 dp: tighter, with one line of the story, to fit the lower slider.
     val low = window.isTv && window.height < 640
@@ -99,9 +96,9 @@ private fun Slide(poster: Poster, favorite: Boolean, first: FocusRequester?, onP
         }
         if (big && story.isNotEmpty()) Txt(story, Modifier.fillMaxWidth(), size = if (window.isTv) 17f else 16f, color = Cinema.onImage2, line = 1.8f, maxLines = if (low) 1 else 2)
         GrowRow(Modifier.padding(top = 6.dp), growing = if (big) 0 else 2) {
-            Button(onPlay, if (first == null) Modifier else Modifier.focusRequester(first), text = "پخش", icon = Icons.PLAY, large = true, padding = if (big) 30.dp else 18.dp)
-            Button(onOpen, text = "جزئیات", look = ButtonLook.ON_IMAGE, large = true)
-            Button(onFavorite, icon = if (favorite) Icons.BOOKMARK_FILLED else Icons.BOOKMARK, look = ButtonLook.ON_IMAGE, large = true, label = if (favorite) "حذف از لیست من" else "افزودن به لیست من")
+            Button(onPlay, Modifier.claims(claim, START), text = "پخش", icon = Icons.PLAY, large = true, padding = if (big) 30.dp else 18.dp)
+            Button(onOpen, Modifier.claims(claim, "details"), text = "جزئیات", look = ButtonLook.ON_IMAGE, large = true)
+            Button(onFavorite, Modifier.claims(claim, "favorite"), icon = if (favorite) Icons.BOOKMARK_FILLED else Icons.BOOKMARK, look = ButtonLook.ON_IMAGE, large = true, label = if (favorite) "حذف از لیست من" else "افزودن به لیست من")
         }
     }
 }
@@ -149,10 +146,8 @@ fun Hero(latest: List<Poster>, loading: Boolean, auto: Boolean, claim: FocusClai
 
     val poster = slides.items[slides.index.coerceIn(0, count - 1)]
     SideEffect { last = poster.slide }
-    val first = remember { FocusRequester() }
-    if (window.isTv && claim.next == START) LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Box(
-        Modifier.padding(horizontal = gutter).onFocusChanged { if (it.hasFocus) claim.claimed(START) }.pointerInput(Unit) {
+        Modifier.padding(horizontal = gutter).pointerInput(Unit) {
             var moved = 0f
             detectHorizontalDragGestures(
                 onDragStart = { moved = 0f },
@@ -175,7 +170,7 @@ fun Hero(latest: List<Poster>, loading: Boolean, auto: Boolean, claim: FocusClai
                     if (big) drawRect(Brush.linearGradient(listOf(Cinema.scrim.copy(alpha = 0.9f), Cinema.scrim.copy(alpha = 0f)), Offset(size.width, 0f), Offset(size.width * 0.35f, 0f)))
                 },
             )
-            Slide(poster, isFavorite(poster), first.takeIf { window.isTv }, { onPlay(poster) }, { onOpen(poster) }, { onFavorite(poster) })
+            Slide(poster, isFavorite(poster), claim, { onPlay(poster) }, { onOpen(poster) }, { onFavorite(poster) })
         }
         if (count > 1) {
             Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
