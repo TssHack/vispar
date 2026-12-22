@@ -1,0 +1,64 @@
+package com.fazli.vispar
+
+import android.app.Application
+import android.app.UiModeManager
+import android.content.Context
+import android.content.res.Configuration
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.crossfade
+import com.fazli.vispar.core.ContentType
+import com.fazli.vispar.core.Library
+import com.fazli.vispar.core.Settings
+import com.fazli.vispar.core.StoreJson
+import com.fazli.vispar.core.Stored
+import com.fazli.vispar.core.endpointsFor
+import com.fazli.vispar.core.readLibrary
+import com.fazli.vispar.core.readSettings
+import com.fazli.vispar.core.writeSettings
+import com.fazli.vispar.data.Catalogue
+import com.fazli.vispar.data.PagedList
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
+import okhttp3.OkHttpClient
+
+private const val PUBLIC_API = "https://cdnd.ehsanjs.ir/api"
+
+/** What lives as long as the app: the store, the lists, and the connection. */
+class VisparApp : Application(), SingletonImageLoader.Factory {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val http by lazy { OkHttpClient() }
+    private val storage by lazy { RkStorage(this) }
+
+    val settings by lazy { Stored("vispar.prefs", Settings(), storage, scope, ::readSettings, ::writeSettings) }
+    val library by lazy { Stored("vispar.library", Library(), storage, scope, ::readLibrary, ::writeLibrary) }
+
+    private val catalogue by lazy { Catalogue(http, endpointsFor(BuildConfig.API_BASE, BuildConfig.API_KEY, PUBLIC_API)) }
+    val movies by lazy { PagedList(ContentType.MOVIE, catalogue, scope) }
+    val series by lazy { PagedList(ContentType.SERIE, catalogue, scope) }
+
+    val isTv by lazy { (getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION }
+
+    /** The theme is stored as a plain word, not as JSON, and apart from the settings. */
+    suspend fun themePreference(): String = runCatching { storage.get("vispar.theme") }.getOrNull()?.takeIf { it == "dark" || it == "light" } ?: "system"
+
+    /** The app may be ended at any time once it is out of sight. */
+    fun saveNow() {
+        scope.launch {
+            settings.flush()
+            library.flush()
+        }
+    }
+
+    override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
+        .components { add(OkHttpNetworkFetcherFactory(callFactory = { http })) }
+        .crossfade(200)
+        .build()
+
+    private fun writeLibrary(library: Library, @Suppress("UNUSED_PARAMETER") stored: JsonElement?): JsonElement = StoreJson.encodeToJsonElement(Library.serializer(), library)
+}

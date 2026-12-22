@@ -23,10 +23,14 @@ android {
         targetSdk = 36
         versionCode = expoAndroid["versionCode"] as Int
         versionName = expo["version"] as String
+        // The same two values as the Expo build, from the secrets of the workflow. Without them the public server is asked.
+        buildConfigField("String", "API_BASE", "\"${System.getenv("EXPO_PUBLIC_API_BASE").orEmpty()}\"")
+        buildConfigField("String", "API_KEY", "\"${System.getenv("EXPO_PUBLIC_API_KEY").orEmpty()}\"")
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {
@@ -78,4 +82,8 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
+    implementation(libs.lifecycle.compose)
+    implementation(libs.okhttp)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.okhttp)
 }
