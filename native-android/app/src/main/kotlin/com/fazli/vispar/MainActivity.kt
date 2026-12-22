@@ -41,7 +41,7 @@ import com.fazli.vispar.ui.TopNav
 import com.fazli.vispar.ui.Txt
 import com.fazli.vispar.ui.VisparTheme
 import com.fazli.vispar.ui.colors
-import com.fazli.vispar.ui.window
+import com.fazli.vispar.ui.window as sizes
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,11 +100,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         when {
-            window.isTv -> Row(Modifier.fillMaxSize().background(colors.bg)) {
+            sizes.isTv -> Row(Modifier.fillMaxSize().background(colors.bg)) {
                 SideRail(tab, select)
                 Box(Modifier.weight(1f)) { page() }
             }
-            window.isWide -> Column(Modifier.fillMaxSize().background(colors.bg)) {
+            sizes.isWide -> Column(Modifier.fillMaxSize().background(colors.bg)) {
                 TopNav(tab, select, Modifier.statusBarsPadding())
                 Box(Modifier.weight(1f)) { page() }
             }
