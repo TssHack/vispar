@@ -4,7 +4,7 @@ name: Android (Kotlin)
 # still come from android.yml.
 on:
   pull_request:
-    paths: ['native-android/**', '.github/workflows/android-native.yml', 'app.json']
+    paths: ['native-android/**', 'e2e/native/update.sh', '.github/workflows/android-native.yml', 'app.json']
   push:
     branches: [main]
     paths: ['native-android/**', '.github/workflows/android-native.yml', 'app.json']
@@ -53,9 +53,62 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: ${{ env.GRADLE_VERSION }}
+      # The released APKs are signed with the key in the Expo template.
+      - name: Get the signing key
+        working-directory: ${{ runner.temp }}
+        run: |
+          version=$(node -p "require('$GITHUB_WORKSPACE/package-lock.json').packages['node_modules/expo'].version")
+          npm pack "expo@$version" >/dev/null
+          tar xzf "expo-$version.tgz" package/template.tgz
+          tar xzf package/template.tgz package/android/app/debug.keystore
+          echo "VISPAR_KEYSTORE=$PWD/package/android/app/debug.keystore" >>"$GITHUB_ENV"
       - run: gradle :app:lintDebug :app:assembleDebug --stacktrace
       - uses: actions/upload-artifact@v7
         with:
           name: vispar-kotlin-debug
           path: native-android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+  # Everyone who has Vispar already gets this app as an update.
+  update:
+    name: Update of the released app
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: .
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: vispar-kotlin-debug
+          path: apks/kotlin
+      - run: gh release download --pattern 'Vispar-*-android.apk' --dir apks/released
+      - name: Install one over the other
+        run: |
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME" "$HOME/.android" shots
+          image="system-images;android-33;default;x86_64"
+          sdkmanager --install emulator "$image" >/dev/null
+          echo no | avdmanager create avd --force -d pixel_6 -n update -k "$image" -p "$ANDROID_AVD_HOME/update.avd"
+          emulator -avd update -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect >shots/emulator.log 2>&1 &
+          timeout 180 adb wait-for-device
+          timeout 240 bash -c '
+            answers=0
+            until (( answers == 10 )); do
+              if timeout 10 adb shell getprop sys.boot_completed | grep -q 1; then answers=$((answers + 1)); else answers=0; fi
+              sleep 1
+            done'
+          adb shell input keyevent 82
+          bash e2e/native/update.sh apks/released/*.apk apks/kotlin/*.apk shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: update-pictures
+          path: shots

@@ -184,13 +184,38 @@ class GoldenTest {
         is JsonObject -> e.mapValues { plain(it.value) }.filterValues { it != null }
     }
 
+    private fun Args.slides(i: Int): Slides {
+        val o = list[i].jsonObject
+        fun posters(key: String) = json.decodeFromJsonElement<List<Poster>>(o.getValue(key))
+        return Slides(posters("items"), o.getValue("index").jsonPrimitive.int, posters("latest"))
+    }
+
+    private fun answer(s: Slides): JsonElement = JsonArray(listOf(ids(s.items), JsonPrimitive(s.index), ids(s.latest)))
+
+    private val shapes = mapOf(Shape.PHONE to "phone", Shape.TABLET to "tablet", Shape.WIDE to "desktop", Shape.TV to "tv")
+
+    private val layoutRules: Map<String, (Args) -> JsonElement> = mapOf(
+        "layout" to { a ->
+            val l = windowLayout(a.int(0), a.int(1), a[2].jsonPrimitive.boolean, a.text(3))
+            JsonArray(listOf(JsonPrimitive(shapes[l.shape]), JsonPrimitive(l.gutter), JsonPrimitive(l.posterWidth), JsonPrimitive(l.cardWidth)))
+        },
+        "railMetrics" to { a -> out(railMetrics(a.int(0), a.int(1))) },
+        "tvHeroHeight" to { a -> out(tvHeroHeight(a.int(0))) },
+        "tvHeroTitleSize" to { a -> out(tvHeroTitleSize(a.int(0))) },
+        "keepPlace" to { a ->
+            JsonArray(keepPlace(a.of(0), a.of(1), a[2].jsonPrimitive.boolean).map { JsonArray(listOf(JsonPrimitive(it.type.key), JsonPrimitive(it.id))) })
+        },
+        "keepSlide" to { a -> answer(keepSlide(a.slides(0), a.of(1))) },
+        "toSlide" to { a -> answer(toSlide(a.slides(0), a.int(1))) },
+    )
+
     private fun check(name: String) {
         val text = javaClass.getResource("/golden/$name.json")!!.readText()
         val cases = json.parseToJsonElement(text).jsonArray.map { it.jsonObject }
         assertTrue("$name is empty", cases.size > 5)
         val wrong = cases.mapNotNull { case ->
             val fn = case.getValue("fn").jsonPrimitive.content
-            val rule = rules[fn] ?: storeRules[fn] ?: return@mapNotNull "$fn: not in the Kotlin app"
+            val rule = rules[fn] ?: storeRules[fn] ?: layoutRules[fn] ?: return@mapNotNull "$fn: not in the Kotlin app"
             val expected = plain(case.getValue("out"))
             val got = runCatching { plain(rule(Args(json, case.getValue("args").jsonArray))) }.getOrElse { "threw $it" }
             if (got == expected) null else "$fn(${case["args"].toString().take(200)})\n    expected $expected\n    got      $got"
@@ -207,4 +232,5 @@ class GoldenTest {
     @Test fun library() = check("library")
     @Test fun settings() = check("settings")
     @Test fun description() = check("description")
+    @Test fun layout() = check("layout")
 }

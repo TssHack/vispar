@@ -10,6 +10,7 @@
 
     <!-- Film files come from servers without https. -->
     <application
+        android:name=".VisparApp"
         android:allowBackup="true"
         android:banner="@drawable/tv_banner"
         android:icon="@mipmap/ic_launcher"

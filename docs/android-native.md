@@ -35,14 +35,17 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [x] Settings, with everything earlier versions saved
 - [x] Description cards
 - [x] Audio, speed, quality and subtitle remembered for each title
-- [ ] The store itself on a device: opening the data of the released app, and going back
+- [ ] The store itself on a device: opening the data of the released app, and going back (the saved list is
+  checked on an emulator with every build; progress, settings and theme are not)
 - [ ] Versions, update choice, messages from the server
 - [ ] Subtitles: encodings, SRT/VTT, sidecar files, tracks inside MKV
 
 ### Screens
 - [ ] Start screen with its checks, offline and server-down pages
-- [ ] Navigation: phone tabs, wide top bar, TV side bar; deep links
-- [ ] Home: slider, rows, continue watching, messages
+- [ ] Navigation: phone tabs, wide top bar, TV side bar; deep links (phone and TV bars compared; the top bar
+  lacks its search field, links are missing)
+- [ ] Home: slider, rows, continue watching, messages (slider and rows compared; continue watching was not
+  seen with a watched film, messages are missing)
 - [ ] Films and series: grid, filters, sorting, endless scroll
 - [ ] Search with recent searches
 - [ ] Library: list and history
@@ -58,13 +61,25 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [ ] TalkBack labels, 44 dp targets, reduced motion
 
 ## Allowed differences
-- None yet.
+- The IMDb score on the slider of a TV stays on one line. The Expo app breaks it in two there.
+- The top bar of wide windows starts below the status bar of the device. In the Expo app the two overlap.
+- The remove button of a continue-watching card is beside the title, as in the Expo app since #269.
 
 ## The signing key
 Releases are signed with the debug key of the Expo template, which is public. Anyone can sign an APK
 that Android accepts as an update of Vispar. A new key cannot simply replace it: Android refuses an
 update with another key, and reinstalling loses the library. APK Signature Scheme v3 can hand over from
 the old key to a new one on Android 9 and later. This is to be decided before the first Kotlin release.
+
+All 57 Android files published so far (2.1.1 to 2.7.1, phone and TV) carry the same certificate, SHA-256
+`FA:C6:17:45:…`, so one signing key serves everybody who has the app. A release of the Kotlin app must:
+- be signed with that key, or with a new one that the old key vouches for (v3 rotation; Android 8 and
+  earlier still need a file with the old signature);
+- have the same package and a higher `versionCode`;
+- pass "Update of the released app" in `android-native.yml`: it installs the newest release, saves a
+  title, installs this app over it and looks for the title again, then saves one here and goes back.
+  The test uses the debug build and the saved list on a phone. Watch progress, settings, a TV and the
+  signed release file still have to be tried before the first release.
 
 ## Order
 1. Project, checks and logic.  2. Storage and settings.  3. Theme and components.  4. Home, lists,

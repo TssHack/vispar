@@ -7,7 +7,15 @@ shots=$2
 mkdir -p "$shots"
 package=com.fazli.vispar
 
-shot() { adb exec-out screencap -p >"$shots/$1.png"; }
+# The connection to a busy emulator drops now and then. Only the picture is tried again, not the app.
+shot() {
+  for _ in 1 2 3; do
+    if adb exec-out screencap -p >"$shots/$1.png" && [ -s "$shots/$1.png" ]; then return 0; fi
+    sleep 2
+    timeout 60 adb wait-for-device
+  done
+  return 1
+}
 size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
 width=${size%x*}
 height=${size#*x}

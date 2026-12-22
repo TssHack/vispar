@@ -3,7 +3,9 @@ import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
+const device = vi.hoisted(() => ({ width: 0, height: 0, density: 'normal', platform: { OS: 'android', isTV: false } }));
+vi.mock('react-native', () => ({ Platform: device.platform, useWindowDimensions: () => device }));
+vi.mock('@/settings/store', async (original) => ({ ...(await original<object>()), useSetting: () => device.density }));
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
 
 import { createRotation, endpointsFor, type Endpoint } from '@/api/endpoints';
@@ -12,15 +14,18 @@ import { playablePosters, playableSeasons } from '@/api/playable';
 import type { Poster, Season, Source } from '@/api/types';
 import { activeCount, applyFilters, EMPTY_FILTERS, optionsFrom, type Filters } from '@/filters/filters';
 import { buildBackup, mergeLibrary, parseBackup } from '@/lib/backup';
+import { useLayout } from '@/hooks/useLayout';
 import { containerOf, isTrailer } from '@/lib/containers';
 import { parseDescription } from '@/lib/description';
 import { faClock, faNum, faScore, faVersion, faYear, isStreamOnly, joinMeta, qualityLabel, qualityRank, setDigitStyle, shortQuality } from '@/lib/format';
+import { keepPlace, keepSlide, toSlide, type Slides } from '@/lib/keepPlace';
 import { addRecent, migrateRecent, normalizeSearch, removeRecent } from '@/lib/recentSearches';
 import { clampSeason, locateEpisode, nextUp } from '@/lib/seasons';
 import { pickSource, sortSources } from '@/lib/sources';
 import { setSubtitleChoice, subtitleStore, type SubtitleChoice, type SubtitleLibrary } from '@/lib/subtitles/store';
 import { canResume, continueWatching, findSaved, history, isFinished, lastEpisodeMark, libraryStore, progressKey, saveProgress, toggleFavorite, type EpisodeRef, type Library, type Progress } from '@/library/store';
 import { describeAudio, findAudio, migrateChoices, playbackChoices, rememberPlayback, type PlaybackChoices } from '@/player/choices';
+import { railMetrics, tvHeroHeight, tvHeroTitleSize } from '@/lib/tvLayout';
 import { cleanQuery, compactText, fallbackPlans, matchCached, normalizeWords, rankResults, startsAtWordBoundary, titleMatches } from '@/search/query';
 import { splitCompound } from '@/search/split';
 import { migrateSettings } from '@/settings/store';
@@ -272,6 +277,36 @@ describe('answers the Kotlin app must give too', () => {
       ...cases('addRecent', addRecent, [[['dune', 'علی'], 'علي'], [['dune'], 'DUNE '], [['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8'], 'new'], [['x1'], 'a'], [[], '  ']]),
       ...cases('removeRecent', removeRecent, [[['dune', 'علی'], 'علي'], [['dune'], 'x']]),
       ...cases('readRecent', migrateRecent, [[['b2', 'a1', 5, 'B2', '']], [{ list: ['x1'] }], [null], ['x']]),
+    ]);
+  });
+
+  it('window sizes and what keeps its place', () => {
+    const layout = (width: number, height: number, tv: boolean, density: string) => {
+      Object.assign(device, { width, height, density });
+      device.platform.isTV = tv;
+      const l = useLayout();
+      return [l.bp, l.gutter, l.posterWidth, l.cardWidth];
+    };
+    const windows: [number, number][] = [[320, 568], [360, 800], [411, 914], [599, 960], [600, 960], [800, 1280], [899, 600], [900, 600], [1280, 800], [1366, 1024], [1920, 1080], [2560, 1440]];
+    const heights = [360, 480, 540, 639, 640, 720, 1080].map((h): [number] => [h]);
+    const [a, b, c, d, e] = ['a', 'b', 'c', 'd', 'e'].map((t) => poster(t)) as [Poster, Poster, Poster, Poster, Poster];
+    const other = { ...a, type: 'serie' as const };
+    const slides = (items: Poster[], index: number, latest = items): Slides<Poster> => ({ items, index, latest });
+    const answer = (s: Slides<Poster>) => [s.items.map((p) => p.id), s.index, s.latest.map((p) => p.id)];
+    golden('layout', [
+      ...cases('layout', layout, windows.flatMap(([w, h]) => ['compact', 'normal', 'large'].flatMap((x): [number, number, boolean, string][] => [[w, h, false, x], [w, h, true, x]]))),
+      ...cases('railMetrics', railMetrics, heights.flatMap(([h]) => [1, 5, 6, 9].map((n): [number, number] => [h, n]))),
+      ...cases('tvHeroHeight', tvHeroHeight, heights),
+      ...cases('tvHeroTitleSize', tvHeroTitleSize, heights),
+      ...cases('keepPlace', (shown: Poster[], next: Poster[], inside: boolean) => keepPlace(shown, next, inside).map((p) => [p.type, p.id]), [
+        [[a, b], [c, a, b], true], [[a, b], [c, a, b], false], [[], [a], true], [[a, b], [], true], [[a, b], [other, b], true], [[a, b, c], [d, c, e], true],
+      ]),
+      ...cases('keepSlide', (shown: Slides<Poster>, latest: Poster[]) => answer(keepSlide(shown, latest)), [
+        [slides([a, b, c], 1), [d, a, b]], [slides([a, b, c], 1), [d, e]], [slides([], 0), [a]], [slides([a], 3), [b, a]], [slides([a, b], 0), [other, a]], [slides([a, b], 1, [c]), [b]],
+      ]),
+      ...cases('toSlide', (shown: Slides<Poster>, n: number) => answer(toSlide(shown, n)), [
+        [slides([a, b, c], 0), 2], [slides([a, b, c], 0, [d, b, a]), 1], [slides([a, b], 0, [d, e]), 1], [slides([a, b], 0), 9],
+      ]),
     ]);
   });
 

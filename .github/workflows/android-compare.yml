@@ -5,10 +5,10 @@ on:
   workflow_dispatch:
     inputs:
       expo:
-        description: Run ID of "Android builds" with the x86_64 files of the Expo app
-        required: true
+        description: Run ID of "Android builds" with the x86_64 files of the Expo app; empty leaves it out
+        required: false
       kotlin:
-        description: Run ID of "Android (Kotlin)"; empty takes pictures of the Expo app only
+        description: Run ID of "Android (Kotlin)"; empty leaves it out
         required: false
   pull_request:
     paths: ['.github/workflows/android-compare.yml', 'e2e/native/**']
@@ -37,9 +37,12 @@ jobs:
           KOTLIN: ${{ inputs.kotlin }}
         run: |
           mkdir -p apks shots
-          [[ "$EXPO" =~ ^[0-9]+$ ]]
-          gh run download "$EXPO" -n "vispar-$([[ "$DEVICE" == tv ]] && echo tv || echo mobile)-x86_64-apk" -D apks/e
-          mv apks/e/*.apk apks/expo.apk
+          [[ -n "$EXPO$KOTLIN" ]]
+          if [[ -n "$EXPO" ]]; then
+            [[ "$EXPO" =~ ^[0-9]+$ ]]
+            gh run download "$EXPO" -n "vispar-$([[ "$DEVICE" == tv ]] && echo tv || echo mobile)-x86_64-apk" -D apks/e
+            mv apks/e/*.apk apks/expo.apk
+          fi
           if [[ -n "$KOTLIN" ]]; then
             [[ "$KOTLIN" =~ ^[0-9]+$ ]]
             gh run download "$KOTLIN" -n vispar-kotlin-debug -D apks/k
@@ -80,4 +83,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: bash -n e2e/native/compare.sh && shellcheck e2e/native/compare.sh
+      - run: shellcheck e2e/native/*.sh
