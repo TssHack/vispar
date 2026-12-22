@@ -21,6 +21,7 @@ import com.fazli.vispar.core.Settings
 import com.fazli.vispar.core.StoreJson
 import com.fazli.vispar.core.Stored
 import com.fazli.vispar.core.endpointsFor
+import com.fazli.vispar.core.addRecent
 import com.fazli.vispar.core.find
 import com.fazli.vispar.core.lookUp
 import com.fazli.vispar.core.readRecent
@@ -35,8 +36,11 @@ import com.fazli.vispar.data.PagedList
 import com.fazli.vispar.ui.Toaster
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import okhttp3.OkHttpClient
 
@@ -54,6 +58,24 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
     /** What was searched for lately. */
     val recent by lazy { Stored("vispar.recent", emptyList(), storage, scope, ::readRecent) { list, _ -> writeRecent(list) } }
 
+    private var remembering: Job? = null
+
+    /**
+     * Remembers a search once it has sat still for a moment and found something, so half-typed words never land
+     * in the list; null when that is not so (yet). Opening a title right away does not stop it.
+     */
+    fun rememberSoon(search: String?) {
+        remembering?.cancel()
+        remembering = search?.let {
+            scope.launch {
+                delay(1500)
+                rememberSearch(it)
+            }
+        }
+    }
+
+    fun rememberSearch(search: String) = recent.update { addRecent(it, search) }
+
     private val catalogue by lazy { Catalogue(http, endpointsFor(BuildConfig.API_BASE, BuildConfig.API_KEY, PUBLIC_API)) }
     val movies by lazy { PagedList(ContentType.MOVIE, catalogue, scope) }
     val series by lazy { PagedList(ContentType.SERIE, catalogue, scope) }
@@ -66,7 +88,13 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
         }) { (type, id, name) -> lookUp(type, id, found(type, id)?.title ?: name, { catalogue.search(it) }, { catalogue.page(type, it) }) }
     }
     val searches by lazy {
-        Answers<SearchText, List<Poster>>(scope, freshMs = 60_000L) { text -> searchCatalog(text.raw, { catalogue.known.toList() }, catalogue::search) }
+        Answers<SearchText, List<Poster>>(scope, freshMs = 60_000L) { text ->
+            val known = catalogue.known.toList()
+            // Comparing the words with everything the app knows takes a while on a slow TV.
+            withContext(Dispatchers.Default) {
+                searchCatalog(text.raw, { known }) { words, extra -> withContext(Dispatchers.Main.immediate) { catalogue.search(words, extra) } }
+            }
+        }
     }
     val seasons by lazy { Answers<Long, List<Season>>(scope, freshMs = 10 * 60_000L) { catalogue.seasons(it) } }
     val known: Collection<Poster> get() = catalogue.known

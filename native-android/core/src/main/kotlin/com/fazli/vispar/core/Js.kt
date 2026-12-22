@@ -16,7 +16,7 @@ internal fun Char.isJsSpace(): Boolean = when (this) {
     else -> this in '\u2000'..'\u200A'
 }
 
-internal fun String.jsTrim(): String = trim { it.isJsSpace() }
+fun String.jsTrim(): String = trim { it.isJsSpace() }
 
 internal fun String.lower(): String = lowercase(Locale.ROOT)
 

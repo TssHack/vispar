@@ -57,7 +57,7 @@ private fun rememberConfirm(): (title: String, message: String, onYes: () -> Uni
     val context = LocalContext.current
     val style = if (colors.dark) R.style.Question else R.style.QuestionLight
     return { title, message, onYes ->
-        AlertDialog.Builder(context, style).setTitle(title).setMessage(message)
+        AlertDialog.Builder(context, style).setTitle(title).setMessage(message).setCancelable(false)
             .setNegativeButton("انصراف", null)
             .setPositiveButton("پاک کن") { _, _ -> onYes() }
             .show()
@@ -72,11 +72,20 @@ fun LibraryScreen(app: VisparApp, claim: FocusClaim, links: Links) {
     var shelf by rememberSaveable { mutableStateOf(Shelf.LIST) }
     val watching = remember(library.progress) { library.continueWatching() }
     val history = remember(library.progress) { library.history() }
+    // Two cards with one key would end the app, and a restored copy may hold a title twice.
+    val mine = remember(library.favorites) { library.favorites.distinctBy { it.poster.type to it.poster.id } }
     val m = libraryMetrics(window)
     val phone = !window.isTv && !window.isWide
     val top = 14.dp + if (phone) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() else 0.dp
     val ask = rememberConfirm()
 
+    // The first poster, or the button of the empty list.
+    fun place(of: Shelf): Any = if (of == Shelf.LIST && library.favorites.isEmpty()) START else "shelf/$of"
+    // The buttons are drawn anew with the list under them.
+    val choose = { to: Shelf ->
+        claim.handTo(place(to))
+        shelf = to
+    }
     val cells = when (shelf) {
         Shelf.LIST -> m.posters
         Shelf.CONTINUE -> m.cards
@@ -96,15 +105,21 @@ fun LibraryScreen(app: VisparApp, claim: FocusClaim, links: Links) {
                 Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Txt("کتابخانه", Modifier.fillMaxWidth().semantics { heading() }, size = if (window.isTv) 30f else 26f, weight = 800)
                     FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                        Chip("لیست من · ${format.num(library.favorites.size)}", { shelf = Shelf.LIST }, shelf == Shelf.LIST, Role.Tab)
-                        Chip("ادامه‌ی تماشا · ${format.num(watching.size)}", { shelf = Shelf.CONTINUE }, shelf == Shelf.CONTINUE, Role.Tab)
-                        Chip("تاریخچه", { shelf = Shelf.HISTORY }, shelf == Shelf.HISTORY, Role.Tab)
+                        Chip("لیست من · ${format.num(library.favorites.size)}", { choose(Shelf.LIST) }, shelf == Shelf.LIST, Role.Tab, Modifier.claims(claim, place(Shelf.LIST)))
+                        Chip("ادامه‌ی تماشا · ${format.num(watching.size)}", { choose(Shelf.CONTINUE) }, shelf == Shelf.CONTINUE, Role.Tab, Modifier.claims(claim, place(Shelf.CONTINUE)))
+                        Chip("تاریخچه", { choose(Shelf.HISTORY) }, shelf == Shelf.HISTORY, Role.Tab, Modifier.claims(claim, place(Shelf.HISTORY)))
                         Spacer(Modifier.weight(1f))
                         if (shelf == Shelf.LIST && library.favorites.isNotEmpty()) {
-                            Button({ ask("پاک کردن لیست من", "همه‌ی موارد لیست حذف می‌شوند.") { app.library.update { it.copy(favorites = emptyList()) } } }, text = "پاک کردن لیست", icon = Icons.TRASH, look = ButtonLook.GHOST)
+                            Button({ ask("پاک کردن لیست من", "همه‌ی موارد لیست حذف می‌شوند.") {
+                                claim.handTo(START)
+                                app.library.update { it.copy(favorites = emptyList()) }
+                            } }, text = "پاک کردن لیست", icon = Icons.TRASH, look = ButtonLook.GHOST)
                         }
                         if (shelf == Shelf.HISTORY && history.isNotEmpty()) {
-                            Button({ ask("پاک کردن تاریخچه", "تاریخچه و ادامه‌ی تماشا پاک می‌شوند.") { app.library.update { it.copy(progress = emptyMap()) } } }, text = "پاک کردن تاریخچه", icon = Icons.TRASH, look = ButtonLook.GHOST)
+                            Button({ ask("پاک کردن تاریخچه", "تاریخچه و ادامه‌ی تماشا پاک می‌شوند.") {
+                                claim.handTo(place(Shelf.HISTORY))
+                                app.library.update { it.copy(progress = emptyMap()) }
+                            } }, text = "پاک کردن تاریخچه", icon = Icons.TRASH, look = ButtonLook.GHOST)
                         }
                     }
                 }
@@ -112,7 +127,7 @@ fun LibraryScreen(app: VisparApp, claim: FocusClaim, links: Links) {
             when (shelf) {
                 Shelf.LIST -> {
                     if (library.favorites.isEmpty()) whole("empty") { Middle { EmptyState("لیست شما خالی است", "با دکمه‌ی نشانک روی هر فیلم یا سریال، آن را به این لیست اضافه کنید.") } }
-                    itemsIndexed(library.favorites, key = { _, f -> "${f.poster.type}-${f.poster.id}" }) { i, favorite ->
+                    itemsIndexed(mine, key = { _, f -> "${f.poster.type}-${f.poster.id}" }) { i, favorite ->
                         val poster = remember(favorite) { favorite.poster.poster() }
                         PosterCard(poster, cells.cell, library.marks(poster), settings.showRatings, { links.open(poster) }, Modifier.claims(claim, i), showType = true)
                     }
@@ -125,8 +140,11 @@ fun LibraryScreen(app: VisparApp, claim: FocusClaim, links: Links) {
                 }
                 Shelf.HISTORY -> {
                     if (history.isEmpty()) whole("empty") { Middle { EmptyState("تاریخچه خالی است") } }
-                    items(history, key = { it.key }) { p ->
-                        HistoryRow(p, cells.cell, Modifier.claims(claim, "history/${p.key}"), { if (p.finished) links.open(p.poster.poster()) else links.resume(p) }) { app.library.update { it.copy(progress = it.progress - p.key) } }
+                    itemsIndexed(history, key = { _, p -> p.key }) { i, p ->
+                        HistoryRow(p, cells.cell, Modifier.claims(claim, "history/${p.key}"), { if (p.finished) links.open(p.poster.poster()) else links.resume(p) }) {
+                            claim.handTo((history.getOrNull(i + 1) ?: history.getOrNull(i - 1))?.let { "history/${it.key}" } ?: place(Shelf.HISTORY))
+                            app.library.update { it.copy(progress = it.progress - p.key) }
+                        }
                     }
                 }
             }

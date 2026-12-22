@@ -71,6 +71,7 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - The remove button of a continue-watching card is beside the title, as in the Expo app since #269.
 - When the episodes of a series are asked for again after ten minutes and that fails, those already read stay on
   the page. The Expo app shows the error in their place.
+- The questions before clearing a list follow the theme chosen in the app. In the Expo app they follow the device.
 
 ## The signing key
 Releases are signed with the debug key of the Expo template, which is public. Anyone can sign an APK

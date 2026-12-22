@@ -177,7 +177,7 @@ search() {
   tap_label 'پاک کردن لیست'
   sleep 3
   shot "$1-6-question"
-  adb shell input keyevent KEYCODE_BACK
+  tap_label 'انصراف'
   sleep 2
   tap_label 'تاریخچه'
   sleep 3

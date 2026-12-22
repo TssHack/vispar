@@ -250,18 +250,19 @@ fun Button(
 }
 
 @Composable
-fun Chip(text: String, onClick: () -> Unit, selected: Boolean = false, role: Role = Role.Button) {
+fun Chip(text: String, onClick: () -> Unit, selected: Boolean = false, role: Role = Role.Button, modifier: Modifier = Modifier) {
     val shape = CircleShape
     Focusable(
         onClick,
-        Modifier
+        modifier
             .height(36.dp)
             .background(if (selected) colors.chipActiveBg else colors.surface, shape)
             .then(if (selected) Modifier else Modifier.outline(colors.line, shape)),
         padding = PaddingValues(horizontal = if (selected) 16.dp else 17.dp),
         ringRadius = 18.dp,
         role = role,
-        selected = selected,
+        // A screen reader would call every other button "not selected".
+        selected = if (selected || role == Role.Tab) selected else null,
         contentAlignment = Alignment.Center,
     ) {
         Txt(text, size = 13f, weight = if (selected) 700 else 600, color = if (selected) colors.chipActiveText else colors.text2, line = 1.4f)
