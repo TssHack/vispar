@@ -133,8 +133,12 @@ search() {
     keys RIGHT UP UP UP UP UP UP DOWN DOWN DOWN CENTER
     sleep 5
     shot "$1-1-empty"
-    keys LEFT UP CENTER
+    keys LEFT UP
     sleep 2
+    shot "$1-1-field"
+    keys CENTER
+    sleep 3
+    shot "$1-1-keyboard"
     adb shell input text matrix
     sleep 8
     shot "$1-2-found"

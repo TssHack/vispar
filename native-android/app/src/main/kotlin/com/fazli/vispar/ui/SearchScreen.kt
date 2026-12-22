@@ -22,8 +22,12 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,24 +37,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fazli.vispar.VisparApp
@@ -73,12 +82,8 @@ fun SearchScreen(app: VisparApp, claim: FocusClaim, onOpen: (Poster) -> Unit) {
     val library by app.library.value.collectAsStateWithLifecycle()
     val settings by app.settings.value.collectAsStateWithLifecycle()
     val recent by app.recent.value.collectAsStateWithLifecycle()
-    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
-    val query = field.text
-    // With the cursor behind the words.
-    fun write(words: String) {
-        field = TextFieldValue(words, TextRange(words.length))
-    }
+    val field = rememberTextFieldState()
+    val query = field.text.toString()
     // Null: both kinds.
     var only by rememberSaveable { mutableStateOf<ContentType?>(null) }
     val typed = query.jsTrim()
@@ -116,7 +121,7 @@ fun SearchScreen(app: VisparApp, claim: FocusClaim, onOpen: (Poster) -> Unit) {
             showType = true,
             empty = { EmptyState(if (ready) "نتیجه‌ای برای «$typed» پیدا نشد" else "دست‌کم دو حرف بنویسید") },
         ) {
-            SearchField(field, { field = it }, claim, tap) { app.rememberSearch(query) }
+            SearchField(field, claim, tap) { app.rememberSearch(query) }
             if (!ready && recent.isNotEmpty()) {
                 RecentSearches(
                     recent,
@@ -124,7 +129,7 @@ fun SearchScreen(app: VisparApp, claim: FocusClaim, onOpen: (Poster) -> Unit) {
                     onChoose = {
                         // This list goes away, and the remote with it.
                         claim.handTo(START)
-                        write(it)
+                        field.setTextAndPlaceCursorAtEnd(it)
                     },
                     onForget = { q ->
                         val i = recent.indexOf(q)
@@ -187,8 +192,8 @@ private fun Modifier.closesKeyboard(tap: KeyboardTap): Modifier {
 }
 
 @Composable
-private fun SearchField(field: TextFieldValue, onChange: (TextFieldValue) -> Unit, claim: FocusClaim, tap: KeyboardTap, onDone: () -> Unit) {
-    val value = field.text
+private fun SearchField(field: TextFieldState, claim: FocusClaim, tap: KeyboardTap, onDone: () -> Unit) {
+    val written = field.text.isNotEmpty()
     val tv = window.isTv
     val focus = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
@@ -199,6 +204,23 @@ private fun SearchField(field: TextFieldValue, onChange: (TextFieldValue) -> Uni
         if (!met) runCatching { ask.requestFocus() }
         met = true
     }
+    // The remote passes over the field without a keyboard. The centre button opens it, as in any other field of a TV.
+    val keyboard = LocalSoftwareKeyboardController.current
+    var typing by remember { mutableStateOf(false) }
+    LaunchedEffect(typing) {
+        if (!typing) return@LaunchedEffect
+        // The field listens to the keyboard only once it has been told to.
+        withFrameNanos {}
+        keyboard?.show()
+    }
+    val centre = Modifier.onPreviewKeyEvent {
+        if (!tv || it.key != Key.DirectionCenter) return@onPreviewKeyEvent false
+        // With the button up again, or letting go would already press a letter.
+        if (it.type == KeyEventType.KeyUp) {
+            if (typing) keyboard?.show() else typing = true
+        }
+        true
+    }
     val shape = RoundedCornerShape(16.dp)
     Row(
         // The field draws no outline of its own, so focus shows on this border.
@@ -206,7 +228,7 @@ private fun SearchField(field: TextFieldValue, onChange: (TextFieldValue) -> Uni
             .fillMaxWidth()
             .height(52.dp)
             .background(colors.surface, shape)
-            .border(1.5.dp, if (focused || value.isNotEmpty()) colors.accent else colors.line, shape)
+            .border(1.5.dp, if (focused || written) colors.accent else colors.line, shape)
             .padding(horizontal = 15.5.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -214,27 +236,29 @@ private fun SearchField(field: TextFieldValue, onChange: (TextFieldValue) -> Uni
         Icon(Icons.SEARCH, 20, colors.muted)
         BasicTextField(
             field,
-            onChange,
-            Modifier.weight(1f).then(tap.field).claims(claim, FIELD).focusRequester(ask).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = "عبارت جستجو" },
+            Modifier.weight(1f).then(tap.field).claims(claim, FIELD).then(centre).focusRequester(ask).onFocusChanged {
+                focused = it.isFocused
+                if (!focused) typing = false
+            }.semantics { contentDescription = "عبارت جستجو" },
             textStyle = letters(15f),
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             cursorBrush = SolidColor(colors.accent),
-            keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = {
+            keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Search, showKeyboardOnFocus = !tv || typing),
+            onKeyboardAction = {
                 onDone()
                 focus.clearFocus()
-            }),
-            decorationBox = { letters ->
+            },
+            decorator = { letters ->
                 Box(contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty()) Txt("نام فیلم یا سریال…", Modifier.fillMaxWidth(), size = 15f, color = colors.muted, maxLines = 1)
+                    if (!written) Txt("نام فیلم یا سریال…", Modifier.fillMaxWidth(), size = 15f, color = colors.muted, maxLines = 1)
                     letters()
                 }
             },
         )
-        if (value.isNotEmpty()) {
+        if (written) {
             Focusable({
                 claim.handTo(FIELD)
-                onChange(TextFieldValue())
+                field.clearText()
             }, Modifier.size(32.dp).background(colors.surface2, CircleShape), ringRadius = 14.dp, label = "پاک کردن", contentAlignment = Alignment.Center) { Icon(Icons.CLOSE, 14) }
         }
     }
