@@ -17,6 +17,7 @@ import { optionsFrom } from '@/filters/filters';
 import { genreRoute } from '@/lib/catalogRoutes';
 import { useLayout } from '@/hooks/useLayout';
 import { useDragScroll } from '@/hooks/useDragScroll';
+import { NoticeCard } from '@/notices/NoticeCard';
 import { continueWatching, useFavorites, useProgressMap } from '@/library/store';
 import { settingsStore } from '@/settings/store';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -80,6 +81,7 @@ export default function Home() {
         ) : null}
 
         <View style={{ width: '100%', maxWidth: isWide ? maxContent : undefined, alignSelf: 'center' }}>
+          <NoticeCard />
           <HeroCarousel items={featured} loading={movies.isLoading} preferredFocus={isTV} />
 
           {genres.length > 0 && !isTV ? (

@@ -1,6 +1,6 @@
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { router, Stack, usePathname } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
@@ -18,6 +18,8 @@ import { checkConnection, startMonitor, useCheckedAt, useNetStatus, usePhase } f
 import { isCutOff } from '@/net/connectivity-rules';
 import { onNotificationTap } from '@/notifications';
 import { startContentWatcher } from '@/notifications/watcher';
+import { openNoticeUrl } from '@/notices/NoticeCard';
+import { startNotices } from '@/notices/store';
 import { InstallPrompt } from '@/pwa/InstallPrompt';
 import { registerPwa } from '@/pwa/register';
 import { fontFiles } from '@/theme/fonts';
@@ -141,7 +143,7 @@ function Shell() {
     const key = autoOpenKeyForBootUpdate({
       status: up.status,
       releaseTag: up.release?.tagName ?? null,
-      skippedTag: up.skippedVersion,
+      skippedTag: up.required ? null : up.skippedVersion,
       minShown,
       serverDown: effectiveNet === 'server',
       dismissedTag: up.dismissedVersion,
@@ -150,14 +152,15 @@ function Shell() {
     if (!key) return;
     autoOpenedKey.current = key;
     up.openSheet();
-  }, [up.status, up.release, up.skippedVersion, up.dismissedVersion, up.openSheet, minShown, effectiveNet]);
+  }, [up.status, up.release, up.required, up.skippedVersion, up.dismissedVersion, up.openSheet, minShown, effectiveNet]);
 
   useEffect(() => {
     if (net !== 'online') return;
     startContentWatcher();
+    startNotices();
   }, [net]);
 
-  useEffect(() => onNotificationTap((url) => router.push(url as never)), []);
+  useEffect(() => onNotificationTap(openNoticeUrl), []);
   useBackShortcuts();
 
   useEffect(() => {
@@ -249,7 +252,8 @@ function Shell() {
           <ExternalSheetHost />
         </>
       )}
-      <UpdateSheet />
+      {/* An update found while a film is playing waits until the player is left. */}
+      {pathname === '/player' ? null : <UpdateSheet />}
       {!showBoot || effectiveNet !== 'server' ? <OtaBanner /> : null}
       <ToastHost />
     </View>

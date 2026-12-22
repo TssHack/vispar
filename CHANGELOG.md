@@ -6,6 +6,7 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 
 ### Added
 
+- **Messages and updates straight from our server** ([#261](https://github.com/TssHack/vispar/issues/261)). An important message shows on the home page and can come as a notification (Settings has a switch), and a new version is announced even where GitHub does not open.
 - **Search finds titles written another way**: other spacing, hyphens, punctuation or Arabic letters ([#258](https://github.com/TssHack/vispar/pull/258)).
 
 ### Removed

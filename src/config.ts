@@ -21,6 +21,9 @@ export const DEFAULT_API_BASE = 'https://cdnd.ehsanjs.ir/api';
 /** Public HTTPS media relay for plain-HTTP video streams on the web. */
 export const DEFAULT_MEDIA_BASE = 'https://cdnd.ehsanjs.ir';
 
+/** Messages and updates sent by hand. A build with a proxy of its own asks that one, never ours. */
+const ownProxy = process.env.EXPO_PUBLIC_API_BASE && !process.env.EXPO_PUBLIC_API_KEY ? process.env.EXPO_PUBLIC_API_BASE.replace(/\/+$/, '') : null;
+
 /**
  * HTTPS relay for plain-HTTP media on the web (see media-relay in the backend repo). Empty
  * (`EXPO_PUBLIC_MEDIA_BASE=""`) disables it so the web player explains that browsers block HTTP
@@ -41,6 +44,7 @@ const inBrowser = typeof document !== 'undefined' && typeof navigator !== 'undef
 export const config = {
   mediaBase: resolveMediaBase(),
   endpoints: endpointsFor({ base: process.env.EXPO_PUBLIC_API_BASE, key: process.env.EXPO_PUBLIC_API_KEY }, DEFAULT_API_BASE, inBrowser),
+  noticesUrl: `${ownProxy ?? DEFAULT_API_BASE}/notices`,
   timeoutMs: 30_000,
   githubRepo: extra.githubRepo ?? 'tsshack/vispar',
   developer: {

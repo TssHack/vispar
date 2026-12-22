@@ -236,6 +236,15 @@ export default function Settings() {
     setSetting('notifyEpisodes', true);
     void checkNewEpisodes(true);
   };
+  const toggleNotices = async (on: boolean) => {
+    if (!on) return setSetting('notifyNotices', false);
+    const perm = (await getPermission()) === 'granted' ? 'granted' : await requestPermission();
+    if (perm !== 'granted') {
+      toast('اجازه‌ی اعلان داده نشد. از تنظیمات دستگاه فعالش کنید.', 'alert');
+      return;
+    }
+    setSetting('notifyNotices', true);
+  };
   const native = Platform.OS !== 'web';
   const players = appsFor('player', { tv: isTV });
   const downloaders = appsFor('downloader');
@@ -352,6 +361,7 @@ export default function Settings() {
         <>
           <Toggle label="اعلان فیلم و سریال جدید" hint="وقتی عنوان تازه‌ای اضافه شد خبرتان می‌کنیم" value={s.notifyNewContent} onChange={toggleNotify} />
           <Toggle label="اعلان قسمت جدید سریال‌های من" hint="برای سریال‌های لیست من و سریال‌هایی که در حال دیدنشان هستید؛ نیاز به روشن بودن اعلان‌ها" value={s.notifyEpisodes} onChange={toggleEpisodes} />
+          <Toggle label="پیام‌های ویسپار" hint="خبرهای مهم و نسخه‌های جدید؛ نیاز به روشن بودن اعلان‌ها" value={s.notifyNotices} onChange={toggleNotices} />
           {s.notifyNewContent ? (
             <Button
               label="ارسال اعلان آزمایشی"
