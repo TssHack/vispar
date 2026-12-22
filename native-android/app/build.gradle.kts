@@ -40,6 +40,37 @@ android {
     }
 }
 
+/** The icons, the TV banner and the fonts are the files of the Expo app, not copies in the repository. */
+abstract class SharedAssets : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val assets: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val from = assets.get().asFile
+        val to = output.get().asFile
+        to.deleteRecursively()
+        val files = mapOf(
+            "android-icon-background.png" to "drawable-nodpi/icon_background.png",
+            "android-icon-foreground.png" to "drawable-nodpi/icon_foreground.png",
+            "android-icon-monochrome.png" to "drawable-nodpi/icon_monochrome.png",
+            "android-icon.png" to "drawable-nodpi/icon_whole.png",
+            "tv-banner.png" to "drawable-xhdpi/tv_banner.png",
+        ) + listOf("Regular", "Medium", "SemiBold", "Bold", "ExtraBold").associate { "fonts/Arad-$it.ttf" to "font/arad_${it.lowercase()}.ttf" }
+        files.forEach { (source, target) -> from.resolve(source).copyTo(to.resolve(target), overwrite = true) }
+    }
+}
+
+val sharedAssets = tasks.register<SharedAssets>("sharedAssets") {
+    assets = rootDir.resolve("../assets")
+}
+
+androidComponents.onVariants { it.sources.res?.addGeneratedSourceDirectory(sharedAssets, SharedAssets::output) }
+
 dependencies {
     implementation(project(":core"))
     implementation(platform(libs.compose.bom))
