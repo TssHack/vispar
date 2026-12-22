@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
@@ -80,7 +81,8 @@ fun FilterBar(value: Filters, onChange: (Filters) -> Unit, onOpen: () -> Unit, o
             )
             BarButton(Icons.SORT, value.sort.label, "مرتب‌سازی: ${value.sort.label}", onOpen)
             Box(Modifier.padding(horizontal = 2.dp).size(1.dp, 22.dp).background(colors.line))
-            for (g in options.genres.take(10)) Chip(g, { onChange(value.copy(genres = value.genres.toggled(g))) }, selected = g in value.genres)
+            // The order changes with every page; the remote stays on its genre.
+            for (g in options.genres.take(10)) key(g) { Chip(g, { onChange(value.copy(genres = value.genres.toggled(g))) }, selected = g in value.genres) }
         }
         if (n > 0) Txt("${format.num(found)} نتیجه${if (searchingMore) " · در حال جستجو در صفحه‌های بیشتر…" else ""}", Modifier.fillMaxWidth(), size = 12f, color = colors.muted)
     }
@@ -123,7 +125,7 @@ fun FilterSheet(value: Filters, onApply: (Filters) -> Unit, onClose: () -> Unit,
         }
         if (options.genres.isNotEmpty()) {
             Group("ژانر") {
-                for (g in options.genres) Chip(g, { draft = draft.copy(genres = draft.genres.toggled(g)) }, selected = g in draft.genres)
+                for (g in options.genres) key(g) { Chip(g, { draft = draft.copy(genres = draft.genres.toggled(g)) }, selected = g in draft.genres) }
             }
         }
         Group("حداقل امتیاز IMDb") {
@@ -131,12 +133,12 @@ fun FilterSheet(value: Filters, onApply: (Filters) -> Unit, onClose: () -> Unit,
         }
         if (options.decades.isNotEmpty()) {
             Group("دهه") {
-                for (d in options.decades) Chip("دهه‌ی ${format.num(d)}", { draft = draft.copy(decades = draft.decades.toggled(d)) }, selected = d in draft.decades)
+                for (d in options.decades) key(d) { Chip("دهه‌ی ${format.num(d)}", { draft = draft.copy(decades = draft.decades.toggled(d)) }, selected = d in draft.decades) }
             }
         }
         if (options.countries.isNotEmpty()) {
             Group("کشور") {
-                for (c in options.countries.take(24)) Chip(c, { draft = draft.copy(countries = draft.countries.toggled(c)) }, selected = c in draft.countries)
+                for (c in options.countries.take(24)) key(c) { Chip(c, { draft = draft.copy(countries = draft.countries.toggled(c)) }, selected = c in draft.countries) }
             }
         }
         if (type == ContentType.MOVIE) {

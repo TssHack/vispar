@@ -218,11 +218,16 @@ fun CatalogScreen(app: VisparApp, type: ContentType, title: String, claim: Focus
     val searchingMore = searching || filtering && paging.isFetchingNextPage
 
     val grid = rememberLazyGridState()
-    // The list stays where it is when it is filtered. A lazy grid would follow the title that was at the top.
-    val before = remember { arrayOf(filters) }
+    // The list stays where it is when its order changes: by a filter, or by a page of a sorted list. A lazy grid
+    // would follow the title at the top instead, and in a sorted list stay near the end and read page after page.
+    val before = remember { arrayOf(items) }
     SideEffect {
-        if (before[0] != filters) grid.requestScrollToItem(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset)
-        before[0] = filters
+        val old = before[0]
+        if (old !== items) {
+            val appended = items.size >= old.size && old.indices.all { old[it].key == items[it].key }
+            if (!appended) grid.requestScrollToItem(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset)
+            before[0] = items
+        }
     }
 
     CatalogGrid(
@@ -234,7 +239,11 @@ fun CatalogScreen(app: VisparApp, type: ContentType, title: String, claim: Focus
         grid,
         loading = state.loading && state.pages.isEmpty() || filtering && items.isEmpty() && searchingMore,
         error = state.error,
-        onRetry = list::more,
+        onRetry = {
+            // The button goes away with the empty page.
+            if (items.isEmpty()) claim.handTo(0)
+            list.more()
+        },
         onOpen = onOpen,
         refreshing = state.reloading,
         onRefresh = list::reload,
@@ -242,7 +251,14 @@ fun CatalogScreen(app: VisparApp, type: ContentType, title: String, claim: Focus
         empty = {
             if (filtering) {
                 EmptyState("موردی با این فیلترها پیدا نشد", "فیلترها را کمتر کنید یا پاکشان کنید.") {
-                    Button({ filters = Filters(sort = filters.sort) }, text = "پاک کردن فیلترها", look = ButtonLook.SURFACE)
+                    Button(
+                        {
+                            claim.handTo(0)
+                            filters = Filters(sort = filters.sort)
+                        },
+                        text = "پاک کردن فیلترها",
+                        look = ButtonLook.SURFACE,
+                    )
                 }
             } else {
                 EmptyState("چیزی پیدا نشد")

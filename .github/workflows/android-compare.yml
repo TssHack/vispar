@@ -45,7 +45,7 @@ jobs:
           fi
           if [[ -n "$KOTLIN" ]]; then
             [[ "$KOTLIN" =~ ^[0-9]+$ ]]
-            gh run download "$KOTLIN" -n vispar-kotlin-debug -D apks/k
+            gh run download "$KOTLIN" -n vispar-kotlin-release -D apks/k
             mv apks/k/*.apk apks/kotlin.apk
           fi
       - name: Start Android and take the pictures

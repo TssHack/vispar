@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,6 +60,8 @@ class PagedList(private val type: ContentType, private val catalogue: Catalogue,
                     it.copy(pages = (it.pages + items).distinctBy(Poster::id), loading = false, error = null, next = if (items.isEmpty()) null else page + 1, read = page + 1)
                 }
             } catch (e: CatalogueError) {
+                // It may have failed just as another read took its place.
+                ensureActive()
                 state.update { it.copy(loading = false, error = e) }
             }
         }
@@ -84,6 +87,7 @@ class PagedList(private val type: ContentType, private val catalogue: Catalogue,
                 }
                 state.update { ListState(pages = pages.distinctBy(Poster::id), next = next, read = read) }
             } catch (e: CatalogueError) {
+                ensureActive()
                 // A list that is there stays, and says nothing about it.
                 state.update { it.copy(loading = false, reloading = false, error = e.takeIf { _ -> it.pages.isEmpty() }) }
             }
