@@ -1,0 +1,81 @@
+import groovy.json.JsonSlurper
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+/** One version for every platform: the one in the Expo configuration. */
+val expo = (JsonSlurper().parse(rootDir.resolve("../app.json")) as Map<*, *>)["expo"] as Map<*, *>
+val expoAndroid = expo["android"] as Map<*, *>
+
+android {
+    namespace = "com.fazli.vispar"
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
+
+    defaultConfig {
+        applicationId = expoAndroid["package"] as String
+        minSdk = 24
+        targetSdk = 36
+        versionCode = expoAndroid["versionCode"] as Int
+        versionName = expo["version"] as String
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError = true
+        warningsAsErrors = false
+    }
+}
+
+/** The icons, the TV banner and the fonts are the files of the Expo app, not copies in the repository. */
+abstract class SharedAssets : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val assets: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val from = assets.get().asFile
+        val to = output.get().asFile
+        to.deleteRecursively()
+        val files = mapOf(
+            "android-icon-background.png" to "drawable-nodpi/icon_background.png",
+            "android-icon-foreground.png" to "drawable-nodpi/icon_foreground.png",
+            "android-icon-monochrome.png" to "drawable-nodpi/icon_monochrome.png",
+            "android-icon.png" to "drawable-nodpi/icon_whole.png",
+            "tv-banner.png" to "drawable-xhdpi/tv_banner.png",
+        ) + listOf("Regular", "Medium", "SemiBold", "Bold", "ExtraBold").associate { "fonts/Arad-$it.ttf" to "font/arad_${it.lowercase()}.ttf" }
+        files.forEach { (source, target) -> from.resolve(source).copyTo(to.resolve(target), overwrite = true) }
+    }
+}
+
+val sharedAssets = tasks.register<SharedAssets>("sharedAssets") {
+    assets = rootDir.resolve("../assets")
+}
+
+androidComponents.onVariants { it.sources.res?.addGeneratedSourceDirectory(sharedAssets, SharedAssets::output) }
+
+dependencies {
+    implementation(project(":core"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.activity.compose)
+    implementation(libs.core.ktx)
+}

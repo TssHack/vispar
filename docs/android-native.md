@@ -1,0 +1,70 @@
+# Vispar for Android in Kotlin
+
+The Android app (phone, tablet and TV) is being rewritten in Kotlin and Jetpack Compose, in
+`native-android/`. iOS, desktop and web stay on the Expo code, which also keeps building the released
+Android app until the new one matches it. Nothing changes for viewers before the switch.
+
+## Rules
+
+1. **Same look, same words, same behaviour.** The Expo app is the specification. A difference is a bug
+   unless it is listed under "Allowed differences" below.
+2. **The logic is proven equal, not believed equal.** `tests/native-golden.test.ts` runs the TypeScript
+   functions on many inputs and keeps the answers in `native-android/core/src/test/resources/golden/`.
+   The Kotlin tests must give the same answers. A change of a rule in either language breaks a test
+   until the other one follows: run `UPDATE_GOLDEN=1 npx vitest run tests/native-golden.test.ts`, then
+   change the Kotlin side.
+3. **The same data.** The new app reads and writes the same store (`RKStorage`, table
+   `catalystLocalStorage`) in the same JSON. Updating keeps the library, and going back works too.
+4. **It installs over the released app:** the same package `com.fazli.vispar`, the version of
+   `app.json`, and the same signing key.
+5. Regular expressions name their characters. On Android `\d`, `\s`, `\w` and `\b` follow Unicode, in
+   JavaScript they mostly do not, and the JVM tests would not show the difference.
+
+## Parity list
+
+Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
+
+### Logic (`core`, plain Kotlin)
+- [x] Reading the catalogue, leaving out what cannot be played, server order and rests
+- [x] Persian digits, scores, times, qualities and file kinds
+- [x] Choice of a file, next episode, finding a saved episode
+- [x] Search: clean-up, fallbacks, word splitting, ranking
+- [ ] Recent searches
+- [x] Filters and sorting (the alphabetical order is still to be compared on a device)
+- [ ] Library, progress, history cap, backup and restore
+- [ ] Settings, with everything earlier versions saved
+- [ ] Description cards
+- [ ] Versions, update choice, messages from the server
+- [ ] Subtitles: encodings, SRT/VTT, sidecar files, tracks inside MKV
+
+### Screens
+- [ ] Start screen with its checks, offline and server-down pages
+- [ ] Navigation: phone tabs, wide top bar, TV side bar; deep links
+- [ ] Home: slider, rows, continue watching, messages
+- [ ] Films and series: grid, filters, sorting, endless scroll
+- [ ] Search with recent searches
+- [ ] Library: list and history
+- [ ] Film page and series page with seasons and episodes
+- [ ] Settings: every switch and section
+- [ ] Player: gestures, controls, speed, sound, quality, subtitles, next episode, resume
+- [ ] Play with / download with other apps
+- [ ] Update sheet, messages, notifications
+
+### Devices
+- [ ] Phone, tablet, right-to-left everywhere, light and dark, five accents, three densities
+- [ ] TV: remote focus on every control, overscan, no touch
+- [ ] TalkBack labels, 44 dp targets, reduced motion
+
+## Allowed differences
+- None yet.
+
+## The signing key
+Releases are signed with the debug key of the Expo template, which is public. Anyone can sign an APK
+that Android accepts as an update of Vispar. A new key cannot simply replace it: Android refuses an
+update with another key, and reinstalling loses the library. APK Signature Scheme v3 can hand over from
+the old key to a new one on Android 9 and later. This is to be decided before the first Kotlin release.
+
+## Order
+1. Project, checks and logic.  2. Storage and settings.  3. Theme and components.  4. Home, lists,
+search, library.  5. Title pages.  6. Player and subtitles.  7. TV.  8. Updates, messages,
+notifications, other apps.  9. Comparison on devices, then the switch.
