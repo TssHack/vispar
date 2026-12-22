@@ -62,11 +62,17 @@ jobs:
           tar xzf "expo-$version.tgz" package/template.tgz
           tar xzf package/template.tgz package/android/app/debug.keystore
           echo "VISPAR_KEYSTORE=$PWD/package/android/app/debug.keystore" >>"$GITHUB_ENV"
-      - run: gradle :app:lintDebug :app:assembleDebug --stacktrace
+      - run: gradle :app:lintDebug :app:assembleDebug :app:assembleRelease --stacktrace
       - uses: actions/upload-artifact@v7
         with:
           name: vispar-kotlin-debug
           path: native-android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      # Shrunk and signed like a released file, but without the key of the catalogue: anyone can download it.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vispar-kotlin-release
+          path: native-android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
   # Everyone who has Vispar already gets this app as an update.
@@ -84,7 +90,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: vispar-kotlin-debug
+          name: vispar-kotlin-release
           path: apks/kotlin
       - run: gh release download --pattern 'Vispar-*-android.apk' --dir apks/released
       - name: Install one over the other
