@@ -48,10 +48,10 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
   seen with a watched film, messages are missing)
 - [ ] Films and series: grid, filters, sorting, endless scroll (compared on a phone in both themes and on a TV in
   the dark one; the sorted list and turning the device were not seen running)
-- [ ] Search with recent searches
-- [ ] Library: list and history
-- [ ] Film page and series page with seasons and episodes (written; playing, playing elsewhere and downloading
-  only say that they are not ready)
+- [ ] Search with recent searches (written)
+- [ ] Library: list and history (written)
+- [ ] Film page and series page with seasons and episodes (compared on a phone and a TV in both themes; playing,
+  playing elsewhere and downloading only say that they are not ready)
 - [ ] Settings: every switch and section
 - [ ] Player: gestures, controls, speed, sound, quality, subtitles, next episode, resume
 - [ ] Play with / download with other apps

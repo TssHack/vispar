@@ -3,6 +3,9 @@
     <style name="Theme.Vispar" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/start_background</item>
     </style>
+    <!-- Questions with two answers. -->
+    <style name="Question" parent="android:Theme.Material.Dialog.Alert" />
+    <style name="QuestionLight" parent="android:Theme.Material.Light.Dialog.Alert" />
     <!-- The windows of sheets come and go like those of the Expo app. -->
     <style name="SheetSlide">
         <item name="android:windowEnterAnimation">@anim/sheet_slide_in</item>

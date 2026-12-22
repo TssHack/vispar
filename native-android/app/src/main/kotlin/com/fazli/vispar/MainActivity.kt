@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(Unit) {
             app.settings.load()
             app.library.load()
+            app.recent.load()
             theme = app.themePreference()
             app.movies.start()
             app.series.start()

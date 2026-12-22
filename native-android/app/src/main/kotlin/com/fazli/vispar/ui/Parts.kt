@@ -107,17 +107,9 @@ fun Txt(
         val height = if (lines[0] == 0) placed.height else minOf(placed.height, lines[0] * ceil(lineHeight.toPx()).toInt()).coerceAtLeast(limits.minHeight)
         layout(placed.width, height) { placed.place(0, -(placed.height - height + 1) / 2) }
     }
-    val style = TextStyle(
-        color = color,
-        fontFamily = Arad,
-        fontSize = wholePixels(size),
-        fontWeight = FontWeight(weight),
+    val style = letters(size, weight, color, align).copy(
         lineHeight = lineHeight,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-        platformStyle = PlatformTextStyle(includeFontPadding = false),
-        textAlign = align,
-        // A Latin title reads left to right and still lines up with the Persian around it.
-        textDirection = TextDirection.Content,
     )
     val counted = { result: TextLayoutResult -> lines[0] = result.lineCount }
     if (lead.isEmpty()) {
@@ -134,6 +126,19 @@ fun Txt(
 /** A border of 1 dp, in whole pixels rounded down like those of React Native. */
 @Composable
 fun Modifier.outline(color: Color, shape: Shape) = border(with(LocalDensity.current) { floor(1.dp.toPx()).coerceAtLeast(1f).toDp() }, color, shape)
+
+/** The letters of texts and text fields. */
+@Composable
+fun letters(size: Float, weight: Int = 400, color: Color = colors.text, align: TextAlign = TextAlign.Right) = TextStyle(
+    color = color,
+    fontFamily = Arad,
+    fontSize = wholePixels(size),
+    fontWeight = FontWeight(weight),
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+    textAlign = align,
+    // A Latin title reads left to right and still lines up with the Persian around it.
+    textDirection = TextDirection.Content,
+)
 
 /** React Native rounds the size of letters up to whole pixels; without that, lines come out narrower here. */
 @Composable

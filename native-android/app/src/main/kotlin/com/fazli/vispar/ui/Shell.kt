@@ -160,8 +160,10 @@ private fun TabsPage(app: VisparApp, page: Page.Tabs, claim: FocusClaim, links: 
                     Tab.HOME -> HomeScreen(app, links, claim, select)
                     Tab.MOVIES -> CatalogScreen(app, ContentType.MOVIE, tab.longLabel, claim, page.genre, genreTaken, links.open)
                     Tab.SERIES -> CatalogScreen(app, ContentType.SERIE, tab.longLabel, claim, page.genre, genreTaken, links.open)
-                    // The other pages follow in the order of docs/android-native.md.
-                    else -> Box(Modifier.fillMaxSize().background(colors.bg), contentAlignment = Alignment.Center) { Txt(tab.longLabel, size = 18f, weight = 800, align = TextAlign.Center) }
+                    Tab.SEARCH -> SearchScreen(app, claim, links.open)
+                    Tab.LIBRARY -> LibraryScreen(app, claim, links)
+                    // It follows in the order of docs/android-native.md.
+                    Tab.SETTINGS -> Box(Modifier.fillMaxSize().background(colors.bg), contentAlignment = Alignment.Center) { Txt(tab.longLabel, size = 18f, weight = 800, align = TextAlign.Center) }
                 }
             }
         }

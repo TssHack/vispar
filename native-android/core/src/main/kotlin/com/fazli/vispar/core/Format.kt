@@ -33,6 +33,18 @@ class Format(private val latin: Boolean = false) {
         return num(BigDecimal(score).setScale(1, RoundingMode.HALF_UP).toPlainString())
     }
 
+    /** How long ago, from milliseconds. */
+    fun ago(ms: Long): String {
+        val minutes = round(ms / 60_000.0)
+        val hours = round(minutes / 60.0)
+        return when {
+            minutes < 1 -> "همین الان"
+            minutes < 60 -> "${num(minutes)} دقیقه پیش"
+            hours < 24 -> "${num(hours)} ساعت پیش"
+            else -> "${num(round(hours / 24.0))} روز پیش"
+        }
+    }
+
     fun year(year: Int): String = if (year > 0) num(year) else ""
 
     private companion object {

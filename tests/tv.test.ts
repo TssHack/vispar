@@ -48,7 +48,7 @@ describe('TV layout', () => {
 
   it('shares one rail width with the grids (they used to subtract 96 from a 112 dp rail)', () => {
     expect(SIDE_RAIL_WIDTH).toBeGreaterThan(0);
-    for (const file of ['src/components/AppNav.tsx', 'src/lib/gridLayout.ts', 'src/app/(tabs)/library.tsx']) {
+    for (const file of ['src/components/AppNav.tsx', 'src/lib/gridLayout.ts', 'src/lib/libraryLayout.ts']) {
       const src = readFileSync(file, 'utf8');
       expect(src, file).toContain('SIDE_RAIL_WIDTH');
       expect(src, file).not.toMatch(/isTV \? (96|112)\b/);

@@ -71,6 +71,27 @@ fun gridMetrics(l: WindowLayout): GridMetrics {
 }
 
 @Serializable
+data class CellMetrics(val columns: Int, val cell: Int)
+
+/** Columns and widths on the library page: posters, continue-watching cards and history rows. */
+@Serializable
+data class LibraryMetrics(val gap: Int, val posters: CellMetrics, val cards: CellMetrics, val history: CellMetrics)
+
+fun libraryMetrics(l: WindowLayout): LibraryMetrics {
+    val usable = l.width - (if (l.isTv) SIDE_RAIL_WIDTH else 0) - l.gutter * 2
+    val gap = if (l.isTv) 22 else if (l.isWide) 18 else 10
+    fun fit(least: Double) = Math.floor((usable + gap) / (least + gap)).toInt()
+    fun cells(columns: Int) = CellMetrics(columns, Math.floorDiv(usable - gap * (columns - 1), columns))
+    return LibraryMetrics(
+        gap,
+        cells(max(3, fit(if (l.isWide || l.isTv) l.posterWidth.toDouble() else l.posterWidth * 0.88))),
+        cells(max(2, fit(l.cardWidth.toDouble()))),
+        // Rows of about 400 dp on wide windows.
+        cells(max(1, fit(400.0))),
+    )
+}
+
+@Serializable
 data class RailMetrics(val padV: Int, val logo: Int, val logoGap: Int, val item: Int, val gap: Int) {
     fun height(items: Int): Int = padV * 2 + logo + logoGap + items * item + max(0, items - 1) * gap
 }

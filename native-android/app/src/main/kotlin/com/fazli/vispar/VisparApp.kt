@@ -15,6 +15,7 @@ import com.fazli.vispar.core.ContentType
 import com.fazli.vispar.core.Library
 import com.fazli.vispar.core.Poster
 import com.fazli.vispar.core.Season
+import com.fazli.vispar.core.SearchText
 import com.fazli.vispar.core.TitleKey
 import com.fazli.vispar.core.Settings
 import com.fazli.vispar.core.StoreJson
@@ -22,6 +23,9 @@ import com.fazli.vispar.core.Stored
 import com.fazli.vispar.core.endpointsFor
 import com.fazli.vispar.core.find
 import com.fazli.vispar.core.lookUp
+import com.fazli.vispar.core.readRecent
+import com.fazli.vispar.core.searchCatalog
+import com.fazli.vispar.core.writeRecent
 import com.fazli.vispar.core.readLibrary
 import com.fazli.vispar.core.readSettings
 import com.fazli.vispar.core.writeSettings
@@ -47,6 +51,9 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
     val settings by lazy { Stored("vispar.prefs", Settings(), storage, scope, ::readSettings, ::writeSettings) }
     val library by lazy { Stored("vispar.library", Library(), storage, scope, ::readLibrary, ::writeLibrary) }
 
+    /** What was searched for lately. */
+    val recent by lazy { Stored("vispar.recent", emptyList(), storage, scope, ::readRecent) { list, _ -> writeRecent(list) } }
+
     private val catalogue by lazy { Catalogue(http, endpointsFor(BuildConfig.API_BASE, BuildConfig.API_KEY, PUBLIC_API)) }
     val movies by lazy { PagedList(ContentType.MOVIE, catalogue, scope) }
     val series by lazy { PagedList(ContentType.SERIE, catalogue, scope) }
@@ -56,7 +63,10 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
         Answers<TitleKey, Poster?>(scope, ready = { (type, id) ->
             // A film without files cannot be played: those of a restored backup are looked up.
             found(type, id)?.takeIf { type == ContentType.SERIE || it.sources.isNotEmpty() }
-        }) { (type, id, name) -> lookUp(type, id, found(type, id)?.title ?: name, catalogue::search, { catalogue.page(type, it) }) }
+        }) { (type, id, name) -> lookUp(type, id, found(type, id)?.title ?: name, { catalogue.search(it) }, { catalogue.page(type, it) }) }
+    }
+    val searches by lazy {
+        Answers<SearchText, List<Poster>>(scope, freshMs = 60_000L) { text -> searchCatalog(text.raw, { catalogue.known.toList() }, catalogue::search) }
     }
     val seasons by lazy { Answers<Long, List<Season>>(scope, freshMs = 10 * 60_000L) { catalogue.seasons(it) } }
     val known: Collection<Poster> get() = catalogue.known
@@ -77,6 +87,7 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
                     series.online()
                     titles.online()
                     seasons.online()
+                    searches.online()
                 }
             }
         })
@@ -90,6 +101,7 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
         scope.launch {
             settings.flush()
             library.flush()
+            recent.flush()
         }
     }
 
