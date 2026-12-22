@@ -72,7 +72,7 @@ export const ContinueCard = memo(function ContinueCard({ item, width, removable 
           accessibilityLabel={`حذف ${item.poster.title} از ادامه‌ی تماشا`}
           hitSlop={tapSlop(32, 32)}
           ringRadius={12}
-          style={{ position: 'absolute', bottom: 2, left: 0, width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}
+          style={{ position: 'absolute', bottom: 2, end: 0, width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon name="close" size={16} color="muted" />
         </Focusable>
