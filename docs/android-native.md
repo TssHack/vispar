@@ -35,14 +35,17 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [x] Settings, with everything earlier versions saved
 - [x] Description cards
 - [x] Audio, speed, quality and subtitle remembered for each title
-- [ ] The store itself on a device: opening the data of the released app, and going back
+- [ ] The store itself on a device: opening the data of the released app, and going back (the saved list is
+  checked on an emulator with every build; progress, settings and theme are not)
 - [ ] Versions, update choice, messages from the server
 - [ ] Subtitles: encodings, SRT/VTT, sidecar files, tracks inside MKV
 
 ### Screens
 - [ ] Start screen with its checks, offline and server-down pages
-- [ ] Navigation: phone tabs, wide top bar, TV side bar; deep links
-- [ ] Home: slider, rows, continue watching, messages
+- [ ] Navigation: phone tabs, wide top bar, TV side bar; deep links (phone and TV bars compared; the top bar
+  lacks its search field, links are missing)
+- [ ] Home: slider, rows, continue watching, messages (slider and rows compared; continue watching was not
+  seen with a watched film, messages are missing)
 - [ ] Films and series: grid, filters, sorting, endless scroll
 - [ ] Search with recent searches
 - [ ] Library: list and history
