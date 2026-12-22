@@ -78,8 +78,8 @@ fun tvHeroHeight(height: Int): Int = min(470, round(height * 0.66))
 
 fun tvHeroTitleSize(height: Int): Int = if (height < 640) 40 else 56
 
-fun heroHeight(layout: WindowLayout): Int = when {
-    layout.isTv -> tvHeroHeight(layout.height)
-    layout.isWide -> min(max(620.0, layout.height * 0.56), max(460.0, layout.width * 0.38)).toInt()
-    else -> min(if (layout.width >= 600) 440 else 400, max(300, round(layout.height * 0.82)))
+fun heroHeight(layout: WindowLayout): Double = when {
+    layout.isTv -> tvHeroHeight(layout.height).toDouble()
+    layout.isWide -> min(max(620.0, layout.height * 0.56), max(460.0, layout.width * 0.38))
+    else -> min(if (layout.width >= 600) 440 else 400, max(300, round(layout.height * 0.82))).toDouble()
 }

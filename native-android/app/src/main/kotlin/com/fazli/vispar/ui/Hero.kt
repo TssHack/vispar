@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.fazli.vispar.core.ContentType
@@ -50,6 +51,25 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val AUTO_MS = 7000L
+
+/** The first `growing` children share what is left of the width equally, on top of their own (`flexGrow`, not `weight`). */
+@Composable
+private fun GrowRow(modifier: Modifier, growing: Int, content: @Composable () -> Unit) = Layout(content, modifier) { children, limits ->
+    val gap = 10.dp.roundToPx()
+    val own = children.map { it.maxIntrinsicWidth(limits.maxHeight) }
+    val left = limits.maxWidth - own.sum() - gap * (children.size - 1)
+    val placed = children.mapIndexed { i, child ->
+        val width = (own[i] + if (i < growing) left / growing else 0).coerceAtLeast(0)
+        child.measure(limits.copy(minWidth = width, maxWidth = width, minHeight = 0))
+    }
+    layout(placed.sumOf { it.width } + gap * (placed.size - 1), placed.maxOf { it.height }) {
+        var x = 0
+        for (p in placed) {
+            p.placeRelative(x, 0)
+            x += p.width + gap
+        }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -73,10 +93,9 @@ private fun Slide(poster: Poster, favorite: Boolean, first: FocusRequester?, onP
             if (meta.isNotEmpty()) Txt(meta, size = if (big) 15f else 13f, color = Cinema.onImage2)
         }
         if (big && story.isNotEmpty()) Txt(story, Modifier.fillMaxWidth(), size = if (window.isTv) 17f else 16f, color = Cinema.onImage2, line = 1.8f, maxLines = if (low) 1 else 2)
-        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val grow = if (big) Modifier else Modifier.weight(1f)
-            Button(onPlay, grow.then(if (first == null) Modifier else Modifier.focusRequester(first)), text = "پخش", icon = Icons.PLAY, large = true, padding = if (big) 30.dp else 18.dp)
-            Button(onOpen, grow, text = "جزئیات", look = ButtonLook.ON_IMAGE, large = true)
+        GrowRow(Modifier.padding(top = 6.dp), growing = if (big) 0 else 2) {
+            Button(onPlay, if (first == null) Modifier else Modifier.focusRequester(first), text = "پخش", icon = Icons.PLAY, large = true, padding = if (big) 30.dp else 18.dp)
+            Button(onOpen, text = "جزئیات", look = ButtonLook.ON_IMAGE, large = true)
             Button(onFavorite, icon = if (favorite) Icons.BOOKMARK_FILLED else Icons.BOOKMARK, look = ButtonLook.ON_IMAGE, large = true, label = if (favorite) "حذف از لیست من" else "افزودن به لیست من")
         }
     }
