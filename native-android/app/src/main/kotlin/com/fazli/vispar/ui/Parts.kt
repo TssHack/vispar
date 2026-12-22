@@ -87,8 +87,6 @@ fun Txt(
     line: Float = 1.6f,
     maxLines: Int = Int.MAX_VALUE,
     align: TextAlign = TextAlign.Right,
-    /** Whether a line may be broken. */
-    wrap: Boolean = true,
 ) {
     val lineHeight = (size * line).roundToInt().sp
     val lines = remember { intArrayOf(0) }
@@ -114,8 +112,7 @@ fun Txt(
             textDirection = TextDirection.Content,
         ),
         maxLines = maxLines,
-        softWrap = wrap,
-        overflow = if (wrap) TextOverflow.Ellipsis else TextOverflow.Visible,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -274,12 +271,16 @@ fun Art(url: String, seed: Long, modifier: Modifier = Modifier, radius: Dp = Rad
 fun ImdbBadge(score: Double, large: Boolean = false) {
     val s = format.score(score)
     if (s.isEmpty()) return
-    Box(
+    // Two texts: Android measures Latin letters beside Persian digits too narrow at some sizes and breaks the line.
+    Row(
         Modifier
             .background(colors.imdb, RoundedCornerShape(6.dp))
             .padding(horizontal = if (large) 8.dp else 7.dp, vertical = 2.dp)
             .clearAndSetSemantics { contentDescription = "امتیاز IMDb $s" },
-    ) { Txt("IMDb $s", size = if (large) 12f else 11f, weight = 800, color = colors.onImdb, line = 1.5f, wrap = false) }
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        for (part in listOf(s, "IMDb")) Txt(part, size = if (large) 12f else 11f, weight = 800, color = colors.onImdb, line = 1.5f)
+    }
 }
 
 @Composable

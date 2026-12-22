@@ -32,10 +32,16 @@ wait_for() {
   return 1
 }
 
-# The card of the saved title says that it is in the list. Its row is below the slider.
+# The card of the saved title says that it is in the list. Its row is somewhere below the slider.
 saved() {
-  adb shell input swipe 540 1800 540 900 800
-  wait_for 'content-desc="[^"]+ · در لیست من"' | grep -oE 'content-desc="[^"]+"'
+  local found
+  for _ in 1 2 3 4 5 6; do
+    adb shell input swipe 540 1800 540 1000 800
+    sleep 2
+    found=$(screen | grep -oE 'content-desc="[^"]+ · در لیست من"' | sort -u || true)
+    if [ -n "$found" ]; then echo "$found"; return 0; fi
+  done
+  wait_for 'content-desc="[^"]+ · در لیست من"' >/dev/null
 }
 
 # Both apps then hold still, and only a screen that holds still can be read.
