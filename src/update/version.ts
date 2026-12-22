@@ -36,6 +36,19 @@ export function findUpdate(releases: GithubRelease[], current: string, opts: { i
 }
 
 /**
+ * Whether a release has a file made for exactly this device. `pickAsset` settles for the next best one (a
+ * phone APK on a TV, a .deb on an rpm system), which is a help on a release page and wrong for an update
+ * that was sent to some devices only.
+ */
+export function hasOwnFile(release: Pick<GithubRelease, 'assets'>, target: ReleaseTarget, opts: { tv?: boolean; linuxPackage?: LinuxPackage | null } = {}): boolean {
+  const name = pickAsset(release, target, opts)?.name.toLowerCase();
+  if (!name) return false;
+  if (target === 'android') return /tv/.test(name) === !!opts.tv;
+  if (target === 'linux') return name.endsWith(LINUX_EXT[opts.linuxPackage ?? 'appimage'].toLowerCase());
+  return true;
+}
+
+/**
  * Picks the installer for a platform out of a release's files (Windows prefers the setup over the
  * portable build). On Linux, `linuxPackage` is how this copy was installed: a deb/rpm/pacman install
  * gets the same format, so the package manager keeps tracking it. When it is unknown, or the release

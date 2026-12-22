@@ -46,6 +46,8 @@ export type Settings = {
   notifyNewContent: boolean;
   /** Local alert when a series in my list gets new episodes. */
   notifyEpisodes: boolean;
+  /** Notifications of messages the owner sends. */
+  notifyNotices: boolean;
   /** Subtitles shown by default when a track exists. */
   subtitlesEnabled: boolean;
   /** Which track to prefer automatically. `auto` takes the first one the file offers. */
@@ -76,6 +78,7 @@ export const DEFAULT_SETTINGS: Settings = {
   heroAuto: true,
   notifyNewContent: false,
   notifyEpisodes: true,
+  notifyNotices: true,
   subtitlesEnabled: true,
   subtitleLanguage: 'fa',
   subtitleSize: 'md',

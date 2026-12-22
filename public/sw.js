@@ -84,8 +84,11 @@ async function trim(cache, max) {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const target = (event.notification.data && event.notification.data.url) || '/';
+  // Another site opens beside the app: taking over its tab would end what is playing.
+  const other = new URL(target, self.location.origin).origin !== self.location.origin;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      if (other) return self.clients.openWindow(target);
       for (const c of list) {
         if ('focus' in c) {
           if ('navigate' in c) c.navigate(target).catch(() => {});

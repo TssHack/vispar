@@ -45,7 +45,7 @@ function cleanNotes(md: string) {
 }
 
 export function UpdateSheet() {
-  const { sheetOpen, release, currentVersion, linuxPackage, install, dismiss, skipThisVersion } = useUpdates();
+  const { sheetOpen, release, required, tried, currentVersion, linuxPackage, install, dismiss, skipThisVersion } = useUpdates();
   const { colors } = useTheme();
   const { isWide, isTV } = useLayout();
   const insets = useSafeAreaInsets();
@@ -62,7 +62,7 @@ export function UpdateSheet() {
       <View style={{ flex: 1, justifyContent: centered ? 'center' : 'flex-end', alignItems: 'center' }}>
         <Pressable
           tabIndex={-1}
-          accessibilityLabel="بستن"
+          accessibilityLabel={required && !tried ? undefined : 'بستن'}
           onPress={dismiss}
           style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(4,4,7,0.72)' }}
         />
@@ -88,17 +88,19 @@ export function UpdateSheet() {
             </View>
             <View style={{ flex: 1 }}>
               <Text size={18} weight={800} accessibilityRole="header">
-                نسخه‌ی جدید ویسپار آماده است
+                {required ? 'برای ادامه، ویسپار را به‌روز کنید' : 'نسخه‌ی جدید ویسپار آماده است'}
               </Text>
               <Text size={12} color="muted">
                 {faVersion(release.tagName)} · نسخه‌ی فعلی {faVersion(currentVersion)}
                 {release.publishedAt ? ` · ${formatDate(release.publishedAt)}` : ''}
               </Text>
             </View>
-            <Focusable onPress={dismiss} accessibilityRole="button" accessibilityLabel="بستن" ringRadius={14}
-              style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="close" size={18} />
-            </Focusable>
+            {required ? null : (
+              <Focusable onPress={dismiss} accessibilityRole="button" accessibilityLabel="بستن" ringRadius={14}
+                style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="close" size={18} />
+              </Focusable>
+            )}
           </View>
 
           {notes || (target === 'ios' && asset) || assetKind ? (
@@ -146,10 +148,15 @@ export function UpdateSheet() {
               onPress={install}
               hasTVPreferredFocus
             />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-              <Button label="بعداً" variant="surface" onPress={dismiss} style={{ flexGrow: 1 }} />
-              <Button label="رد شدن از این نسخه" variant="ghost" onPress={skipThisVersion} style={{ flexGrow: 1 }} />
-            </View>
+            {required ? (
+              // The download may fail or need another app to install: nobody stays locked out of what they have.
+              tried ? <Button label="فعلاً ادامه می‌دهم" variant="ghost" onPress={dismiss} /> : null
+            ) : (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                <Button label="بعداً" variant="surface" onPress={dismiss} style={{ flexGrow: 1 }} />
+                <Button label="رد شدن از این نسخه" variant="ghost" onPress={skipThisVersion} style={{ flexGrow: 1 }} />
+              </View>
+            )}
           </View>
         </View>
       </View>
