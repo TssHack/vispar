@@ -117,6 +117,8 @@ fun SideRail(current: Tab, onSelect: (Tab) -> Unit) {
             .fillMaxHeight()
             .background(colors.bg)
             .drawBehind { drawLine(line, Offset(size.width - 0.5.dp.toPx(), 0f), Offset(size.width - 0.5.dp.toPx(), size.height), 1.dp.toPx()) }
+            // The line takes 1 dp of the width.
+            .padding(start = 1.dp)
             .padding(vertical = m.padV.dp),
         verticalArrangement = Arrangement.spacedBy(m.gap.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

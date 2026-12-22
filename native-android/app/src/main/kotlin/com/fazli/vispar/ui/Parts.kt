@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -63,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 object Radius {
@@ -82,24 +84,31 @@ fun Txt(
     line: Float = 1.6f,
     maxLines: Int = Int.MAX_VALUE,
     align: TextAlign = TextAlign.Right,
+    /** Whether a line may be broken. */
+    wrap: Boolean = true,
 ) = BasicText(
     text,
     modifier,
     style = TextStyle(
         color = color,
         fontFamily = Arad,
-        fontSize = size.sp,
+        fontSize = wholePixels(size),
         fontWeight = FontWeight(weight),
         lineHeight = (size * line).roundToInt().sp,
-        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None, LineHeightStyle.Mode.Tight),
         platformStyle = PlatformTextStyle(includeFontPadding = false),
         textAlign = align,
         // A Latin title reads left to right and still lines up with the Persian around it.
         textDirection = TextDirection.Content,
     ),
     maxLines = maxLines,
+    softWrap = wrap,
     overflow = TextOverflow.Ellipsis,
 )
+
+/** React Native rounds the size of letters up to whole pixels; without that, lines come out narrower here. */
+@Composable
+private fun wholePixels(size: Float) = with(LocalDensity.current) { ceil(size.sp.toPx()).toSp() }
 
 /**
  * Everything that can be pressed. The accent ring shows where the remote or the keyboard is; it is drawn
@@ -195,7 +204,8 @@ fun Button(
             .defaultMinSize(minWidth = height)
             .background(bg, shape)
             .then(if (border == null) Modifier else Modifier.border(1.dp, border, shape)),
-        padding = PaddingValues(horizontal = if (text == null) 0.dp else padding),
+        // A border takes room beside the content.
+        padding = PaddingValues(horizontal = if (text == null) 0.dp else if (border == null) padding else padding + 1.dp),
         ringRadius = Radius.button,
         enabled = enabled,
         label = label,
@@ -217,7 +227,7 @@ fun Chip(text: String, onClick: () -> Unit, selected: Boolean = false, role: Rol
             .height(36.dp)
             .background(if (selected) colors.chipActiveBg else colors.surface, shape)
             .then(if (selected) Modifier else Modifier.border(1.dp, colors.line, shape)),
-        padding = PaddingValues(horizontal = 16.dp),
+        padding = PaddingValues(horizontal = if (selected) 16.dp else 17.dp),
         ringRadius = 18.dp,
         role = role,
         selected = selected,
@@ -252,7 +262,7 @@ fun ImdbBadge(score: Double, large: Boolean = false) {
             .background(colors.imdb, RoundedCornerShape(6.dp))
             .padding(horizontal = if (large) 8.dp else 7.dp, vertical = 2.dp)
             .clearAndSetSemantics { contentDescription = "امتیاز IMDb $s" },
-    ) { Txt("IMDb $s", size = if (large) 12f else 11f, weight = 800, color = colors.onImdb, line = 1.5f) }
+    ) { Txt("IMDb $s", size = if (large) 12f else 11f, weight = 800, color = colors.onImdb, line = 1.5f, wrap = false) }
 }
 
 @Composable

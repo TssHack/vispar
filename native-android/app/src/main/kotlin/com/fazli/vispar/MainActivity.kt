@@ -1,6 +1,7 @@
 package com.fazli.vispar
 
 import android.graphics.Color as AndroidColor
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings.Global
 import androidx.activity.ComponentActivity
@@ -78,6 +79,8 @@ class MainActivity : ComponentActivity() {
             SideEffect {
                 val style = if (dark) SystemBarStyle.dark(AndroidColor.TRANSPARENT) else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                // The thin veil Android puts behind the three buttons, as in the Expo app.
+                if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = true
             }
             Shell(app)
         }

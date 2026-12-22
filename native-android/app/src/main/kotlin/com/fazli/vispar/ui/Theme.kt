@@ -1,5 +1,8 @@
 package com.fazli.vispar.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -117,6 +120,9 @@ val Arad = FontFamily(
     Font(R.font.arad_extrabold, FontWeight.ExtraBold),
 )
 
+@OptIn(ExperimentalFoundationApi::class)
+private val JustVisible = object : BringIntoViewSpec {}
+
 private val LocalColors = staticCompositionLocalOf { Dark }
 private val LocalFormat = staticCompositionLocalOf { Format() }
 private val LocalWindow = staticCompositionLocalOf<WindowLayout> { error("no window") }
@@ -141,6 +147,7 @@ val reducedMotion: Boolean
     get() = LocalStill.current
 
 /** `preference`: system, dark or light. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun VisparTheme(preference: String, settings: Settings, layout: WindowLayout, deviceStill: Boolean, content: @Composable () -> Unit) {
     val dark = if (preference == "system") isSystemInDarkTheme() else preference == "dark"
@@ -161,6 +168,8 @@ fun VisparTheme(preference: String, settings: Settings, layout: WindowLayout, de
         LocalStill provides (settings.reduceMotion || deviceStill),
         // The app is Persian, whatever the language of the device.
         LocalLayoutDirection provides LayoutDirection.Rtl,
+        // On TVs Compose keeps the focused control at a third of the page; pages here move only as far as needed.
+        LocalBringIntoViewSpec provides JustVisible,
         content = content,
     )
 }

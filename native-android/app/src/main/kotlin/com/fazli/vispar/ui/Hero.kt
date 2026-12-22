@@ -81,9 +81,9 @@ private fun Slide(poster: Poster, favorite: Boolean, first: FocusRequester?, onP
     val meta = joinMeta(format.year(poster.year), poster.genres.take(2).joinToString("، ") { it.title }, poster.duration?.let(format::num))
     Column(
         Modifier
+            .then(if (big) Modifier.widthIn(max = 640.dp) else Modifier)
             .fillMaxWidth()
-            .padding(start = if (low) 28.dp else if (big) 48.dp else 20.dp, end = if (low) 28.dp else if (big) 48.dp else 20.dp, top = if (low) 28.dp else if (big) 48.dp else 20.dp, bottom = if (low) 32.dp else if (big) 56.dp else 36.dp)
-            .then(if (big) Modifier.widthIn(max = 544.dp) else Modifier),
+            .padding(start = if (low) 28.dp else if (big) 48.dp else 20.dp, end = if (low) 28.dp else if (big) 48.dp else 20.dp, top = if (low) 28.dp else if (big) 48.dp else 20.dp, bottom = if (low) 32.dp else if (big) 56.dp else 36.dp),
         verticalArrangement = Arrangement.spacedBy(if (low) 8.dp else 10.dp),
     ) {
         Tag(if (poster.type == ContentType.SERIE) "سریال جدید" else "تازه اضافه شده")
