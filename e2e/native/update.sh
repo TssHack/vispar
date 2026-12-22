@@ -78,11 +78,12 @@ if [ -z "$before" ] || [ "$before" != "$after" ]; then
   exit 1
 fi
 
-# This app saves the title of the next slide too, and the released app must understand what it wrote.
+# This app saves a second title, and the released app must understand what it wrote. The first slide is
+# usually the title saved before, but the catalogue may have put another one there since.
 adb shell am force-stop "$package"
 start
-wait_for 'content-desc="حذف از لیست من"' >/dev/null
-adb shell input swipe 800 700 200 700 300
+slide=$(wait_for 'content-desc="(افزودن به|حذف از) لیست من"')
+if grep -q 'حذف از' <<<"$slide"; then adb shell input swipe 800 700 200 700 300; fi
 save_title
 sleep 3
 both=$(saved)
