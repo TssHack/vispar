@@ -161,7 +161,7 @@ fun Focusable(
             .padding(padding),
         contentAlignment = contentAlignment,
     ) {
-        if (label == null) content(focused) else Box(Modifier.clearAndSetSemantics { }, contentAlignment) { this@Box.content(focused) }
+        if (label == null) content(focused) else Box(Modifier.clearAndSetSemantics { }, contentAlignment) { content(focused) }
     }
 }
 
