@@ -49,7 +49,7 @@ import com.fazli.vispar.core.history
 import com.fazli.vispar.core.joinMeta
 import com.fazli.vispar.core.libraryMetrics
 
-private enum class Part { LIST, CONTINUE, HISTORY }
+private enum class Shelf { LIST, CONTINUE, HISTORY }
 
 /** Asks with the dialog of Android itself. */
 @Composable
@@ -69,7 +69,7 @@ private fun rememberConfirm(): (title: String, message: String, onYes: () -> Uni
 fun LibraryScreen(app: VisparApp, claim: FocusClaim, links: Links) {
     val library by app.library.value.collectAsStateWithLifecycle()
     val settings by app.settings.value.collectAsStateWithLifecycle()
-    var part by rememberSaveable { mutableStateOf(Part.LIST) }
+    var shelf by rememberSaveable { mutableStateOf(Shelf.LIST) }
     val watching = remember(library.progress) { library.continueWatching() }
     val history = remember(library.progress) { library.history() }
     val m = libraryMetrics(window)
@@ -77,53 +77,53 @@ fun LibraryScreen(app: VisparApp, claim: FocusClaim, links: Links) {
     val top = 14.dp + if (phone) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() else 0.dp
     val ask = rememberConfirm()
 
-    val cells = when (part) {
-        Part.LIST -> m.posters
-        Part.CONTINUE -> m.cards
-        Part.HISTORY -> m.history
+    val cells = when (shelf) {
+        Shelf.LIST -> m.posters
+        Shelf.CONTINUE -> m.cards
+        Shelf.HISTORY -> m.history
     }
-    // Each part starts at its top, as in the Expo app.
-    key(part) {
+    // Each of them starts at its top, as in the Expo app.
+    key(shelf) {
         LazyVerticalGrid(
             columns = remember(cells) { Cells(cells.columns, cells.cell) },
             modifier = Modifier.fillMaxSize().background(colors.bg),
             state = rememberLazyGridState(),
             contentPadding = PaddingValues(start = window.gutter.dp, end = window.gutter.dp, top = top, bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy((if (part == Part.HISTORY) m.gap else m.gap + 8).dp),
+            verticalArrangement = Arrangement.spacedBy((if (shelf == Shelf.HISTORY) m.gap else m.gap + 8).dp),
             horizontalArrangement = Arrangement.spacedBy(m.gap.dp),
         ) {
             whole("header") {
                 Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Txt("کتابخانه", Modifier.fillMaxWidth().semantics { heading() }, size = if (window.isTv) 30f else 26f, weight = 800)
                     FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                        Chip("لیست من · ${format.num(library.favorites.size)}", { part = Part.LIST }, part == Part.LIST, Role.Tab)
-                        Chip("ادامه‌ی تماشا · ${format.num(watching.size)}", { part = Part.CONTINUE }, part == Part.CONTINUE, Role.Tab)
-                        Chip("تاریخچه", { part = Part.HISTORY }, part == Part.HISTORY, Role.Tab)
+                        Chip("لیست من · ${format.num(library.favorites.size)}", { shelf = Shelf.LIST }, shelf == Shelf.LIST, Role.Tab)
+                        Chip("ادامه‌ی تماشا · ${format.num(watching.size)}", { shelf = Shelf.CONTINUE }, shelf == Shelf.CONTINUE, Role.Tab)
+                        Chip("تاریخچه", { shelf = Shelf.HISTORY }, shelf == Shelf.HISTORY, Role.Tab)
                         Spacer(Modifier.weight(1f))
-                        if (part == Part.LIST && library.favorites.isNotEmpty()) {
+                        if (shelf == Shelf.LIST && library.favorites.isNotEmpty()) {
                             Button({ ask("پاک کردن لیست من", "همه‌ی موارد لیست حذف می‌شوند.") { app.library.update { it.copy(favorites = emptyList()) } } }, text = "پاک کردن لیست", icon = Icons.TRASH, look = ButtonLook.GHOST)
                         }
-                        if (part == Part.HISTORY && history.isNotEmpty()) {
+                        if (shelf == Shelf.HISTORY && history.isNotEmpty()) {
                             Button({ ask("پاک کردن تاریخچه", "تاریخچه و ادامه‌ی تماشا پاک می‌شوند.") { app.library.update { it.copy(progress = emptyMap()) } } }, text = "پاک کردن تاریخچه", icon = Icons.TRASH, look = ButtonLook.GHOST)
                         }
                     }
                 }
             }
-            when (part) {
-                Part.LIST -> {
+            when (shelf) {
+                Shelf.LIST -> {
                     if (library.favorites.isEmpty()) whole("empty") { Middle { EmptyState("لیست شما خالی است", "با دکمه‌ی نشانک روی هر فیلم یا سریال، آن را به این لیست اضافه کنید.") } }
                     itemsIndexed(library.favorites, key = { _, f -> "${f.poster.type}-${f.poster.id}" }) { i, favorite ->
                         val poster = remember(favorite) { favorite.poster.poster() }
                         PosterCard(poster, cells.cell, library.marks(poster), settings.showRatings, { links.open(poster) }, Modifier.claims(claim, i), showType = true)
                     }
                 }
-                Part.CONTINUE -> {
+                Shelf.CONTINUE -> {
                     if (watching.isEmpty()) whole("empty") { Middle { EmptyState("چیزی برای ادامه نیست", "هر چه را نیمه‌کاره ببینید، اینجا می‌آید.") } }
                     items(watching, key = { it.key }) { p ->
                         ContinueCard(p, cells.cell, { links.resume(p) }, if (window.isTv) null else ({ app.library.update { it.copy(progress = it.progress - p.key) } }), Modifier.claims(claim, "continue/${p.key}"))
                     }
                 }
-                Part.HISTORY -> {
+                Shelf.HISTORY -> {
                     if (history.isEmpty()) whole("empty") { Middle { EmptyState("تاریخچه خالی است") } }
                     items(history, key = { it.key }) { p ->
                         HistoryRow(p, cells.cell, Modifier.claims(claim, "history/${p.key}"), { if (p.finished) links.open(p.poster.poster()) else links.resume(p) }) { app.library.update { it.copy(progress = it.progress - p.key) } }

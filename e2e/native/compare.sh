@@ -51,6 +51,7 @@ offline() {
   adb root || true
   sleep 5
   timeout 60 adb wait-for-device
+  adb shell "id; ip -o link; ip route" || true
   adb shell "setsid nohup sh -c '
     svc wifi disable; svc data disable; ip link set eth0 down; sleep 3
     input keyevent KEYCODE_DPAD_LEFT; sleep 1; input keyevent KEYCODE_DPAD_CENTER; sleep 8
