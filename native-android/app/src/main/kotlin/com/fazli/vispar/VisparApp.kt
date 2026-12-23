@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.Network
+import android.util.Log
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -42,6 +43,7 @@ import com.fazli.vispar.data.Answers
 import com.fazli.vispar.data.Catalogue
 import com.fazli.vispar.data.PagedList
 import com.fazli.vispar.ui.Toaster
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -62,7 +64,9 @@ private const val THEME = "vispar.theme"
 
 /** What lives as long as the app: the store, the lists, and the connection. */
 class VisparApp : Application(), SingletonImageLoader.Factory {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /** Something unexpected in work behind the pages is written down, and the viewer goes on. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, error -> Log.e("Vispar", "background work failed", error) })
+    val crashes by lazy { Crashes(this) }
     val http by lazy { OkHttpClient() }
     private val storage by lazy { RkStorage(this) }
 
@@ -182,8 +186,9 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
     /** A TV that wakes up is back before its network is. */
     override fun onCreate() {
         super.onCreate()
+        crashes.watch()
         if (!isTv) NewsJob.plan(this)
-        getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+        val network = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 scope.launch {
                     connection.check(quiet = true)
@@ -191,7 +196,9 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
                     if (inFront && start.value.value.over) lookForNews(online = true)
                 }
             }
-        })
+        }
+        // A few devices refuse this. The connection is still checked whenever the viewer comes back.
+        runCatching { getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network) }
     }
 
     private val writingTheme = Mutex()

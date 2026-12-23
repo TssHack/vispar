@@ -102,3 +102,34 @@ if [ "$both" != "$back" ]; then
   echo "::error::The released app does not read what this app saved"
   exit 1
 fi
+
+# A damaged file must not end the saving for good, and is kept.
+databases=/data/data/$package/databases
+adb shell am force-stop "$package"
+adb install -r -g "$kotlin"
+adb root >/dev/null || true
+sleep 3
+timeout 60 adb wait-for-device
+adb shell "dd if=/dev/urandom of=$databases/RKStorage bs=1024 count=8 conv=notrunc" 2>/dev/null
+adb logcat -c
+start
+save_title
+sleep 3
+adb shell am force-stop "$package"
+start
+wait_for 'content-desc="(افزودن به|حذف از) لیست من"' >/dev/null
+echo "After the damage: $(saved)"
+adb shell ls "$databases" | tee "$shots/databases.txt"
+grep -q 'RKStorage.damaged' "$shots/databases.txt"
+adb logcat -d -b crash | tee "$shots/damaged.log"
+[ ! -s "$shots/damaged.log" ]
+
+# After a crash the next start says so, once.
+adb shell am crash "$package"
+sleep 3
+start
+wait_for 'مشکلی پیش آمد' >/dev/null
+adb exec-out screencap -p >"$shots/4-crash.png"
+adb shell am force-stop "$package"
+start
+wait_for 'content-desc="(افزودن به|حذف از) لیست من"' >/dev/null

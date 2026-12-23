@@ -117,7 +117,12 @@ fun Shell(app: VisparApp, outside: Outside, link: Uri?, onPlaying: (Boolean) -> 
         // Only a notification brings the address of a page of the web.
         if (to.scheme.equals("https", ignoreCase = true)) outside.browse("${to.normalizeScheme()}")
         // Links without "//" have no parts to ask for.
-        else if (to.isHierarchical) pages.follow(listOf(to.host.orEmpty()) + to.pathSegments, to::getQueryParameter)?.let { pages = it }
+        else if (to.isHierarchical) {
+            // "vispar:///movie/5" has no host.
+            val path = if (to.host.isNullOrEmpty() && to.pathSegments.isNotEmpty()) to.pathSegments else listOf(to.host.orEmpty()) + to.pathSegments
+            val there = pages.follow(path, to::getQueryParameter)
+            if (there != null) pages = there else app.toaster.show("صفحه پیدا نشد", Icons.ALERT)
+        }
     }
     LaunchedEffect(link) {
         if (link == null) return@LaunchedEffect

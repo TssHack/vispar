@@ -79,9 +79,13 @@ describe('updates from the server', () => {
     expect(offerUpdate([], server({ required: true }), { ...device, target: null })).toBeNull();
   });
 
+  it('reach phones and TVs with one APK', () => {
+    for (const tv of [false, true]) expect(offerUpdate([], server({ required: true, files: [{ ...file, name: 'Vispar-2.8.0-android.apk' }] }), { ...device, tv })?.required).toBe(true);
+  });
+
   it('do not settle for the file of another kind of device', () => {
     const sent = (name: string) => server({ required: true, files: [{ ...file, name }] });
-    const [phoneApk, tvApk, deb, appImage] = ['Vispar-2.8.0-android.apk', 'Vispar-2.8.0-android-tv.apk', 'Vispar-2.8.0-linux-amd64.deb', 'Vispar-2.8.0-linux-x86_64.AppImage'];
+    const [phoneApk, tvApk, deb, appImage] = ['Vispar-2.8.0-android-phone.apk', 'Vispar-2.8.0-android-tv.apk', 'Vispar-2.8.0-linux-amd64.deb', 'Vispar-2.8.0-linux-x86_64.AppImage'];
     const tv = { ...device, tv: true };
     const linux = (linuxPackage: 'deb' | 'rpm' | 'pacman' | 'appimage' | null) => ({ ...device, target: 'linux' as const, linuxPackage });
     expect([offerUpdate([], sent(phoneApk), tv), offerUpdate([], sent(tvApk), device), offerUpdate([], sent(deb), linux('rpm')), offerUpdate([], sent(deb), linux('pacman')), offerUpdate([], sent(deb), linux(null)), offerUpdate([], sent(appImage), linux('deb'))]).toEqual([null, null, null, null, null, null]);
