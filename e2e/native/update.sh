@@ -54,11 +54,57 @@ saved() {
   wait_for 'content-desc="[^"]+ · در لیست من"' | grep -oE 'content-desc="[^"]+"'
 }
 
+# The card of the film that was begun, with the time that is left. Its row is above the saved titles.
+watching() {
+  local found
+  for _ in 1 2 3 4; do
+    found=$(screen | grep -m1 -oE 'content-desc="ادامه‌ی [^"]+، [^"]+"' || true)
+    if [ -n "$found" ]; then echo "$found"; return 0; fi
+    adb shell input swipe 540 1500 540 1100 800
+    sleep 2
+  done
+  wait_for 'content-desc="ادامه‌ی [^"]+، [^"]+"' | grep -oE 'content-desc="[^"]+"'
+}
+
+# Writes into the store of the released app what a viewer would have after a while: a film that was begun, and
+# settings that are not those of the start.
+use_it_for_a_while() {
+  local store=/data/data/$package/databases/RKStorage
+  local file=$RUNNER_TEMP/store.db
+  adb root >/dev/null || true
+  sleep 3
+  timeout 60 adb wait-for-device
+  adb pull "$store" "$file" >/dev/null
+  python3 - "$file" <<'PY'
+import json, sqlite3, sys, time
+db = sqlite3.connect(sys.argv[1])
+rows = dict(db.execute("SELECT key, value FROM catalystLocalStorage"))
+library = json.loads(rows["vispar.library"])
+poster = library["favorites"][0]["poster"]
+key = f"{poster['type']}:{poster['id']}"
+library["progress"] = {key: {"key": key, "poster": poster, "position": 1200.5, "duration": 6000, "updatedAt": int(time.time() * 1000)}}
+prefs = {**json.loads(rows.get("vispar.prefs", "{}")), "digits": "en", "accent": "violet"}
+new = {"vispar.library": json.dumps(library), "vispar.prefs": json.dumps(prefs), "vispar.theme": "light"}
+db.executemany("INSERT OR REPLACE INTO catalystLocalStorage (key, value) VALUES (?, ?)", new.items())
+db.commit()
+db.close()
+PY
+  # Through "cat", so that the file keeps its owner.
+  adb push "$file" /data/local/tmp/store.db >/dev/null
+  adb shell "cat /data/local/tmp/store.db > $store && rm -f $store-journal /data/local/tmp/store.db"
+}
+
 # Both apps then hold still, and only a screen that holds still can be read.
 adb shell settings put global transition_animation_scale 0
 adb install -g "$released" >/dev/null
 start
 save_title
+sleep 3
+adb shell am force-stop "$package"
+use_it_for_a_while
+start
+watched=$(watching)
+echo "Begun in the released app: $watched"
 before=$(saved)
 echo "Saved in the released app: $before"
 adb exec-out screencap -p >"$shots/1-released.png"
@@ -70,11 +116,13 @@ adb logcat -c
 adb install -r -g "$kotlin"
 start
 wait_for 'content-desc="(افزودن به|حذف از) لیست من"' >/dev/null
+watched_after=$(watching)
+echo "Begun, after the update: $watched_after"
 after=$(saved)
 echo "After the update: $after"
 adb exec-out screencap -p >"$shots/2-updated.png"
-if [ -z "$before" ] || [ "$before" != "$after" ]; then
-  echo "::error::The saved list changed with the update"
+if [ -z "$before" ] || [ "$before" != "$after" ] || [ "$watched" != "$watched_after" ]; then
+  echo "::error::The saved list or the film that was begun changed with the update"
   exit 1
 fi
 
