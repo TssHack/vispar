@@ -58,6 +58,8 @@ data class Notice(
     val url: String?,
     val button: String?,
     val notify: Boolean,
+    /** It opens over the page instead of lying on the home page. */
+    val popup: Boolean,
     val platforms: List<String>?,
     val minVersion: String?,
     val maxVersion: String?,
@@ -122,6 +124,7 @@ private fun parseNotice(o: JsonObject): Notice? {
         id, title, body, url,
         button = if (url == null) null else o["button"].words().ifEmpty { null },
         notify = o["notify"].yes(),
+        popup = o["popup"].yes(),
         platforms = (o["platforms"] as? JsonArray)?.map { it.words() },
         minVersion = min, maxVersion = max, startsAt = startsAt, endsAt = endsAt,
     )

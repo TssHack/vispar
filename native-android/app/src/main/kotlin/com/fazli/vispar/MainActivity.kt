@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.fazli.vispar.core.windowLayout
 import com.fazli.vispar.ui.CrashScreen
+import com.fazli.vispar.ui.Messages
 import com.fazli.vispar.ui.Shell
 import com.fazli.vispar.ui.StartScreen
 import com.fazli.vispar.ui.ToastHost
@@ -69,6 +70,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         super.onCreate(savedInstanceState)
+        (application as VisparApp).start.opens()
         enableEdgeToEdge()
         // Opened again by Android, the pages are kept and the link is an old one. So it is from the list of recent apps.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) link = intent.data
@@ -151,6 +153,8 @@ class MainActivity : ComponentActivity() {
             }
             // One that is found while a film plays waits until the player is left.
             if (!start.over || !playing) UpdateSheet(app.updates, outside)
+            val update by app.updates.value.collectAsStateWithLifecycle()
+            if (start.over && !playing && !update.open) Messages(app) { link = Uri.parse(if (it.startsWith("/")) "vispar:/$it" else it) }
         }
     }
 
