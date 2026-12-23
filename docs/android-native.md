@@ -57,7 +57,7 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [ ] Player: gestures, controls, speed, sound, quality, subtitles, next episode, resume (compared on a phone and a TV
   in both themes, with public files; the files of the catalogue, calls and a real remote were not tried)
 - [ ] Play with / download with other apps (the lists compared on a phone and a TV in both themes, without any of those
-  apps installed; a remembered choice can only be changed once the settings page is there)
+  apps installed)
 - [ ] Update sheet, messages, notifications
 
 ### Devices

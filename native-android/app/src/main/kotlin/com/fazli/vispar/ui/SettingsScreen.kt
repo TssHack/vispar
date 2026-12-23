@@ -115,6 +115,8 @@ private fun LinkRow(icon: Icons, title: String, address: String, open: (String) 
     { open(address) },
     Modifier.fillMaxWidth().heightIn(min = 52.dp).background(colors.surface2, RoundedCornerShape(14.dp)),
     ringRadius = 14.dp,
+    // A link in the Expo app; "button" would be wrong.
+    role = null,
     label = "$title، ${address.removePrefix("https://")}",
     padding = PaddingValues(horizontal = 12.dp),
     contentAlignment = Alignment.CenterStart,
@@ -247,7 +249,7 @@ private fun SubtitleSample(s: Settings) = Column(verticalArrangement = Arrangeme
     Txt("پیش‌نمایش", Modifier.fillMaxWidth(), size = 12f, color = colors.muted)
     // Mid-grey stands in for the picture, so contrast is judged honestly.
     Box(
-        Modifier.fillMaxWidth().clip(shape).outline(colors.line, shape).padding(1.dp).background(Color(0xFF2A2A33)).height(high.dp)
+        Modifier.fillMaxWidth().clip(shape).background(Color(0xFF1A1A24)).outline(colors.line, shape).padding(1.dp).background(Color(0xFF2A2A33)).height(high.dp)
             .padding(bottom = (12 + (high * s.subtitleLift / 100f).roundToInt()).dp),
         Alignment.BottomCenter,
     ) {
@@ -282,8 +284,9 @@ private fun Data(app: VisparApp) = Section("داده‌ها", Icons.HISTORY) {
     }
 
     fun restore() {
-        val text = paste(context) ?: return toaster.show("دسترسی به کلیپ‌بورد داده نشد", Icons.ALERT)
         scope.launch {
+            // A copied file is read whole here.
+            val text = withContext(Dispatchers.IO) { paste(context) } ?: return@launch toaster.show("دسترسی به کلیپ‌بورد داده نشد", Icons.ALERT)
             val read = when (val result = withContext(Dispatchers.Default) { parseBackup(text) }) {
                 is BackupResult.Read -> result.library
                 is BackupResult.Failed -> return@launch toaster.show(problem(result.problem), Icons.ALERT)
@@ -341,7 +344,7 @@ fun SettingsScreen(app: VisparApp, claim: FocusClaim, outside: Outside) {
     // Apps come and go while this one is in the background.
     var visits by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { visits++ }
-    val installed by produceState(outside.known.keys, visits) { value = withContext(Dispatchers.IO) { outside.installed().keys } }
+    val installed by produceState(outside.known.keys, visits) { if (visits > 0) value = withContext(Dispatchers.IO) { outside.installed().keys } }
 
     val set = { change: (Settings) -> Settings -> app.settings.update(change) }
     val look = @Composable { Appearance(s, set, theme ?: "system", app::setTheme, claim) }
@@ -372,7 +375,8 @@ fun SettingsScreen(app: VisparApp, claim: FocusClaim, outside: Outside) {
     }
     val widest = when (columns.size) { 1 -> 760.dp; 2 -> 1200.dp; else -> window.width.dp }
     val top = 14.dp + if (phone) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() else 0.dp
-    Column(Modifier.fillMaxSize().background(colors.bg).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().background(colors.bg).scrollsPastControls(scroll).verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
             Modifier.widthIn(max = widest).fillMaxWidth().padding(start = window.gutter.dp, end = window.gutter.dp, top = top, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),

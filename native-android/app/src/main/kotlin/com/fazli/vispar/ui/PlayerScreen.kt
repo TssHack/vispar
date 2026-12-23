@@ -906,7 +906,7 @@ private fun Stage(
 
 /** Opens the subtitle whose link is on the clipboard. */
 private suspend fun pasteSubtitle(context: Context, app: VisparApp, subtitles: SubtitleSession) {
-    val text = paste(context) ?: return app.toaster.show("دسترسی به کلیپ‌بورد داده نشد", Icons.ALERT)
+    val text = withContext(Dispatchers.IO) { paste(context) } ?: return app.toaster.show("دسترسی به کلیپ‌بورد داده نشد", Icons.ALERT)
     val link = subtitleLink(text)?.toHttpUrlOrNull() ?: return app.toaster.show("در کلیپ‌بورد لینک زیرنویس پیدا نشد", Icons.ALERT)
     app.toaster.show("در حال بارگذاری زیرنویس…", Icons.SUBTITLES)
     if (subtitles.open(link.toString())) app.toaster.show("زیرنویس اضافه شد", Icons.CHECK) else app.toaster.show("این لینک زیرنویس قابل خواندن نبود", Icons.ALERT)
