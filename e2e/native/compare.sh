@@ -35,6 +35,8 @@ keys() {
 # Taps the first thing that is described like this, wherever it is.
 tap_node() {
   local left top right bottom
+  # Not the one of the page before, when this one cannot be read.
+  adb shell rm -f /sdcard/window.xml
   timeout 20 adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
   read -r left top right bottom <<<"$(timeout 20 adb exec-out cat /sdcard/window.xml | sed 's|>|>\n|g' | grep -m1 -E "$1" | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')" || true
   if [ -n "${bottom:-}" ]; then adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2)); else echo "Not on the screen: $1"; fi
@@ -296,6 +298,25 @@ settings() {
   shot "$1-11-kept"
 }
 
+# The TVs that may be changed cannot run our apps, so a phone says that it is a TV.
+become_tv() {
+  adb shell "
+    setenforce 0
+    cd /data/local/tmp
+    mkdir -p features
+    cp /system/etc/permissions/* features/
+    echo '<permissions><feature name=\"android.software.leanback\" /></permissions>' >features/tv.xml
+    chmod 755 features
+    chmod 644 features/*
+    mount --bind features /system/etc/permissions
+    setprop sys.boot_completed 0
+    stop
+    start"
+  timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+  sleep 20
+  adb shell pm list features | grep leanback
+}
+
 # Lets the device believe server.mjs on this machine. The emulator is one that may be changed; its files are not.
 own_server() {
   local dir hash
@@ -308,10 +329,12 @@ own_server() {
   answers=$dir/answers
   mkdir "$answers"
   send 9.9.0 false
+  # shellcheck disable=SC2024 # The log is ours, only the port is not.
   sudo "$(command -v node)" "$(dirname "$0")/server.mjs" "$dir/key.pem" "$dir/cert.pem" "$answers" >"$shots/server.log" 2>&1 &
   adb root || true
   sleep 5
   timeout 60 adb wait-for-device
+  if [ "${DEVICE:-phone}" = tv ]; then become_tv; fi
   adb push "$dir/ca.pem" "/data/local/tmp/$hash.0" >/dev/null
   # Android 14 keeps its certificates somewhere else, and gives every app its own view of the files.
   adb shell "
@@ -334,7 +357,8 @@ own_server() {
 # What the servers answer: this version on GitHub, and a message. `required`: the owner sends the version too.
 send() {
   local files='[{"name":"Vispar-'$1'.apk","browser_download_url":"https://example.com/phone.apk","url":"https://example.com/phone.apk","size":61236838},{"name":"Vispar-TV-'$1'.apk","browser_download_url":"https://example.com/tv.apk","url":"https://example.com/tv.apk","size":58123456}]'
-  local notes='## تازه‌ها\n- **پلیر** سریع‌تر شد\n- زیرنویس‌های `srt` بهتر خوانده می‌شوند\n\n[همه‌ی تغییرات](https://example.com/)'
+  # shellcheck disable=SC2016 # Markdown.
+  local notes='## تازه‌ها\n- **پلیر** سریع‌تر شد\n- زیرنویس‌های `srt` بهتر خوانده می‌شوند\n- خط سوم\n- خط چهارم\n- خط پنجم\n- خط ششم\n- خط هفتم\n- خط هشتم\n- خط نهم\n- خط دهم\n- خط یازدهم\n- خط دوازدهم\n- خط سیزدهم\n- خط چهاردهم\n- خط پانزدهم\n- خط شانزدهم\n\n[همه‌ی تغییرات](https://example.com/)'
   echo '[{"tag_name":"v'"$1"'","name":"'"$1"'","body":"'"$notes"'","html_url":"https://example.com/","published_at":"2026-12-20T10:00:00Z","assets":'"$files"'}]' >"$answers/releases.json"
   local sent='[]'
   if [ "$2" = true ]; then sent='[{"version":"'$1'","required":true,"notes":"'$notes'","publishedAt":"2026-12-20T10:00:00Z","files":'$files'}]'; fi
@@ -352,7 +376,11 @@ again() {
 news() {
   shot "$1-1-sheet"
   if [ "${DEVICE:-phone}" = tv ]; then
-    keys DOWN CENTER
+    # Past the last button: only the notes can move.
+    keys DOWN DOWN DOWN DOWN
+    sleep 1
+    shot "$1-1-notes"
+    keys CENTER
     sleep 2
     shot "$1-2-notice"
     keys RIGHT UP UP UP UP UP UP DOWN DOWN DOWN DOWN DOWN CENTER
@@ -378,7 +406,8 @@ news() {
   sleep 4
   shot "$1-4-library"
   adb shell cmd statusbar collapse
-  tap_label 'خانه'
+  sleep 2
+  tap 883 910
   sleep 2
   tap_label 'بستن پیام'
   sleep 2

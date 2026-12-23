@@ -66,6 +66,9 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [ ] TalkBack labels, 44 dp targets, reduced motion
 
 ## Allowed differences
+- The date of a new version is a Persian one, as on the web. The Expo app shows a Gregorian date in Persian words on
+  Android.
+- On a TV "down" from the last button of the update sheet moves its notes, and "up" from the first one moves them back.
 - The IMDb score on the slider and the title pages of a TV stays on one line. The Expo app breaks it in two there,
   or leaves the room for it.
 - On the title pages of a TV, "down" goes to the next control however much text lies between. The Expo app first

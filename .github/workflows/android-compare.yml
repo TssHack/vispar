@@ -68,7 +68,8 @@ jobs:
           image="system-images;android-33;default;x86_64"
           device=pixel_6
           if [[ "$DEVICE" == tv ]]; then
-            image=$(sdkmanager --list | awk '/system-images;android-3[1-6];android-tv;x86_64 / {print $1}' | sort -V | tail -1)
+            # That part changes the device, which this image does not allow.
+            [[ "$PART" == news ]] || image=$(sdkmanager --list | awk '/system-images;android-3[1-6];android-tv;x86_64 / {print $1}' | sort -V | tail -1)
             device=tv_1080p
           fi
           sdkmanager --install emulator "$image" >/dev/null
