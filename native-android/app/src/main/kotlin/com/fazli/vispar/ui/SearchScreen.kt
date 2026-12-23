@@ -106,7 +106,9 @@ fun SearchScreen(app: VisparApp, claim: FocusClaim, asked: String?, onAsked: () 
     // By key, or the answer to other words would be there for a moment.
     val answer by key(searched) { remember { if (asked) app.searches.of(SearchText(searched)) else NotAsked }.collectAsStateWithLifecycle() }
     // A slow answer to words that are no longer there would only hold up the next one.
-    DisposableEffect(searched) { onDispose { app.searches.drop(SearchText(searched)) } }
+    // Held apart: once this runs, `searched` is already the next one.
+    val words = SearchText(searched)
+    DisposableEffect(words) { onDispose { app.searches.drop(words) } }
     val found = (answer as? Load.Done)?.value
     LaunchedEffect(query, found) { app.rememberSoon(query.takeIf { typed.length >= MIN_SEARCH && !found.isNullOrEmpty() }) }
     val all = found.orEmpty()
