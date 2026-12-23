@@ -53,13 +53,13 @@ private enum class Shelf { LIST, CONTINUE, HISTORY }
 
 /** Asks with the dialog of Android itself. */
 @Composable
-private fun rememberConfirm(): (title: String, message: String, onYes: () -> Unit) -> Unit {
+fun rememberConfirm(): (title: String, message: String, yes: String, onYes: () -> Unit) -> Unit {
     val context = LocalContext.current
     val style = if (colors.dark) R.style.Question else R.style.QuestionLight
-    return { title, message, onYes ->
+    return { title, message, yes, onYes ->
         AlertDialog.Builder(context, style).setTitle(title).setMessage(message).setCancelable(false)
             .setNegativeButton("انصراف", null)
-            .setPositiveButton("پاک کن") { _, _ -> onYes() }
+            .setPositiveButton(yes) { _, _ -> onYes() }
             .show()
     }
 }
@@ -111,13 +111,13 @@ fun LibraryScreen(app: VisparApp, claim: FocusClaim, links: Links) {
                         Chip("تاریخچه", { choose(Shelf.HISTORY) }, shelf == Shelf.HISTORY, Role.Tab, Modifier.claims(claim, place(Shelf.HISTORY)))
                         Spacer(Modifier.weight(1f))
                         if (shelf == Shelf.LIST && library.favorites.isNotEmpty()) {
-                            Button({ ask("پاک کردن لیست من", "همه‌ی موارد لیست حذف می‌شوند.") {
+                            Button({ ask("پاک کردن لیست من", "همه‌ی موارد لیست حذف می‌شوند.", "پاک کن") {
                                 claim.handTo(place(Shelf.LIST))
                                 app.library.update { it.copy(favorites = emptyList()) }
                             } }, text = "پاک کردن لیست", icon = Icons.TRASH, look = ButtonLook.GHOST)
                         }
                         if (shelf == Shelf.HISTORY && history.isNotEmpty()) {
-                            Button({ ask("پاک کردن تاریخچه", "تاریخچه و ادامه‌ی تماشا پاک می‌شوند.") {
+                            Button({ ask("پاک کردن تاریخچه", "تاریخچه و ادامه‌ی تماشا پاک می‌شوند.", "پاک کن") {
                                 claim.handTo(place(Shelf.HISTORY))
                                 app.library.update { it.copy(progress = emptyMap()) }
                             } }, text = "پاک کردن تاریخچه", icon = Icons.TRASH, look = ButtonLook.GHOST)

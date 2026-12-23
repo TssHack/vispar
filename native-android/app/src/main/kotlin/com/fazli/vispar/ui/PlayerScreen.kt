@@ -1,6 +1,5 @@
 package com.fazli.vispar.ui
 
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.os.SystemClock
@@ -59,6 +58,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.fazli.vispar.VisparApp
 import com.fazli.vispar.copy
+import com.fazli.vispar.paste
 import com.fazli.vispar.core.AudioChoice
 import com.fazli.vispar.core.AudioTrack
 import com.fazli.vispar.core.BackStep
@@ -841,7 +841,7 @@ private fun Stage(
                         },
                         paste = {
                             menu = null
-                            scope.launch { if (subtitles != null) paste(context, app, subtitles) }
+                            scope.launch { if (subtitles != null) pasteSubtitle(context, app, subtitles) }
                         },
                         shift = { subtitles?.shift(it) },
                         lift = { lift -> app.settings.update { it.copy(subtitleLift = lift) } },
@@ -904,13 +904,9 @@ private fun Stage(
     }
 }
 
-/** Reads the link from the clipboard, which the app may do only while it is in front. */
-private suspend fun paste(context: Context, app: VisparApp, subtitles: SubtitleSession) {
-    val text = try {
-        context.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-    } catch (_: SecurityException) {
-        return app.toaster.show("دسترسی به کلیپ‌بورد داده نشد", Icons.ALERT)
-    }
+/** Opens the subtitle whose link is on the clipboard. */
+private suspend fun pasteSubtitle(context: Context, app: VisparApp, subtitles: SubtitleSession) {
+    val text = paste(context) ?: return app.toaster.show("دسترسی به کلیپ‌بورد داده نشد", Icons.ALERT)
     val link = subtitleLink(text)?.toHttpUrlOrNull() ?: return app.toaster.show("در کلیپ‌بورد لینک زیرنویس پیدا نشد", Icons.ALERT)
     app.toaster.show("در حال بارگذاری زیرنویس…", Icons.SUBTITLES)
     if (subtitles.open(link.toString())) app.toaster.show("زیرنویس اضافه شد", Icons.CHECK) else app.toaster.show("این لینک زیرنویس قابل خواندن نبود", Icons.ALERT)

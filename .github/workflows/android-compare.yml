@@ -13,7 +13,7 @@ on:
       part:
         description: Only this part
         type: choice
-        options: [all, lists, titles, search, player, watch, apps]
+        options: [all, lists, titles, search, player, watch, apps, settings]
         default: all
   pull_request:
     paths: ['.github/workflows/android-compare.yml', 'e2e/native/**']
@@ -31,7 +31,7 @@ jobs:
         device: [phone, tv]
         # Apart, because the emulator of a TV rarely lasts for both.
         theme: [dark, light]
-        part: ${{ fromJSON((!inputs.part || inputs.part == 'all') && '["lists","titles","search","player","watch","apps"]' || format('["{0}"]', inputs.part)) }}
+        part: ${{ fromJSON((!inputs.part || inputs.part == 'all') && '["lists","titles","search","player","watch","apps","settings"]' || format('["{0}"]', inputs.part)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

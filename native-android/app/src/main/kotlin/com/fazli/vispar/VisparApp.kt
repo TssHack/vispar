@@ -46,12 +46,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import okhttp3.OkHttpClient
 
 private const val PUBLIC_API = "https://cdnd.ehsanjs.ir/api"
+private const val THEME = "vispar.theme"
 
 /** What lives as long as the app: the store, the lists, and the connection. */
 class VisparApp : Application(), SingletonImageLoader.Factory {
@@ -138,8 +143,23 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
         })
     }
 
+    private val writingTheme = Mutex()
+    private val themeState = MutableStateFlow<String?>(null)
+
+    /** system, dark or light; null until it was read. */
+    val theme = themeState.asStateFlow()
+
     /** The theme is stored as a plain word, not as JSON, and apart from the settings. */
-    suspend fun themePreference(): String = runCatching { storage.get("vispar.theme") }.getOrNull()?.takeIf { it == "dark" || it == "light" } ?: "system"
+    suspend fun loadTheme() {
+        val saved = runCatching { storage.get(THEME) }.getOrNull()?.takeIf { it == "dark" || it == "light" } ?: "system"
+        themeState.compareAndSet(null, saved)
+    }
+
+    fun setTheme(theme: String) {
+        themeState.value = theme
+        // One after the other, each with the newest choice, so that quick taps cannot end on an older one.
+        scope.launch { writingTheme.withLock { runCatching { storage.set(THEME, themeState.value ?: theme) } } }
+    }
 
     /** The app may be ended at any time once it is out of sight. */
     fun saveNow() {

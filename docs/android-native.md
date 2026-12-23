@@ -52,7 +52,8 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [ ] Search with recent searches (written)
 - [ ] Library: list and history (written)
 - [ ] Film page and series page with seasons and episodes (compared on a phone and a TV in both themes)
-- [ ] Settings: every switch and section
+- [ ] Settings: every switch and section (written, without the notifications and without looking for updates: they come
+  with their own parts)
 - [ ] Player: gestures, controls, speed, sound, quality, subtitles, next episode, resume (compared on a phone and a TV
   in both themes, with public files; the files of the catalogue, calls and a real remote were not tried)
 - [ ] Play with / download with other apps (the lists compared on a phone and a TV in both themes, without any of those
