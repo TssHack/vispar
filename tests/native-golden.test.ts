@@ -55,7 +55,8 @@ import { migrateSettings } from '@/settings/store';
 import { isAppPage, noticesFor, offerUpdate, parseFeed, type Notice, type ServerRelease } from '@/notices/feed';
 import { diffEpisodes, pickSeries } from '@/notifications/episodes';
 import { cleanNotes } from '@/update/notes';
-import { autoOpenKeyForBootUpdate } from '@/update/boot';
+import { isCutOff, shouldProbe, statusFor } from '@/net/connectivity-rules';
+import { autoOpenKeyForBootUpdate, getBootSteps, isBootWaitingForUpdate, shouldTriggerBootUpdateCheck } from '@/update/boot';
 import { compareVersions, findUpdate, hasOwnFile, parseVersion, pickAsset } from '@/update/version';
 
 import { buildMkv, el, s, u, type Line } from './helpers/mkv';
@@ -449,6 +450,29 @@ describe('answers the Kotlin app must give too', () => {
       ...cases('pickSeries', picked, [[[], {}], [many, {}], [many, { 1: 50, 8: 40, 3: 30, 6: 20, 11: 10 }], [many.slice(0, 5), { 5: 9 }], [[[1, 5], [2, 5], [3, 5], [4, 5], [5, 5], [6, 5]], { 5: 1 }]]),
       ...cases('isAppPage', isAppPage, ['', '/', '/movie/1', '//a', '/\\a', 'https://a', 'movie'].map((u): [string] => [u])),
       ...cases('cleanNotes', cleanNotes, ['', '# Title\r\n\r\n## Sub\n- one\n  * two\n**bold** and `code` [link](https://a.test/x) end\n', '##\n\nx', '- - a', '**a\nb** *c*', '\u00a0- x\u00a0', '####### seven', 'a # b\n-c', '[a](b) [c] (d)', '**x****y**'].map((n): [string] => [n])),
+    ]);
+  });
+
+  it('the connection and the start', () => {
+    const nets = ['checking', 'online', 'offline', 'server'] as const;
+    const phases = ['internet', 'server', 'done'] as const;
+    const checks = ['idle', 'checking', 'upToDate', 'available', 'error'] as const;
+    const on = [true, false];
+    // The names of Kotlin.
+    const up = (s: string) => s.replace(/([A-Z])/g, '_$1').toUpperCase();
+    const now = 1_000_000;
+    const rule = (fn: string, args: unknown[], out: unknown) => ({ fn, args: args.map((a) => (typeof a === 'string' && a ? up(a) : a)), out });
+    golden('start', [
+      ...on.flatMap((i) => (['up', 'down', 'silent'] as const).map((s) => rule('statusFor', [i, s], up(statusFor(i, s))))),
+      ...on.flatMap((b) => nets.map((n) => rule('isCutOff', [b, n], isCutOff(b, n)))),
+      ...nets.flatMap((n) => [0, now - 10_000, now - 9_999].map((last) => rule('shouldProbe', [n, now, last], shouldProbe(n, now, last)))),
+      ...nets.flatMap((net) => phases.flatMap((phase) => checks.flatMap((c) => on.flatMap((checked) => [now - 60_000, now - 59_999].map((last) =>
+        rule('looksForUpdate', [net, phase, checked, c, last, now], shouldTriggerBootUpdateCheck({ net, phase, supported: true, otaSupported: false, checkedThisBoot: checked, updateStatus: c, lastAttemptAt: last, now })),
+      ))))),
+      ...nets.flatMap((net) => checks.flatMap((c) => on.map((w) => rule('waitsForUpdate', [net, c, w], isBootWaitingForUpdate({ net, showUpdateStep: true, updateStatus: c, waitTimedOut: w }))))),
+      ...phases.flatMap((phase) => nets.flatMap((net) => checks.flatMap((c) => ['', '۲٫۸'].map((v) => rule('startSteps', [phase, net, c, v],
+        getBootSteps({ phase, net, showUpdateStep: true, updateStatus: c, updateVersionLabel: v }).map((s) => ({ label: s.label, state: up(s.state), highlight: !!s.highlight })),
+      ))))),
     ]);
   });
 
