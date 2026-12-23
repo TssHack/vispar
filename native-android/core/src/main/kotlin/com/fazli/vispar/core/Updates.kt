@@ -82,7 +82,7 @@ private fun isHttps(url: String): Boolean {
 private val TIME = Regex("([0-9]{4})-([0-9]{2})-([0-9]{2})(?:T([0-9]{2}):([0-9]{2})(?::([0-9]{2})(?:\\.([0-9]{1,9}))?)?(?:Z|([+-])([0-9]{2}):([0-9]{2})))?")
 
 /** A date of the server in milliseconds. `java.time` is missing on Android 7. */
-internal fun parseTime(text: String): Long? {
+fun parseTime(text: String): Long? {
     val g = TIME.matchEntire(text)?.groupValues ?: return null
     fun n(i: Int) = g[i].toLongOrNull() ?: 0
     val (year, month, day) = Triple(n(1), n(2), n(3))
@@ -159,6 +159,18 @@ fun offerUpdate(github: List<Release>, server: List<SentRelease>, version: Strin
     findUpdate(sent.filter { it.required }.map { it.release }, version)?.let { return SentRelease(findUpdate(all, version) ?: it, true) }
     val own = all.map { parseVersion(it.tagName) }.toSet()
     return findUpdate(all + github.filter { parseVersion(it.tagName) !in own }, version)?.let { SentRelease(it, false) }
+}
+
+/**
+ * Whether the update should come to the front by itself: once for each version, and never again after it was put
+ * off or skipped. Without the server an update may be the way back to it, so it is shown even if it was skipped.
+ * The answer is a mark to remember, which `last` hands back.
+ */
+fun updateToShow(offer: SentRelease?, skipped: String?, dismissed: String?, last: String?, serverDown: Boolean): String? {
+    val tag = offer?.release?.tagName ?: return null
+    if (offer.required) return "$tag:required".takeIf { it != last }
+    if (dismissed == tag || !serverDown && skipped == tag) return null
+    return (if (serverDown) "$tag:server" else "$tag:online").takeIf { it != last && last != "$tag:server" }
 }
 
 /** Android and JavaScript do not agree on what a space is. */

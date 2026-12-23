@@ -295,6 +295,15 @@ class GoldenTest {
         "parseFeed" to { a -> out(parseFeed(a[0])) },
         "noticesFor" to { a -> out(noticesFor(a.of(0), a.on(1), a.text(2), a[3].jsonPrimitive.long).map { it.id }) },
         "offerUpdate" to { a -> out(offerUpdate(a.of(0), a.of(1), a.text(2), a.on(3))) },
+        "updateToShow" to { a ->
+            val release = a.textOrNull(0)?.let { Release(it, it, "", "", "", prerelease = false, draft = false, emptyList()) }
+            out(updateToShow(release?.let { SentRelease(it, a.on(1)) }, a.textOrNull(2), a.textOrNull(3), a.textOrNull(4), a.on(5)))
+        },
+        "diffEpisodes" to { a ->
+            val (fresh, next) = diffEpisodes(a.of(0), a.of<List<List<Long>>>(1).associate { (id, count) -> id to count.toInt() })
+            JsonObject(mapOf("fresh" to out(fresh), "next" to out(next)))
+        },
+        "pickSeries" to { a -> out(pickSeries(a.of<List<List<Long>>>(0).associate { (id, time) -> id to time }, a.of(1))) },
         "isAppPage" to { a -> out(isAppPage(a.text(0))) },
         "cleanNotes" to { a -> out(cleanNotes(a.text(0))) },
     )

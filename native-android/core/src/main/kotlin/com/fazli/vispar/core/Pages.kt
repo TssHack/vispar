@@ -81,7 +81,18 @@ data class Pages(val stack: List<Page> = listOf(Page.Tabs(0)), private val count
             "series" -> ContentType.SERIE
             else -> null
         }
+        // The list of all series has the name of the pages of one.
+        if (type == ContentType.SERIE && path.size == 1) return show(Tab.SERIES, query("genre")?.takeIf { it.isNotEmpty() })
         if (type != null) return path.getOrNull(1)?.toLongOrNull()?.takeIf { it > 0 }?.let { open(type, it) }
+        val tab = when (path.firstOrNull()) {
+            "" -> Tab.HOME
+            "movies" -> Tab.MOVIES
+            "search" -> Tab.SEARCH
+            "library" -> Tab.LIBRARY
+            "settings" -> Tab.SETTINGS
+            else -> null
+        }
+        if (tab != null) return show(tab, query("genre")?.takeIf { it.isNotEmpty() && tab == Tab.MOVIES })
         if (path.firstOrNull() != "player") return null
         val url = query("url")?.takeIf { WEB.containsMatchIn(it) }
         // Without a title there is only the file.
@@ -92,8 +103,10 @@ data class Pages(val stack: List<Page> = listOf(Page.Tabs(0)), private val count
     }
 
     /** The list of one genre: films from a film, series from a series. */
-    fun genre(type: ContentType, genre: String): Pages {
-        val tab = if (type == ContentType.SERIE) Tab.SERIES else Tab.MOVIES
+    fun genre(type: ContentType, genre: String): Pages = show(if (type == ContentType.SERIE) Tab.SERIES else Tab.MOVIES, genre)
+
+    /** On the tabs that are open, or else on new ones. */
+    private fun show(tab: Tab, genre: String?): Pages {
         val now = top
         return if (now is Page.Tabs) change(now.id) { it.copy(tab = tab, genre = genre) } else push { Page.Tabs(it, tab, genre) }
     }

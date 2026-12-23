@@ -53,7 +53,9 @@ import { cleanQuery, compactText, fallbackPlans, matchCached, normalizeWords, ra
 import { splitCompound } from '@/search/split';
 import { migrateSettings } from '@/settings/store';
 import { isAppPage, noticesFor, offerUpdate, parseFeed, type Notice, type ServerRelease } from '@/notices/feed';
+import { diffEpisodes, pickSeries } from '@/notifications/episodes';
 import { cleanNotes } from '@/update/notes';
+import { autoOpenKeyForBootUpdate } from '@/update/boot';
 import { compareVersions, findUpdate, hasOwnFile, parseVersion, pickAsset } from '@/update/version';
 
 import { buildMkv, el, s, u, type Line } from './helpers/mkv';
@@ -424,6 +426,14 @@ describe('answers the Kotlin app must give too', () => {
     };
     const offers = servers.flatMap((sv) => [github, []].flatMap((gh) => ['2.7.1', '2.8.0'].flatMap((v) => [false, true].map((isTv) => ({ fn: 'offerUpdate', args: [gh.map(plain), sv.map(sent), v, isTv], out: offered(gh, sv, v, isTv) })))));
     const parsed = parseFeed(feed);
+    // The Kotlin app has the times and counts by number as lists of pairs here.
+    const shown = (tag: string | null, required: boolean, skipped: string | null, dismissed: string | null, last: string | null, serverDown: boolean) =>
+      autoOpenKeyForBootUpdate({ status: tag ? 'available' : 'upToDate', releaseTag: tag, skippedTag: skipped, minShown: true, serverDown, dismissedTag: dismissed, lastAutoOpenedKey: last, required });
+    const on = [true, false];
+    const [t, old] = ['v2.8.0', 'v2.7.0'];
+    const counted = (before: Record<string, number>, now: [number, number][]) => diffEpisodes(before, Object.fromEntries(now));
+    const picked = (activity: [number, number][], checked: Record<string, number>) => pickSeries(new Map(activity), checked);
+    const many = Array.from({ length: 12 }, (_, i): [number, number] => [i + 1, (i * 7) % 12]);
     golden('updates', [
       ...cases('parseVersion', parseVersion, versions.map((v): [string | null] => [v])),
       ...cases('compareVersions', (a: string | null, b: string | null) => Math.sign(compareVersions(a, b)), versions.flatMap((a) => versions.map((b): [string | null, string | null] => [a, b]))),
@@ -434,6 +444,9 @@ describe('answers the Kotlin app must give too', () => {
       ...[null, [], 'x', {}, { notices: 'x', releases: {} }].map((j) => ({ fn: 'parseFeed', args: [j], out: parseFeed(j) })),
       ...cases('noticesFor', (list: Notice[], isTv: boolean, version: string, now: number) => noticesFor(list, { platform: isTv ? 'tv' : 'android', version, now }).map((n) => n.id), [false, true].flatMap((t) => ['2.7.1', '2.8.0'].flatMap((v) => [at - 1, at, at + 50, at + 100, at + 300].map((now): [Notice[], boolean, string, number] => [notices, t, v, now])))),
       ...offers,
+      ...cases('updateToShow', shown, [null, t].flatMap((tag) => on.flatMap((r) => [null, t, old].flatMap((s) => [null, t, old].flatMap((d) => [null, `${t}:online`, `${t}:server`, `${t}:required`, `${old}:online`].flatMap((l) => on.map((down): [string | null, boolean, string | null, string | null, string | null, boolean] => [tag, r, s, d, l, down]))))))),
+      ...cases('diffEpisodes', counted, [[{}, [[5, 3]]], [{ 5: 3 }, [[5, 3]]], [{ 5: 3 }, [[5, 4], [2, 9]]], [{ 5: 3, 2: 1 }, [[5, 2], [2, 4], [11, 0]]], [{ 5: 3 }, []], [{ 5: 0, 10: 1 }, [[10, 2], [5, 1]]]]),
+      ...cases('pickSeries', picked, [[[], {}], [many, {}], [many, { 1: 50, 8: 40, 3: 30, 6: 20, 11: 10 }], [many.slice(0, 5), { 5: 9 }], [[[1, 5], [2, 5], [3, 5], [4, 5], [5, 5], [6, 5]], { 5: 1 }]]),
       ...cases('isAppPage', isAppPage, ['', '/', '/movie/1', '//a', '/\\a', 'https://a', 'movie'].map((u): [string] => [u])),
       ...cases('cleanNotes', cleanNotes, ['', '# Title\r\n\r\n## Sub\n- one\n  * two\n**bold** and `code` [link](https://a.test/x) end\n', '##\n\nx', '- - a', '**a\nb** *c*', '\u00a0- x\u00a0', '####### seven', 'a # b\n-c', '[a](b) [c] (d)', '**x****y**'].map((n): [string] => [n])),
     ]);
