@@ -64,6 +64,15 @@ class FocusClaim {
     }
 }
 
+/** On a TV, gives the remote to what has just appeared, and again whenever `on` becomes true. */
+@Composable
+fun Modifier.takesFocus(on: Boolean = true): Modifier {
+    if (!window.isTv) return this
+    val ask = remember { FocusRequester() }
+    LaunchedEffect(on) { if (on) runCatching { ask.requestFocus() } }
+    return focusRequester(ask)
+}
+
 /** Makes a control, or a group of them, one of the places of a claim. */
 @Composable
 fun Modifier.claims(claim: FocusClaim, place: Any): Modifier {

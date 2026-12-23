@@ -98,6 +98,7 @@ fun Txt(
     align: TextAlign = TextAlign.Right,
     /** Bold words in front, in the colour of titles. */
     lead: String = "",
+    direction: TextDirection = TextDirection.Content,
 ) {
     val lineHeight = (size * line).roundToInt().sp
     val lines = remember { intArrayOf(0) }
@@ -108,6 +109,7 @@ fun Txt(
         layout(placed.width, height) { placed.place(0, -(placed.height - height + 1) / 2) }
     }
     val style = letters(size, weight, color, align).copy(
+        textDirection = direction,
         lineHeight = lineHeight,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
     )
@@ -350,9 +352,9 @@ fun EmptyState(title: String, body: String? = null, content: (@Composable () -> 
 
 /** Something is on its way: the wheel of Android itself, as in the Expo app. */
 @Composable
-fun Wheel(color: Color, modifier: Modifier = Modifier) = AndroidView(
-    factory = { ProgressBar(it, null, android.R.attr.progressBarStyle).apply { isIndeterminate = true } },
-    modifier = modifier.size(20.dp),
+fun Wheel(color: Color, modifier: Modifier = Modifier, large: Boolean = false) = AndroidView(
+    factory = { ProgressBar(it, null, if (large) android.R.attr.progressBarStyleLarge else android.R.attr.progressBarStyle).apply { isIndeterminate = true } },
+    modifier = modifier.size(if (large) 36.dp else 20.dp),
     update = { it.indeterminateTintList = ColorStateList.valueOf(color.toArgb()) },
 )
 

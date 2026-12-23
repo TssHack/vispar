@@ -23,6 +23,8 @@ android {
         targetSdk = 36
         versionCode = expoAndroid["versionCode"] as Int
         versionName = expo["version"] as String
+        // The decoder brings its code for each of them. x86_64 is for the emulators of the tests.
+        ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         // The same two values as the Expo build, from the secrets of the workflow. Without them the public server is asked.
         buildConfigField("String", "API_BASE", "\"${System.getenv("EXPO_PUBLIC_API_BASE").orEmpty()}\"")
         buildConfigField("String", "API_KEY", "\"${System.getenv("EXPO_PUBLIC_API_KEY").orEmpty()}\"")
@@ -42,7 +44,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // The released APKs carry this key too.
             signingConfig = signingConfigs.getByName("debug")
         }
@@ -56,6 +58,11 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    packaging {
+        // Compressed, as in the released APKs: the decoder is most of the size.
+        jniLibs.useLegacyPackaging = true
     }
 
     lint {
@@ -108,4 +115,6 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.coil.compose)
     implementation(libs.coil.okhttp)
+    // Plays the films. The Expo app uses the same version.
+    implementation(libs.libvlc)
 }

@@ -18,18 +18,25 @@ import com.fazli.vispar.core.Season
 import com.fazli.vispar.core.SearchText
 import com.fazli.vispar.core.TitleKey
 import com.fazli.vispar.core.Settings
+import com.fazli.vispar.core.Source
 import com.fazli.vispar.core.StoreJson
 import com.fazli.vispar.core.Stored
 import com.fazli.vispar.core.endpointsFor
 import com.fazli.vispar.core.addRecent
 import com.fazli.vispar.core.find
 import com.fazli.vispar.core.lookUp
+import com.fazli.vispar.core.pickSource
+import com.fazli.vispar.core.progressKey
+import com.fazli.vispar.core.readPlaybackChoices
 import com.fazli.vispar.core.readRecent
 import com.fazli.vispar.core.searchCatalog
+import com.fazli.vispar.core.writePlaybackChoices
 import com.fazli.vispar.core.writeRecent
 import com.fazli.vispar.core.readLibrary
 import com.fazli.vispar.core.readSettings
+import com.fazli.vispar.core.readSubtitleChoices
 import com.fazli.vispar.core.writeSettings
+import com.fazli.vispar.core.writeSubtitleChoices
 import com.fazli.vispar.data.Answers
 import com.fazli.vispar.data.Catalogue
 import com.fazli.vispar.data.PagedList
@@ -49,11 +56,21 @@ private const val PUBLIC_API = "https://cdnd.ehsanjs.ir/api"
 /** What lives as long as the app: the store, the lists, and the connection. */
 class VisparApp : Application(), SingletonImageLoader.Factory {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val http by lazy { OkHttpClient() }
+    val http by lazy { OkHttpClient() }
     private val storage by lazy { RkStorage(this) }
 
     val settings by lazy { Stored("vispar.prefs", Settings(), storage, scope, ::readSettings, ::writeSettings) }
     val library by lazy { Stored("vispar.library", Library(), storage, scope, ::readLibrary, ::writeLibrary) }
+
+    /** The sound, speed and quality chosen for a title. */
+    val playback by lazy { Stored("vispar.playback", emptyMap(), storage, scope, ::readPlaybackChoices) { all, _ -> writePlaybackChoices(all) } }
+
+    /** The subtitle chosen for a film or an episode. */
+    val subtitles by lazy { Stored("vispar.subtitles", emptyMap(), storage, scope, ::readSubtitleChoices) { all, _ -> writeSubtitleChoices(all) } }
+
+    /** The usual file of a title: like the one picked by hand for it, or else the quality of the settings. */
+    fun fileFor(type: ContentType, id: Long, sources: List<Source>): Source? =
+        pickSource(sources, settings.value.value.defaultQuality, playback.value.value[progressKey(type, id)]?.quality)
 
     /** What was searched for lately. */
     val recent by lazy { Stored("vispar.recent", emptyList(), storage, scope, ::readRecent) { list, _ -> writeRecent(list) } }
@@ -130,6 +147,8 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
             settings.flush()
             library.flush()
             recent.flush()
+            playback.flush()
+            subtitles.flush()
         }
     }
 

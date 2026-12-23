@@ -13,6 +13,7 @@ class PagesTest {
         when (it) {
             is Page.Tabs -> it.tab.name
             is Page.Title -> "${it.kind.key}${it.title}"
+            is Page.Player -> "play${it.title}/${it.episode}"
         }
     }
 
@@ -37,6 +38,20 @@ class PagesTest {
         val once = start.open(ContentType.MOVIE, 5)
         assertSame(once, once.open(ContentType.MOVIE, 5))
         assertEquals(3, once.open(ContentType.SERIE, 5).stack.size)
+    }
+
+    @Test
+    fun `the next episode takes the place of the one before, and back leads to the series`() {
+        val what = PlayContext(ContentType.SERIE, 5, "Dark", 0, 1)
+        val first = start.open(ContentType.SERIE, 5).play(what, Source(7, "720p", "mkv", "https://a.test/2.mkv"))
+        assertEquals("https://a.test/2.mkv", (first.top as Page.Player).url)
+        val next = first.play(what.copy(episode = 2), episodeId = 9)
+        assertEquals(listOf("HOME", "serie5", "play5/2"), next.shape())
+        assertEquals(first.top.id, next.top.id)
+        assertEquals(null, (next.top as Page.Player).url)
+        assertEquals(listOf("HOME", "serie5"), next.back().shape())
+        // Android may end the app behind the player.
+        assertEquals(next, StoreJson.decodeFromString(Pages.serializer(), StoreJson.encodeToString(Pages.serializer(), next)))
     }
 
     @Test

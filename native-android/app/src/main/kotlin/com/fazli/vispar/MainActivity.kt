@@ -14,7 +14,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +44,8 @@ class MainActivity : ComponentActivity() {
             app.settings.load()
             app.library.load()
             app.recent.load()
+            app.playback.load()
+            app.subtitles.load()
             theme = app.themePreference()
             app.movies.start()
             app.series.start()
@@ -62,7 +63,8 @@ class MainActivity : ComponentActivity() {
         val still = deviceStill()
         VisparTheme(known, settings, layout, still) {
             val dark = colors.dark
-            SideEffect {
+            // Once for each theme: the player has its own say about the bars while it is open.
+            LaunchedEffect(dark) {
                 val style = if (dark) SystemBarStyle.dark(AndroidColor.TRANSPARENT) else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 // The thin veil Android puts behind the three buttons, as in the Expo app.

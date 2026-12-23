@@ -25,6 +25,22 @@ sealed interface Page {
     data class Title(override val id: Int, val kind: ContentType, val title: Long, val name: String = "") : Page {
         val key get() = TitleKey(kind, title, name)
     }
+
+    /** The player. Without an `url` the usual file is taken once they are known. `episodeId`: finds the episode after the catalogue has moved it. */
+    @Serializable
+    data class Player(
+        override val id: Int,
+        val kind: ContentType,
+        val title: Long,
+        val name: String = "",
+        val season: Int? = null,
+        val episode: Int? = null,
+        val episodeId: Long? = null,
+        val url: String? = null,
+        val quality: String = "",
+    ) : Page {
+        val key get() = TitleKey(kind, title, name)
+    }
 }
 
 /** The pages on top of each other. The tabs lie at the bottom, and once more on top when a genre is opened from a title. */
@@ -47,6 +63,13 @@ data class Pages(val stack: List<Page> = listOf(Page.Tabs(0)), private val count
         val now = top
         // A second tap while the page is on its way.
         return if (now is Page.Title && now.kind == type && now.title == title) this else push { Page.Title(it, type, title, name) }
+    }
+
+    /** Plays a title. An open player goes on with the other one on the same page, so "back" leads to where it was opened. */
+    fun play(what: PlayContext, file: Source? = null, episodeId: Long? = null): Pages {
+        fun page(id: Int) = Page.Player(id, what.type, what.id, what.title, what.season, what.episode, episodeId, file?.url, file?.quality.orEmpty())
+        val now = top
+        return if (now is Page.Player) copy(stack = stack.dropLast(1) + page(now.id)) else push(::page)
     }
 
     /** The list of one genre: films from a film, series from a series. */

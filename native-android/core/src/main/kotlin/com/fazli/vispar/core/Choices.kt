@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToJsonElement
 
 /** Enough to find the same sound again in another file. */
 @Serializable
@@ -83,6 +84,10 @@ data class SubtitleChoice(val url: String? = null, val language: String? = null,
 
 private const val MAX_SUBTITLES = 500
 private const val MAX_OFFSET_MS = 30_000.0
+
+fun writePlaybackChoices(all: Map<String, PlaybackChoice>): JsonElement = StoreJson.encodeToJsonElement(all)
+
+fun writeSubtitleChoices(all: Map<String, SubtitleChoice>): JsonElement = StoreJson.encodeToJsonElement(all)
 
 fun readSubtitleChoices(json: JsonElement?): Map<String, SubtitleChoice> = (json as? JsonObject).orEmpty().mapNotNull { (key, value) ->
     val o = value as? JsonObject ?: return@mapNotNull null
