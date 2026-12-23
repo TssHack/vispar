@@ -24,9 +24,17 @@ private const val PIECE = 400_000
 class RkStorage(private val context: Context) : KeyValueStore {
     /** Android's own answer to a damaged file is to delete it. Nothing here may delete the library. */
     private val keepDamagedFile = DatabaseErrorHandler { }
+    private val file = context.getDatabasePath(FILE)
+    private val fresh = File("$file.new")
     private var helper = open()
 
-    private fun open() = object : SQLiteOpenHelper(context.applicationContext, FILE, null, 1, keepDamagedFile) {
+    private fun open(): SQLiteOpenHelper {
+        // The repair was cut off just before its last step.
+        if (!file.exists() && fresh.exists()) fresh.renameTo(file)
+        return open(FILE)
+    }
+
+    private fun open(name: String) = object : SQLiteOpenHelper(context.applicationContext, name, null, 1, keepDamagedFile) {
         override fun onCreate(db: SQLiteDatabase) = db.execSQL("CREATE TABLE $TABLE (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
         override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
@@ -44,6 +52,7 @@ class RkStorage(private val context: Context) : KeyValueStore {
         }
     }
 
+    /** What can be read is in a file of its own before the damaged one is touched. If any of it fails, that one stays, and this throws. */
     private fun startOver() {
         val rest = LinkedHashMap<String, String>()
         runCatching {
@@ -51,15 +60,33 @@ class RkStorage(private val context: Context) : KeyValueStore {
             for (key in keys) runCatching { read(helper, key)?.let { rest[key] = it } }
         }
         helper.close()
-        val file = context.getDatabasePath(FILE)
-        for (end in listOf("", "-journal", "-wal", "-shm")) {
-            val part = File("$file$end")
-            // The first damaged file is the one with the most in it.
-            val aside = File("$file.damaged$end")
-            if (part.exists() && (aside.exists() || !part.renameTo(aside))) part.delete()
+        try {
+            SQLiteDatabase.deleteDatabase(fresh)
+            val to = open(fresh.name)
+            try {
+                val db = to.writableDatabase
+                db.beginTransaction()
+                try {
+                    rest.forEach { (key, value) -> write(to, key, value) }
+                    db.setTransactionSuccessful()
+                } finally {
+                    db.endTransaction()
+                }
+            } finally {
+                to.close()
+            }
+            // The file itself last: a journal without its file is harmless, but not one beside a new file.
+            for (end in listOf("-journal", "-wal", "-shm", "")) {
+                val part = File("$file$end")
+                if (!part.exists()) continue
+                // The first damaged file is the one with the most in it.
+                val aside = File("$file.damaged$end")
+                check(if (aside.exists()) part.delete() else part.renameTo(aside)) { "$part cannot be put aside" }
+            }
+            check(fresh.renameTo(file)) { "the new store cannot be put in place" }
+        } finally {
+            helper = open()
         }
-        helper = open()
-        rest.forEach { (key, value) -> write(helper, key, value) }
     }
 
     private fun read(from: SQLiteOpenHelper, key: String): String? {
