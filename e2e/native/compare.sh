@@ -314,9 +314,11 @@ become_tv() {
     # Asks for a second one too, which a device with 64 bits only does not have.
     start || true"
   timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
-  # Its home page wants a part of the system that TVs do not have. The system would stop and start without end.
+  # Its home page and its bars want parts of the system that TVs do not have, and would stop and start without end.
   adb shell pm disable com.android.launcher3
+  adb shell pm disable com.android.systemui
   sleep 20
+  adb shell input keyevent KEYCODE_WAKEUP
   adb logcat -b crash -c || true
   adb shell pm list features | grep leanback
 }
