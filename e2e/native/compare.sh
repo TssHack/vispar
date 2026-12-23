@@ -311,7 +311,8 @@ become_tv() {
     mount --bind features /system/etc/permissions
     setprop sys.boot_completed 0
     stop
-    start"
+    # Asks for a second one too, which a device with 64 bits only does not have.
+    start || true"
   timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
   sleep 20
   adb shell pm list features | grep leanback
