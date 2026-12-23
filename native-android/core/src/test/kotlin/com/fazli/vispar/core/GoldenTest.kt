@@ -286,13 +286,26 @@ class GoldenTest {
         "readMkv" to { a -> readMkv(bytes(a.text(0)), a.of(1)) },
     )
 
+    private val updateRules: Map<String, (Args) -> JsonElement> = mapOf(
+        "parseVersion" to { a -> out(parseVersion(a.textOrNull(0))) },
+        "compareVersions" to { a -> out(compareVersions(a.textOrNull(0), a.textOrNull(1))) },
+        "findUpdate" to { a -> out(findUpdate(a.of(0), a.text(1))) },
+        "pickAsset" to { a -> out(pickAsset(a.of(0), a.on(1))) },
+        "hasOwnFile" to { a -> out(hasOwnFile(a.of(0), a.on(1))) },
+        "parseFeed" to { a -> out(parseFeed(a[0])) },
+        "noticesFor" to { a -> out(noticesFor(a.of(0), a.on(1), a.text(2), a[3].jsonPrimitive.long).map { it.id }) },
+        "offerUpdate" to { a -> out(offerUpdate(a.of(0), a.of(1), a.text(2), a.on(3))) },
+        "isAppPage" to { a -> out(isAppPage(a.text(0))) },
+        "cleanNotes" to { a -> out(cleanNotes(a.text(0))) },
+    )
+
     private fun check(name: String) {
         val text = javaClass.getResource("/golden/$name.json")!!.readText()
         val cases = json.parseToJsonElement(text).jsonArray.map { it.jsonObject }
         assertTrue("$name is empty", cases.size > 5)
         val wrong = cases.mapNotNull { case ->
             val fn = case.getValue("fn").jsonPrimitive.content
-            val rule = rules[fn] ?: storeRules[fn] ?: layoutRules[fn] ?: playerRules[fn] ?: return@mapNotNull "$fn: not in the Kotlin app"
+            val rule = rules[fn] ?: updateRules[fn] ?: storeRules[fn] ?: layoutRules[fn] ?: playerRules[fn] ?: return@mapNotNull "$fn: not in the Kotlin app"
             val expected = plain(case.getValue("out"))
             val got = runCatching { plain(rule(Args(json, case.getValue("args").jsonArray))) }.getOrElse { "threw $it" }
             if (got == expected) null else "$fn(${case["args"].toString().take(200)})\n    expected $expected\n    got      $got"
@@ -308,6 +321,7 @@ class GoldenTest {
     @Test fun filters() = check("filters")
     @Test fun library() = check("library")
     @Test fun settings() = check("settings")
+    @Test fun updates() = check("updates")
     @Test fun description() = check("description")
     @Test fun layout() = check("layout")
     @Test fun titles() = check("titles")
