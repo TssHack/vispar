@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -71,7 +72,7 @@ fun AppsSheet(what: Handing, outside: Outside, keepChoice: (mode: String) -> Uni
     val centered = window.isWide || tv
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val player = what.kind == AppKind.PLAYER
-    val installed by produceState(emptyMap<String, Drawable>()) { value = withContext(Dispatchers.IO) { outside.installed() } }
+    val installed by produceState(outside.known) { value = withContext(Dispatchers.IO) { outside.installed() } }
     var keep by remember { mutableStateOf(false) }
     // Before the action: a player that opens takes the app out of sight.
     fun pick(mode: String? = null, act: () -> Unit): () -> Unit = {
@@ -101,15 +102,18 @@ fun AppsSheet(what: Handing, outside: Outside, keepChoice: (mode: String) -> Uni
                 what.own?.let { AppRow(Icons.PLAY, "پخش داخل برنامه", pick("internal", it), first = tv) }
                 appsFor(what.kind, tv, installed.keys).forEachIndexed { i, app ->
                     val there = app.id in installed
-                    AppRow(
-                        if (player) Icons.PLAY else Icons.DOWNLOAD,
-                        app.name,
-                        pick(app.id) { outside.open(app, what.url, what.title) },
-                        if (there) null else "نصب نیست؛ صفحه‌ی دانلودش باز می‌شود",
-                        installed[app.id],
-                        if (there) "نصب‌شده" else null,
-                        first = tv && i == 0 && what.own == null,
-                    )
+                    // The remote stays on its app when the list is sorted again.
+                    key(app.id) {
+                        AppRow(
+                            if (player) Icons.PLAY else Icons.DOWNLOAD,
+                            app.name,
+                            pick(app.id) { outside.open(app, what.url, what.title) },
+                            if (there) null else "نصب نیست؛ صفحه‌ی دانلودش باز می‌شود",
+                            installed[app.id],
+                            if (there) "نصب‌شده" else null,
+                            first = tv && i == 0 && what.own == null,
+                        )
+                    }
                 }
                 if (player) {
                     AppRow(Icons.TV, "سایر برنامه‌ها", pick { outside.play(what.url, what.title) }, "انتخاب از برنامه‌های نصب‌شده")

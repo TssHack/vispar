@@ -55,7 +55,8 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [ ] Settings: every switch and section
 - [ ] Player: gestures, controls, speed, sound, quality, subtitles, next episode, resume (compared on a phone and a TV
   in both themes, with public files; the files of the catalogue, calls and a real remote were not tried)
-- [ ] Play with / download with other apps (written)
+- [ ] Play with / download with other apps (the lists compared on a phone and a TV in both themes, without any of those
+  apps installed; a remembered choice can only be changed once the settings page is there)
 - [ ] Update sheet, messages, notifications
 
 ### Devices
@@ -82,6 +83,8 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - A paused picture keeps its shape when the phone turns. The Expo app stretches it until it plays again.
 - When Android has closed the app in the background, the player comes back paused where it was. The Expo app starts
   at the home page.
+- An app chosen from the list opens itself. The Expo app names it to Android in a way that has no effect, so the default
+  app or the browser opens instead. An app that is installed but refuses the link is not sent to the store.
 
 ## The signing key
 Releases are signed with the debug key of the Expo template, which is public. Anyone can sign an APK

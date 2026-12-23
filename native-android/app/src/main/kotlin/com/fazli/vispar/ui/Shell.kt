@@ -62,6 +62,8 @@ import com.fazli.vispar.core.Tab
 import com.fazli.vispar.core.handlerOf
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Where a page can lead to. */
 class Links(
@@ -114,6 +116,8 @@ fun Shell(app: VisparApp, link: Uri?, onFollowed: () -> Unit) {
 
     val context = LocalContext.current
     val outside = remember(context) { Outside(context, app.toaster) }
+    // Asked before the first list opens, so that it opens in its order.
+    LaunchedEffect(outside) { withContext(Dispatchers.IO) { outside.installed() } }
     var handing by remember { mutableStateOf<Handing?>(null) }
     val links = remember(context) {
         val here = { source: Source, what: PlayContext -> pages = pages.play(what, source) }
