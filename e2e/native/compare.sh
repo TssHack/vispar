@@ -298,26 +298,6 @@ settings() {
   shot "$1-11-kept"
 }
 
-# The TVs that may be changed cannot run our apps, so a phone says that it is a TV.
-become_tv() {
-  adb shell "
-    setenforce 0
-    cd /data/local/tmp
-    mkdir -p features
-    cp /system/etc/permissions/* features/
-    echo '<permissions><feature name=\"android.software.leanback\" /></permissions>' >features/tv.xml
-    chmod 755 features
-    chmod 644 features/*
-    mount --bind features /system/etc/permissions
-    setprop sys.boot_completed 0
-    stop
-    # Asks for a second one too, which a device with 64 bits only does not have.
-    start || true"
-  timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
-  sleep 20
-  adb shell pm list features | grep leanback
-}
-
 # Lets the device believe server.mjs on this machine. The emulator is one that may be changed; its files are not.
 own_server() {
   local dir hash
@@ -331,12 +311,14 @@ own_server() {
   mkdir "$answers"
   echo ok >"$answers/mode"
   send "$([ "${PART:-lists}" = start ] && echo 1.0.0 || echo 9.9.0)" false
+  # Now and then the machine has a server of its own there.
+  sudo fuser -k 443/tcp || true
   # shellcheck disable=SC2024 # The log is ours, only the port is not.
   sudo "$(command -v node)" "$(dirname "$0")/server.mjs" "$dir/key.pem" "$dir/cert.pem" "$answers" >"$shots/server.log" 2>&1 &
   adb root || true
   sleep 5
+  curl -sk --max-time 10 --connect-to '::127.0.0.1:443' https://api.github.com/repos/ | grep -q tag_name
   timeout 60 adb wait-for-device
-  if [ "${DEVICE:-phone}" = tv ]; then become_tv; fi
   adb push "$dir/ca.pem" "/data/local/tmp/$hash.0" >/dev/null
   # Android 14 keeps its certificates somewhere else, and gives every app its own view of the files.
   adb shell "
@@ -405,16 +387,15 @@ start() {
   mode down
   again 12
   shot "$1-5-update"
-  if [ "${DEVICE:-phone}" = tv ]; then keys DOWN CENTER; else tap_label 'بعداً'; fi
+  tap_label 'بعداً'
   sleep 2
   shot "$1-6-down"
-  if [ "${DEVICE:-phone}" = tv ]; then keys DOWN CENTER; else tap_label 'ادامه بدون اتصال'; fi
+  tap_label 'ادامه بدون اتصال'
   sleep 4
   shot "$1-7-strip"
-  if [ "${DEVICE:-phone}" = tv ]; then keys RIGHT DOWN DOWN DOWN CENTER; else tap 100 910; fi
+  tap 100 910
   sleep 4
   shot "$1-8-library"
-  if [ "${DEVICE:-phone}" = tv ]; then keys UP UP UP UP UP UP UP; fi
   shot "$1-9-retry"
   mode ok
   sleep 9
@@ -431,27 +412,6 @@ start() {
 # An update, a message and its notification. The sheet is open already.
 news() {
   shot "$1-1-sheet"
-  if [ "${DEVICE:-phone}" = tv ]; then
-    # Past the last button: only the notes can move.
-    keys DOWN DOWN DOWN DOWN
-    sleep 1
-    shot "$1-1-notes"
-    keys CENTER
-    sleep 2
-    shot "$1-2-notice"
-    keys RIGHT UP UP UP UP UP UP DOWN DOWN DOWN DOWN DOWN CENTER
-    sleep 4
-    for _ in 1 2 3 4 5 6 7 8 9; do keys DOWN DOWN DOWN DOWN DOWN; done
-    shot "$1-3-about"
-    send 9.9.1 true
-    again
-    shot "$1-4-required"
-    adb shell input keyevent KEYCODE_BACK
-    sleep 2
-    shot "$1-5-stays"
-    send 9.9.0 false
-    return
-  fi
   tap_label 'بعداً'
   sleep 2
   shot "$1-2-notice"
@@ -499,6 +459,33 @@ news() {
   sleep 2
   shot "$1-13-left"
   send 9.9.0 false
+}
+
+# A tablet held sideways: the bar at the top, its search field, and the columns of the pages.
+wide() {
+  shot "$1-1-home"
+  tap_label 'فیلم‌ها'
+  sleep 6
+  shot "$1-2-films"
+  tap_label 'جستجوی فیلم و سریال'
+  sleep 2
+  adb shell input text dune
+  sleep 1
+  shot "$1-3-typed"
+  adb shell input keyevent KEYCODE_ENTER
+  sleep 8
+  shot "$1-4-found"
+  tap_label 'کتابخانه'
+  sleep 3
+  shot "$1-5-library"
+  tap_label 'تنظیمات'
+  sleep 3
+  shot "$1-6-settings"
+  swipe_up
+  shot "$1-7-further"
+  follow "vispar://movie/99999999"
+  sleep 8
+  shot "$1-8-nowhere"
 }
 
 stream='https%3A%2F%2Ftest-streams.mux.dev%2Fx36xhzz%2Fx36xhzz.m3u8'
@@ -685,6 +672,8 @@ for app in expo kotlin; do
       settings "$app-$theme-settings"
     elif [ "${PART:-lists}" = apps ]; then
       apps "$app-$theme-apps"
+    elif [ "${PART:-lists}" = wide ]; then
+      wide "$app-$theme-wide"
     elif [ "${PART:-lists}" = start ]; then
       start "$app-$theme-start"
     elif [ "${PART:-lists}" = news ]; then

@@ -13,7 +13,7 @@ on:
       part:
         description: Only this part
         type: choice
-        options: [all, lists, titles, search, player, watch, apps, settings, news, start]
+        options: [all, lists, titles, search, player, watch, apps, settings, news, start, wide]
         default: all
   pull_request:
     paths: ['.github/workflows/android-compare.yml', 'e2e/native/**']
@@ -31,7 +31,15 @@ jobs:
         device: [phone, tv]
         # Apart, because the emulator of a TV rarely lasts for both.
         theme: [dark, light]
-        part: ${{ fromJSON((!inputs.part || inputs.part == 'all') && '["lists","titles","search","player","watch","apps","settings","news","start"]' || format('["{0}"]', inputs.part)) }}
+        part: ${{ fromJSON((!inputs.part || inputs.part == 'all') && '["lists","titles","search","player","watch","apps","settings","news","start","wide"]' || format('["{0}"]', inputs.part)) }}
+        exclude:
+          - device: tv
+            part: wide
+          # They need a device that may be changed. The TVs that may be cannot run our apps.
+          - device: tv
+            part: news
+          - device: tv
+            part: start
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -67,13 +75,18 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME" "$HOME/.android"
           image="system-images;android-33;default;x86_64"
           device=pixel_6
+          if [ "$PART" = wide ]; then device=pixel_tablet; fi
           if [[ "$DEVICE" == tv ]]; then
-            # These parts change the device, which this image does not allow.
-            [[ "$PART" == news || "$PART" == start ]] || image=$(sdkmanager --list | awk '/system-images;android-3[1-6];android-tv;x86_64 / {print $1}' | sort -V | tail -1)
+            image=$(sdkmanager --list | awk '/system-images;android-3[1-6];android-tv;x86_64 / {print $1}' | sort -V | tail -1)
             device=tv_1080p
           fi
           sdkmanager --install emulator "$image" >/dev/null
           echo no | avdmanager create avd --force -d "$device" -n compare -k "$image" -p "$ANDROID_AVD_HOME/compare.avd"
+          # Drawn without a graphics card, the screen of a real tablet is too much: the device stops answering.
+          if [ "$PART" = wide ]; then
+            sed -i -E 's/^(hw.lcd.width) *=.*/\1=1280/; s/^(hw.lcd.height) *=.*/\1=800/; s/^(hw.lcd.density) *=.*/\1=160/; s/^(hw.ramSize) *=.*/\1=3072/' "$ANDROID_AVD_HOME/compare.avd/config.ini"
+            grep -E 'hw.lcd|ramSize' "$ANDROID_AVD_HOME/compare.avd/config.ini"
+          fi
           # Makes its key first: the emulator would make another one at the same time, and then refuse this one.
           adb start-server
           emulator -avd compare -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect >shots/emulator.log 2>&1 &

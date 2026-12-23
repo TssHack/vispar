@@ -43,8 +43,7 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 
 ### Screens
 - [ ] Start screen with its checks, offline and server-down pages, the strip of a lost connection
-- [ ] Navigation: phone tabs, wide top bar, TV side bar; deep links (phone and TV bars compared; the top bar
-  lacks its search field)
+- [ ] Navigation: phone tabs, wide top bar, TV side bar; deep links (phone and TV bars compared; the top bar was not)
 - [ ] Home: slider, rows, continue watching, messages (slider and rows compared; continue watching was not
   seen with a watched film)
 - [ ] Films and series: grid, filters, sorting, endless scroll (compared on a phone in both themes and on a TV in
