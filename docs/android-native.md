@@ -38,22 +38,23 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [ ] The store itself on a device: opening the data of the released app, and going back (the saved list is
   checked on an emulator with every build; progress, settings and theme are not)
 - [ ] Versions, update choice, messages from the server
-- [ ] Subtitles: encodings, SRT/VTT, sidecar files, tracks inside MKV
+- [x] Subtitles: encodings, SRT/VTT, sidecar files, tracks inside MKV
+- [x] Rules of the player: what to try after a failure, what to say, the "back" key, the next episode
 
 ### Screens
 - [ ] Start screen with its checks, offline and server-down pages
 - [ ] Navigation: phone tabs, wide top bar, TV side bar; deep links (phone and TV bars compared; the top bar
-  lacks its search field, links are missing)
+  lacks its search field; links to a title and to the player open, those to a tab do not)
 - [ ] Home: slider, rows, continue watching, messages (slider and rows compared; continue watching was not
   seen with a watched film, messages are missing)
 - [ ] Films and series: grid, filters, sorting, endless scroll (compared on a phone in both themes and on a TV in
   the dark one; the sorted list and turning the device were not seen running)
 - [ ] Search with recent searches (written)
 - [ ] Library: list and history (written)
-- [ ] Film page and series page with seasons and episodes (compared on a phone and a TV in both themes; playing,
-  playing elsewhere and downloading only say that they are not ready)
+- [ ] Film page and series page with seasons and episodes (compared on a phone and a TV in both themes; playing
+  elsewhere and downloading only say that they are not ready)
 - [ ] Settings: every switch and section
-- [ ] Player: gestures, controls, speed, sound, quality, subtitles, next episode, resume
+- [ ] Player: gestures, controls, speed, sound, quality, subtitles, next episode, resume (written)
 - [ ] Play with / download with other apps
 - [ ] Update sheet, messages, notifications
 
@@ -74,6 +75,9 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - The questions before clearing a list follow the theme chosen in the app. In the Expo app they follow the device.
 - On a TV the remote stays in the search field while results come in. In the Expo app the first result takes it, in the
   middle of a word and with the keyboard still open.
+- A phone held on its side when the player opens starts in full screen too, and the next episode stays as the one
+  before was: full screen or not, and with the same fit of the picture. The Expo app looks at the width at that moment
+  and starts over with every episode.
 
 ## The signing key
 Releases are signed with the debug key of the Expo template, which is public. Anyone can sign an APK

@@ -26,7 +26,7 @@ jobs:
         device: [phone, tv]
         # Apart, because the emulator of a TV rarely lasts for both.
         theme: [dark, light]
-        part: [lists, titles, search]
+        part: [lists, titles, search, player]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
