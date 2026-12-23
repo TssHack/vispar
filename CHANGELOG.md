@@ -4,10 +4,24 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-24
+
+### Changed
+
+- **Android has a new app, written in Kotlin** ([docs/android-native.md](docs/android-native.md)). It looks and works like the one before, installs over it and keeps the library, and its file is about 3 MB instead of 100. One file is for phones, tablets and TVs.
+- **Android plays films with the decoders of the device.** A film whose sound the device does not know offers another quality or another player.
+
 ### Added
 
+- **Android: notifications also come while the app is closed** ([#280](https://github.com/TssHack/vispar/issues/280)): new episodes of your series, messages, and new versions. They show themselves on the screen, and the app asks once whether it may send them.
+- **Android: after a crash the app says so** and offers its details to copy, and a damaged store no longer ends the saving for good ([#282](https://github.com/TssHack/vispar/issues/282)).
 - **Messages and updates straight from our server** ([#261](https://github.com/TssHack/vispar/issues/261)). An important message shows on the home page and can come as a notification (Settings has a switch), and a new version is announced even where GitHub does not open.
 - **Search finds titles written another way**: other spacing, hyphens, punctuation or Arabic letters ([#258](https://github.com/TssHack/vispar/pull/258)).
+
+### Fixed
+
+- **A subtitle language chosen for a title stays chosen**, however its files write the language ([#286](https://github.com/TssHack/vispar/issues/286)).
+- **Android: lists and search on slow connections** no longer wait behind pictures or behind searches for half a word ([#284](https://github.com/TssHack/vispar/issues/284)).
 
 ### Removed
 

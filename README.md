@@ -170,7 +170,7 @@ Each package goes into a fresh container (`.pacman` on Arch, `.rpm` on Fedora, `
 
 1. Bump `version` in `app.json` and `desktop/package.json`.
 2. Push a tag such as `v2.1.0`. CI builds Windows, macOS and Linux installers and attaches them.
-3. The **Android builds** workflow attaches the phone and TV APKs on the same tag. Write the notes in the release body. That text is what users see in the update sheet.
+3. The **Android (Kotlin)** workflow attaches the Android APK on the same tag, and the iOS workflow the unsigned `.ipa`. Write the notes in the release body. That text is what users see in the update sheet.
 
 Installed apps check at most every 12 hours, or on demand from **Settings → Check for updates**.
 
