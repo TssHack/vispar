@@ -66,6 +66,11 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [ ] TalkBack labels, 44 dp targets, reduced motion
 
 ## Allowed differences
+- Films are played with the decoders of the device instead of an engine inside the app, which was nine tenths of its
+  size. A film whose sound the device does not know (AC3 or DTS on some phones) offers another quality or another
+  player instead of playing without sound. In samples of 288 files of the catalogue, 2 had such a sound.
+- A failure says what went wrong: no network, a refusal, a missing file, or a format that the device cannot play.
+- Pulling out the headphones pauses the film.
 - Updates of the code without a new APK do not exist in the Kotlin app, and neither do their card and their bar.
 - The date of a new version is a Persian one, as on the web. The Expo app shows a Gregorian date in Persian words on
   Android.
