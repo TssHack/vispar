@@ -192,6 +192,8 @@ follow() {
   adb shell "am start -W -a android.intent.action.VIEW -d '$1' $package" >/dev/null
 }
 
+stream='https%3A%2F%2Ftest-streams.mux.dev%2Fx36xhzz%2Fx36xhzz.m3u8'
+
 # Opens a file in the player by its address, which must be encoded.
 play() {
   follow "vispar://player?title=Sample&url=$1"
@@ -218,8 +220,9 @@ pause() {
 }
 
 # A film and a series of the catalogue: the place that is kept, the question where to go on, and the next episode.
+# With a public file, because the machines of GitHub do not reach those of the catalogue.
 watch() {
-  local film='vispar://player?type=movie&id=36617&title=Film' series='vispar://player?type=serie&id=36609&s=0&e=0&title=Series'
+  local film="vispar://player?type=movie&id=36617&title=Film&url=$stream" series="vispar://player?type=serie&id=36609&s=0&e=0&title=Series&url=$stream"
   follow "$film"
   sleep 25
   shot "$1-1-film"
@@ -275,7 +278,6 @@ watch() {
 
 # A stream, a file with several sounds and subtitles, and a file that is not there.
 player() {
-  local stream='https%3A%2F%2Ftest-streams.mux.dev%2Fx36xhzz%2Fx36xhzz.m3u8'
   local tracks='https%3A%2F%2Fraw.githubusercontent.com%2Fietf-wg-cellar%2Fmatroska-test-files%2Fmaster%2Ftest_files%2Ftest5.mkv'
   play "$stream"
   sleep 20
