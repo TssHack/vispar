@@ -39,8 +39,14 @@ fun pickAsset(assets: List<ReleaseAsset>, tv: Boolean): ReleaseAsset? {
     return installable.find { it.isForTv == tv } ?: installable.firstOrNull()
 }
 
-/** `pickAsset` settles for the APK of a phone on a TV. An update sent to some devices only must not. */
-fun hasOwnFile(assets: List<ReleaseAsset>, tv: Boolean): Boolean = pickAsset(assets, tv)?.isForTv == tv
+/**
+ * Whether an update of the server is for this device. One APK is for both, unless its name says "tv" or "phone":
+ * `pickAsset` would settle for the wrong one.
+ */
+fun hasOwnFile(assets: List<ReleaseAsset>, tv: Boolean): Boolean {
+    val file = pickAsset(assets, tv) ?: return false
+    return if (tv) file.isForTv || "phone" !in file.name.lower() else !file.isForTv
+}
 
 /** A message the owner sent from the server. */
 @Serializable

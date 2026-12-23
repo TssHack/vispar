@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.fazli.vispar.core.windowLayout
+import com.fazli.vispar.ui.CrashScreen
 import com.fazli.vispar.ui.Shell
 import com.fazli.vispar.ui.StartScreen
 import com.fazli.vispar.ui.ToastHost
@@ -43,15 +44,23 @@ import com.fazli.vispar.ui.colors
 import kotlinx.coroutines.launch
 
 private const val LINK = "link"
+private const val CRASH = "crash"
+
+/** Before Android 10 the system puts nothing behind the three buttons: these are the veils of the Expo app. */
+private val DARK_VEIL = AndroidColor.argb(0x80, 0x1b, 0x1b, 0x1b)
+private val LIGHT_VEIL = AndroidColor.argb(0xe6, 0xff, 0xff, 0xff)
 
 class MainActivity : ComponentActivity() {
     /** A link that opened the app, until its page is there. */
     private var link by mutableStateOf<Uri?>(null)
 
+    /** What ended the app the last time, until the viewer goes on. */
+    private var crash by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // The logo stays until the first page can be drawn in the right theme.
         installSplashScreen().run {
-            setKeepOnScreenCondition { (application as VisparApp).theme.value == null }
+            setKeepOnScreenCondition { crash == null && (application as VisparApp).theme.value == null }
             setOnExitAnimationListener { logo ->
                 logo.view.animate().setDuration(400).alpha(0f).setInterpolator(AccelerateInterpolator()).withEndAction {
                     // The way of the library would also set the icons of the status bar, which are ours by now.
@@ -65,12 +74,17 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) link = intent.data
         // Not followed yet: the start may take a while.
         savedInstanceState?.getString(LINK)?.let { link = Uri.parse(it) }
-        setContent { Root(application as VisparApp) }
+        crash = savedInstanceState?.getString(CRASH) ?: (application as VisparApp).crashes.take()
+        setContent {
+            val details = crash
+            if (details == null) Root(application as VisparApp) else CrashScreen(details) { crash = null }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         link?.let { outState.putString(LINK, "$it") }
+        crash?.let { outState.putString(CRASH, it) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -117,7 +131,12 @@ class MainActivity : ComponentActivity() {
             // Once for each theme: the player has its own say about the bars while it is open.
             LaunchedEffect(dark) {
                 val style = if (dark) SystemBarStyle.dark(AndroidColor.TRANSPARENT) else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                val buttons = when {
+                    Build.VERSION.SDK_INT >= 29 -> style
+                    dark -> SystemBarStyle.dark(DARK_VEIL)
+                    else -> SystemBarStyle.light(LIGHT_VEIL, DARK_VEIL)
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = buttons)
                 // The thin veil Android puts behind the three buttons, as in the Expo app.
                 if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = true
             }

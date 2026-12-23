@@ -36,14 +36,14 @@ export function findUpdate(releases: GithubRelease[], current: string, opts: { i
 }
 
 /**
- * Whether a release has a file made for exactly this device. `pickAsset` settles for the next best one (a
- * phone APK on a TV, a .deb on an rpm system), which is a help on a release page and wrong for an update
- * that was sent to some devices only.
+ * Whether a release has a file made for this device. `pickAsset` settles for the next best one (a TV APK on
+ * a phone, a .deb on an rpm system), which is a help on a release page and wrong for an update that was sent
+ * to some devices only. One APK is for phones and TVs, unless its name says "tv" or "phone".
  */
 export function hasOwnFile(release: Pick<GithubRelease, 'assets'>, target: ReleaseTarget, opts: { tv?: boolean; linuxPackage?: LinuxPackage | null } = {}): boolean {
   const name = pickAsset(release, target, opts)?.name.toLowerCase();
   if (!name) return false;
-  if (target === 'android') return /tv/.test(name) === !!opts.tv;
+  if (target === 'android') return opts.tv ? /tv/.test(name) || !/phone/.test(name) : !/tv/.test(name);
   if (target === 'linux') return name.endsWith(LINUX_EXT[opts.linuxPackage ?? 'appimage'].toLowerCase());
   return true;
 }

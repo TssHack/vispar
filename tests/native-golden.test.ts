@@ -401,7 +401,7 @@ describe('answers the Kotlin app must give too', () => {
     };
     const sent = (r: ServerRelease) => ({ release: plain(r), required: r.required });
     const versions = [null, '', 'v2.1.0', '2.1', 'release-2.10.0-beta', '3', 'x', '2.1.0.9', '02.01', '1.2.3-4'];
-    const lists = [[phone, tv], [tv, phone], [phone], [tv], [], [asset('a-x86_64.apk'), asset('Setup.exe')], [asset('a.X86.apk'), asset('B.APK')], [asset('x86-tv.apk'), asset('tv.zip')]];
+    const lists = [[phone, tv], [tv, phone], [phone], [tv], [], [asset('a-x86_64.apk'), asset('Setup.exe')], [asset('a.X86.apk'), asset('B.APK')], [asset('Vispar-Phone.apk')], [asset('x86-tv.apk'), asset('tv.zip')]];
     const start = '2026-12-01T10:00:00.000Z';
     const notice = (o: object) => ({ id: 'n', title: 't', body: 'b', startsAt: start, ...o });
     const feed = {
