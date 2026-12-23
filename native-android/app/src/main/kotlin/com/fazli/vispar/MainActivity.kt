@@ -1,7 +1,7 @@
 package com.fazli.vispar
 
-import android.database.ContentObserver
 import android.content.Intent
+import android.database.ContentObserver
 import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Build
@@ -20,11 +20,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.fazli.vispar.core.windowLayout
 import com.fazli.vispar.ui.Shell
 import com.fazli.vispar.ui.VisparTheme
@@ -63,6 +65,8 @@ class MainActivity : ComponentActivity() {
             app.series.start()
         }
         LifecycleEventEffect(Lifecycle.Event.ON_STOP) { app.saveNow() }
+        val owner = LocalLifecycleOwner.current
+        LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { app.watch() } }
         LifecycleEventEffect(Lifecycle.Event.ON_START) {
             app.movies.refresh()
             app.series.refresh()

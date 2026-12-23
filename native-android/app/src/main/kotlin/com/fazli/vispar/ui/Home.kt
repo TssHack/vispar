@@ -79,6 +79,7 @@ fun HomeScreen(app: VisparApp, links: Links, claim: FocusClaim, select: (Tab) ->
                 }
             }
         }
+        NoticeCard(app, links.follow)
         Hero(
             featured,
             loading = movieList.loading && movies.isEmpty(),

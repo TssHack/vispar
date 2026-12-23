@@ -55,7 +55,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import okhttp3.OkHttpClient
 
-private const val PUBLIC_API = "https://cdnd.ehsanjs.ir/api"
+const val PUBLIC_API = "https://cdnd.ehsanjs.ir/api"
 private const val THEME = "vispar.theme"
 
 /** What lives as long as the app: the store, the lists, and the connection. */
@@ -125,6 +125,33 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
 
     val toaster = Toaster()
 
+    val notifier by lazy { Notifier(this, isTv) }
+    val notices by lazy { Notices(this, storage) }
+    val news by lazy { News(this, catalogue, storage) }
+    val updates by lazy { Updates(this, storage) }
+
+    /** Whether the viewer sees the app. */
+    private var inFront = false
+
+    /** Follows what is new while the app is in front: at once, and every half hour. */
+    suspend fun watch() {
+        inFront = true
+        try {
+            while (true) {
+                lookForNews()
+                delay(30 * 60_000L)
+            }
+        } finally {
+            inFront = false
+        }
+    }
+
+    private fun lookForNews(online: Boolean = false) {
+        scope.launch { notices.look() }
+        scope.launch { news.look() }
+        updates.look(online)
+    }
+
     val isTv by lazy { (getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION }
 
     /** A TV that wakes up is back before its network is. */
@@ -138,6 +165,7 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
                     titles.online()
                     seasons.online()
                     searches.online()
+                    if (inFront) lookForNews(online = true)
                 }
             }
         })
@@ -169,6 +197,8 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
             recent.flush()
             playback.flush()
             subtitles.flush()
+            notices.seen.flush()
+            news.seen.flush()
         }
     }
 

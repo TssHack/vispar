@@ -67,8 +67,8 @@ class Outside(private val context: Context, private val toaster: Toaster) {
     }
 
     /** A web address. Some TV boxes have no browser: the address is shown instead, long enough to type it on another device. */
-    fun browse(url: String) {
-        if (!start(page(url))) toaster.show("مرورگری پیدا نشد. این نشانی را در دستگاه دیگری باز کنید:\n${url.removePrefix("https://")}", Icons.ALERT, 12_000)
+    fun browse(url: String): Boolean = start(page(url)).also {
+        if (!it) toaster.show("مرورگری پیدا نشد. این نشانی را در دستگاه دیگری باز کنید:\n${url.removePrefix("https://")}", Icons.ALERT, 12_000)
     }
 
     fun share(url: String, title: String) {

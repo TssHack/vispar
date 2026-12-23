@@ -1,5 +1,9 @@
 package com.fazli.vispar.ui
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,7 +51,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fazli.vispar.BuildConfig
+import com.fazli.vispar.Check
 import com.fazli.vispar.Outside
+import com.fazli.vispar.REPOSITORY
+import com.fazli.vispar.Updates
 import com.fazli.vispar.VisparApp
 import com.fazli.vispar.copy
 import com.fazli.vispar.core.AppKind
@@ -65,7 +73,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val REPOSITORY = "https://github.com/tsshack/vispar"
 private const val WEBSITE = "https://ehsanfazli.ir"
 
 private class Theme(val key: String, val label: String, val first: Color, val second: Color)
@@ -318,22 +325,79 @@ private fun Data(app: VisparApp) = Section("داده‌ها", Icons.HISTORY) {
 }
 
 @Composable
-private fun About(outside: Outside) = Section("درباره", Icons.ALERT) {
+private fun Notifications(app: VisparApp, s: Settings, set: ((Settings) -> Settings) -> Unit) = Section("اعلان‌ها و نصب", Icons.BELL) {
+    fun refused() = app.toaster.show("اجازه‌ی اعلان داده نشد. از تنظیمات دستگاه فعالش کنید.", Icons.ALERT)
+    var waiting by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val question = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (app.notifier.allowed) waiting?.invoke() else refused()
+        waiting = null
+    }
+    /** With the permission of the viewer. Before Android 13 there is nothing to ask. */
+    fun allowed(then: () -> Unit) {
+        when {
+            app.notifier.allowed -> then()
+            Build.VERSION.SDK_INT < 33 -> refused()
+            else -> {
+                waiting = then
+                question.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+    Switched("اعلان فیلم و سریال جدید", s.notifyNewContent, { on ->
+        if (!on) set { it.copy(notifyNewContent = false) } else allowed {
+            set { it.copy(notifyNewContent = true) }
+            app.toaster.show("اعلان‌ها فعال شد", Icons.BELL)
+            app.scope.launch { app.news.lookForTitles(force = true) }
+        }
+    }, "وقتی عنوان تازه‌ای اضافه شد خبرتان می‌کنیم")
+    Switched("اعلان قسمت جدید سریال‌های من", s.notifyEpisodes, { on ->
+        if (!on) set { it.copy(notifyEpisodes = false) } else allowed {
+            set { it.copy(notifyEpisodes = true) }
+            app.scope.launch { app.news.lookForEpisodes(force = true) }
+        }
+    }, "برای سریال‌های لیست من و سریال‌هایی که در حال دیدنشان هستید؛ نیاز به روشن بودن اعلان‌ها")
+    Switched("پیام‌های ویسپار", s.notifyNotices, { on ->
+        if (!on) set { it.copy(notifyNotices = false) } else allowed { set { it.copy(notifyNotices = true) } }
+    }, "خبرهای مهم و نسخه‌های جدید؛ نیاز به روشن بودن اعلان‌ها")
+    if (s.notifyNewContent) {
+        Button({ if (!app.notifier.show("ویسپار", "اعلان‌ها درست کار می‌کنند.")) app.toaster.show("اعلان ارسال نشد", Icons.ALERT) }, text = "ارسال اعلان آزمایشی", icon = Icons.BELL, look = ButtonLook.SURFACE)
+    }
+}
+
+@Composable
+private fun About(updates: Updates, outside: Outside) = Section("درباره", Icons.ALERT) {
+    val state by updates.value.collectAsStateWithLifecycle()
+    val ready = state.ready
+    val news = when {
+        state.check == Check.RUNNING -> "در حال بررسی…"
+        ready != null -> "نسخه‌ی ${format.version(ready.release.tagName)} آماده‌ی نصب است"
+        state.check == Check.DONE -> "آخرین نسخه نصب است"
+        state.check == Check.FAILED -> "بررسی ناموفق بود. اینترنت را بررسی کنید."
+        else -> "به‌روزرسانی خودکار بررسی می‌شود"
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(52.dp).background(Night, RoundedCornerShape(16.dp)), Alignment.Center) { LogoMark(40, onDark = true) }
         Column(Modifier.weight(1f)) {
             Txt("ویسپار", Modifier.fillMaxWidth(), size = 17f, weight = 800)
-            Txt("نسخه ${format.version(BuildConfig.VERSION_NAME)}", Modifier.fillMaxWidth(), size = 12f, color = colors.muted)
+            Txt("نسخه ${format.version(BuildConfig.VERSION_NAME)} · $news", Modifier.fillMaxWidth(), size = 12f, color = colors.muted)
         }
     }
+    Button(
+        { if (ready != null) updates.install(outside) else updates.check() },
+        Modifier.fillMaxWidth(),
+        text = if (ready != null) "نصب نسخه‌ی جدید" else "بررسی به‌روزرسانی",
+        icon = if (ready != null) Icons.DOWNLOAD else Icons.REFRESH,
+        look = if (ready != null) ButtonLook.PRIMARY else ButtonLook.SURFACE,
+        busy = state.check == Check.RUNNING,
+    )
     Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
     Column {
         Txt("طراحی و توسعه", Modifier.fillMaxWidth(), size = 12f, color = colors.muted)
         Txt("احسان فضلی", Modifier.fillMaxWidth(), size = 15f, weight = 800)
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        LinkRow(Icons.GITHUB, "کد منبع در گیت‌هاب", REPOSITORY, outside::browse)
-        LinkRow(Icons.GLOBE, "وب‌سایت توسعه‌دهنده", WEBSITE, outside::browse)
+        LinkRow(Icons.GITHUB, "کد منبع در گیت‌هاب", REPOSITORY) { outside.browse(it) }
+        LinkRow(Icons.GLOBE, "وب‌سایت توسعه‌دهنده", WEBSITE) { outside.browse(it) }
     }
 }
 
@@ -350,6 +414,7 @@ fun SettingsScreen(app: VisparApp, claim: FocusClaim, outside: Outside) {
     val set = { change: (Settings) -> Settings -> app.settings.update(change) }
     val look = @Composable { Appearance(s, set, theme ?: "system", app::setTheme, claim) }
     val home = @Composable { HomePage(s.home) { change -> set { it.copy(home = change(it.home)) } } }
+    val notifications = @Composable { if (!window.isTv) Notifications(app, s, set) }
     val playback = @Composable { Playback(s, set, installed) }
     val subtitles = @Composable { Subtitles(s, set) }
     val downloads = @Composable {
@@ -364,15 +429,15 @@ fun SettingsScreen(app: VisparApp, claim: FocusClaim, outside: Outside) {
         }
     }
     val data = @Composable { Data(app) }
-    val about = @Composable { About(outside) }
+    val about = @Composable { About(app.updates, outside) }
 
     val tv = window.isTv
     val phone = !tv && !window.isWide
     // Columns by the width of the window, so that a wide one is filled.
     val columns = when {
-        !window.isWide -> listOf(listOf(look, home, playback, subtitles, downloads, data, about))
-        window.width >= 1800 -> listOf(listOf(look), listOf(home, playback, downloads), listOf(subtitles, data, about))
-        else -> listOf(listOf(look, home), listOf(playback, subtitles, downloads, data, about))
+        !window.isWide -> listOf(listOf(look, home, notifications, playback, subtitles, downloads, data, about))
+        window.width >= 1800 -> listOf(listOf(look, notifications), listOf(home, playback, downloads), listOf(subtitles, data, about))
+        else -> listOf(listOf(look, home, notifications), listOf(playback, subtitles, downloads, data, about))
     }
     val widest = when (columns.size) { 1 -> 760.dp; 2 -> 1200.dp; else -> window.width.dp }
     val top = 14.dp + if (phone) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() else 0.dp

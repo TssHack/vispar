@@ -42,12 +42,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -377,37 +375,6 @@ private fun SeasonTabs(names: List<String>, current: Int, claim: FocusClaim, onC
     }
 }
 
-/** Buttons beside each other on as many lines as they need. The first one takes what is left of its line (`flexGrow`). */
-@Composable
-private fun WrapRow(modifier: Modifier, grow: Boolean, content: @Composable () -> Unit) = Layout(content, modifier) { children, limits ->
-    val gap = 10.dp.roundToPx()
-    val widths = children.map { minOf(it.maxIntrinsicWidth(Constraints.Infinity), limits.maxWidth) }.toMutableList()
-    val lines = mutableListOf(mutableListOf<Int>())
-    var used = 0
-    widths.forEachIndexed { i, width ->
-        if (lines.last().isNotEmpty() && used + gap + width > limits.maxWidth) {
-            lines += mutableListOf<Int>()
-            used = 0
-        }
-        used += width + if (lines.last().isEmpty()) 0 else gap
-        lines.last() += i
-    }
-    if (grow && children.isNotEmpty()) widths[0] += limits.maxWidth - lines[0].sumOf { widths[it] } - gap * (lines[0].size - 1)
-    val placed = children.mapIndexed { i, child -> child.measure(Constraints(minWidth = widths[i], maxWidth = widths[i])) }
-    val heights = lines.map { line -> line.maxOfOrNull { placed[it].height } ?: 0 }
-    layout(limits.maxWidth, heights.sum() + gap * (lines.size - 1)) {
-        var y = 0
-        lines.forEachIndexed { n, line ->
-            var x = 0
-            for (i in line) {
-                placed[i].placeRelative(x, y)
-                x += placed[i].width + gap
-            }
-            y += heights[n] + gap
-        }
-    }
-}
-
 /** The picture behind, the poster, the name, the buttons and the story. */
 @Composable
 private fun Top(app: VisparApp, poster: Poster, library: Library, m: TitleMetrics, gap: Dp, extraMeta: String?, claim: FocusClaim, links: Links, action: (@Composable () -> Unit)?) {
@@ -418,7 +385,7 @@ private fun Top(app: VisparApp, poster: Poster, library: Library, m: TitleMetric
     val chips = @Composable { if (genres.isNotEmpty()) GenreChips(genres, claim) { links.genre(poster.type, it) } }
     val buttons = @Composable {
         val favorite = library.isFavorite(poster.type, poster.id)
-        WrapRow((if (big) Modifier.widthIn(max = 640.dp) else Modifier).fillMaxWidth(), grow = action != null) {
+        WrapRow((if (big) Modifier.widthIn(max = 640.dp) else Modifier).fillMaxWidth(), grow = { it == 0 && action != null }) {
             action?.invoke()
             Button(
                 {

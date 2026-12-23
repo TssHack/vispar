@@ -81,6 +81,8 @@ class Links(
     /** `ask`: whatever the settings say. */
     val download: (Source, title: String, ask: Boolean) -> Unit,
     val outside: Outside,
+    /** A page of the app such as "/movie/5", or an address of the web. */
+    val follow: (String) -> Unit,
 )
 
 private val PagesSaver = Saver<Pages, String>(
@@ -99,12 +101,6 @@ private fun share(context: Context, poster: Poster) {
 @Composable
 fun Shell(app: VisparApp, link: Uri?, onFollowed: () -> Unit) {
     var pages by rememberSaveable(stateSaver = PagesSaver) { mutableStateOf(Pages()) }
-    LaunchedEffect(link) {
-        // Links without "//" have no parts to ask for.
-        if (link == null) return@LaunchedEffect
-        if (link.isHierarchical) pages.follow(listOfNotNull(link.host) + link.pathSegments, link::getQueryParameter)?.let { pages = it }
-        onFollowed()
-    }
     val claims = remember { HashMap<Pair<Int, Tab?>, FocusClaim>() }
     fun claim(page: Page) = claims.getOrPut(page.id to (page as? Page.Tabs)?.tab) { FocusClaim() }
     val back = {
@@ -115,6 +111,17 @@ fun Shell(app: VisparApp, link: Uri?, onFollowed: () -> Unit) {
 
     val context = LocalContext.current
     val outside = remember(context) { Outside(context, app.toaster) }
+    fun follow(to: Uri) {
+        // Only a notification brings the address of a page of the web.
+        if (to.scheme == "https") outside.browse("$to")
+        // Links without "//" have no parts to ask for.
+        else if (to.isHierarchical) pages.follow(listOf(to.host.orEmpty()) + to.pathSegments, to::getQueryParameter)?.let { pages = it }
+    }
+    LaunchedEffect(link) {
+        if (link == null) return@LaunchedEffect
+        follow(link)
+        onFollowed()
+    }
     // Asked before the first list opens, so that it opens in its order.
     LaunchedEffect(outside) { withContext(Dispatchers.IO) { outside.installed() } }
     var handing by remember { mutableStateOf<Handing?>(null) }
@@ -150,6 +157,7 @@ fun Shell(app: VisparApp, link: Uri?, onFollowed: () -> Unit) {
                 }
             },
             outside = outside,
+            follow = { follow(Uri.parse(if (it.startsWith("/")) "vispar:/$it" else it)) },
         )
     }
 
@@ -187,6 +195,8 @@ fun Shell(app: VisparApp, link: Uri?, onFollowed: () -> Unit) {
         }
         ToastHost(app.toaster)
     }
+    // One that is found while a film plays waits until the player is left.
+    if (pages.top !is Page.Player) UpdateSheet(app.updates, outside)
     handing?.let { what ->
         val keep = { mode: String -> app.settings.update { if (what.kind == AppKind.PLAYER) it.copy(playerMode = mode) else it.copy(downloaderMode = mode) } }
         AppsSheet(what, outside, keep) { handing = null }
