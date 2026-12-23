@@ -655,6 +655,12 @@ player() {
   play 'https%3A%2F%2Ftest-streams.mux.dev%2Fnothing-here.mp4'
   sleep 25
   shot "$1-8-failed"
+  adb shell input keyevent KEYCODE_BACK
+  sleep 3
+  # A kind of stream that the Kotlin app does not know. It must say so, and not crash.
+  play 'https%3A%2F%2Ftest-streams.mux.dev%2Fnothing-here.mpd'
+  sleep 25
+  shot "$1-9-other-kind"
 }
 
 if [[ "${PART:-lists}" =~ ^(news|start)$ ]]; then own_server; fi
