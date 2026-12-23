@@ -374,8 +374,18 @@ again() {
   sleep "${1:-20}"
 }
 
+# An app may also ask servers that server.mjs does not play. Without this one of them would keep it connected.
 mode() {
   echo "$1" >"$answers/mode"
+  local cut=true
+  [ "$1" != ok ] || cut=false
+  adb shell "
+    while iptables -w -D OUTPUT -p tcp --dport 443 ! -d 10.0.2.2 -j REJECT 2>/dev/null; do :; done
+    while ip6tables -w -D OUTPUT -p tcp --dport 443 -j REJECT 2>/dev/null; do :; done
+    if $cut; then
+      iptables -w -I OUTPUT -p tcp --dport 443 ! -d 10.0.2.2 -j REJECT
+      ip6tables -w -I OUTPUT -p tcp --dport 443 -j REJECT
+    fi"
 }
 
 # The first page: while it asks, without internet, without the server, and back again.
