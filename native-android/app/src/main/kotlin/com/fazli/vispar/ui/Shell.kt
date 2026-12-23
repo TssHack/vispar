@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -141,12 +142,15 @@ fun Shell(app: VisparApp, link: Uri?, onFollowed: () -> Unit) {
                     }
                 }
             }
+            val onTop = id == pages.top.id
             kept.SaveableStateProvider(id) {
-                Box(Modifier.fillMaxSize().inert(id != pages.top.id)) {
-                    when (page) {
-                        is Page.Tabs -> TabsPage(app, page, claim(page), links, { pages = pages.select(id, it) }, { pages = pages.genreTaken(id) })
-                        is Page.Title -> TitleScreen(app, page, claim(page), links)
-                        is Page.Player -> PlayerScreen(app, page, onTop = id == pages.top.id, links)
+                CompositionLocalProvider(LocalOnTop provides onTop) {
+                    Box(Modifier.fillMaxSize().inert(!onTop)) {
+                        when (page) {
+                            is Page.Tabs -> TabsPage(app, page, claim(page), links, { pages = pages.select(id, it) }, { pages = pages.genreTaken(id) })
+                            is Page.Title -> TitleScreen(app, page, claim(page), links)
+                            is Page.Player -> PlayerScreen(app, page, onTop, links)
+                        }
                     }
                 }
                 claim(page).StartOverIfGone()

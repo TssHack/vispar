@@ -2,6 +2,7 @@ package com.fazli.vispar.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,12 +65,16 @@ class FocusClaim {
     }
 }
 
+/** False on a page that is on its way out: it is still drawn, and must not take the remote back. */
+val LocalOnTop = compositionLocalOf { true }
+
 /** On a TV, gives the remote to what has just appeared, and again whenever `on` becomes true. */
 @Composable
 fun Modifier.takesFocus(on: Boolean = true): Modifier {
     if (!window.isTv) return this
     val ask = remember { FocusRequester() }
-    LaunchedEffect(on) { if (on) runCatching { ask.requestFocus() } }
+    val now = on && LocalOnTop.current
+    LaunchedEffect(now) { if (now) runCatching { ask.requestFocus() } }
     return focusRequester(ask)
 }
 
@@ -78,6 +83,6 @@ fun Modifier.takesFocus(on: Boolean = true): Modifier {
 fun Modifier.claims(claim: FocusClaim, place: Any): Modifier {
     if (!window.isTv) return this
     val ask = remember { FocusRequester() }
-    if (claim.next == place) LaunchedEffect(Unit) { runCatching { ask.requestFocus() } }
+    if (claim.next == place && LocalOnTop.current) LaunchedEffect(Unit) { runCatching { ask.requestFocus() } }
     return focusRequester(ask).onFocusChanged { if (it.hasFocus) claim.claimed(place) }
 }
