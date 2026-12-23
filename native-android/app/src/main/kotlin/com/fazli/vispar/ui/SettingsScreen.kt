@@ -330,11 +330,19 @@ private fun Notifications(app: VisparApp, s: Settings, set: ((Settings) -> Setti
     }
     // The viewer may have been in the settings of Android meanwhile.
     var may by remember { mutableStateOf(app.notifier.allowed) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { may = app.notifier.allowed }
+    var blocked by remember { mutableStateOf(Kind.entries.filter(app.notifier::blocked)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        may = app.notifier.allowed
+        blocked = Kind.entries.filter(app.notifier::blocked)
+    }
     val on = s.notifyNewContent || s.notifyEpisodes || s.notifyNotices
     if (on && !may) {
         Heading("اعلان‌های ویسپار خاموش است", "تا اجازه‌ی اعلان ندهید، هیچ‌کدام از این‌ها به شما نمی‌رسد", 14f, 600)
         Button({ allowed { may = true } }, text = "روشن کردن اعلان‌ها", icon = Icons.BELL)
+    } else if (s.notifyNewContent && Kind.NEWS in blocked || s.notifyEpisodes && Kind.EPISODES in blocked || s.notifyNotices && Kind.MESSAGES in blocked) {
+        val context = LocalContext.current
+        Heading("بعضی از اعلان‌ها خاموش است", "در تنظیمات اعلان اندروید برای ویسپار روشنشان کنید", 14f, 600)
+        Button({ openNotificationSettings(context) }, text = "تنظیمات اعلان‌ها", icon = Icons.BELL)
     }
     Switched("اعلان فیلم و سریال جدید", s.notifyNewContent, { on ->
         if (!on) set { it.copy(notifyNewContent = false) } else allowed {

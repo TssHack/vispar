@@ -76,11 +76,19 @@ class Notices(private val app: VisparApp, storage: KeyValueStore) {
         if (app.notifier.show(Kind.MESSAGES, newest.title, newest.body, newest.url ?: "/")) seen.update { s -> s.copy(notified = remember(s.notified, fresh.map { it.id }, KEEP)) }
     }
 
+    /** The viewer has seen the sheet of this version: no notification of it any more. */
+    fun sawVersion(version: String) {
+        val id = "update-$version"
+        if (id !in seen.value.value.notified) seen.update { it.copy(notified = remember(it.notified, listOf(id), KEEP)) }
+    }
+
     /** Tells about a new version once, for when nobody sees its sheet. */
     suspend fun announceVersion(version: String) {
         app.settings.load()
         val id = "update-$version"
         if (!seen.load() || !app.settings.value.value.notifyNotices || id in seen.value.value.notified) return
+        // Opened meanwhile, the app shows the sheet.
+        if (app.inFront) return
         val name = Format(latin = app.settings.value.value.digits == "en").version(version)
         if (app.notifier.show(Kind.MESSAGES, "نسخه‌ی جدید ویسپار آماده است", "نسخه‌ی $name را از داخل برنامه دانلود کنید.")) seen.update { it.copy(notified = remember(it.notified, listOf(id), KEEP)) }
     }

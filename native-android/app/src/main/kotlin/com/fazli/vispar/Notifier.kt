@@ -27,20 +27,22 @@ class Notifier(private val context: Context, private val tv: Boolean) {
 
     val allowed: Boolean get() = !tv && manager.areNotificationsEnabled()
 
-    private fun blocked(channel: String) = manager.getNotificationChannelCompat(channel)?.importance == NotificationManagerCompat.IMPORTANCE_NONE
+    private fun set(kind: Kind) = manager.getNotificationChannelCompat(kind.channel)?.importance
+
+    /** What the viewer has set for the channel, or what it starts with. */
+    private fun importance(kind: Kind): Int = set(kind) ?: when {
+        !kind.pops -> NotificationManagerCompat.IMPORTANCE_DEFAULT
+        // The Expo app sent everything through one channel: who has silenced it stays undisturbed.
+        else -> set(Kind.NEWS)?.takeIf { it < NotificationManagerCompat.IMPORTANCE_DEFAULT } ?: NotificationManagerCompat.IMPORTANCE_HIGH
+    }
+
+    /** Whether the viewer has turned this kind off in Android. */
+    fun blocked(kind: Kind) = importance(kind) == NotificationManagerCompat.IMPORTANCE_NONE
 
     /** Whether the channel may be used. */
     private fun open(kind: Kind): Boolean {
-        if (manager.getNotificationChannelCompat(kind.channel) == null) {
-            val importance = when {
-                !kind.pops -> NotificationManagerCompat.IMPORTANCE_DEFAULT
-                // The Expo app sent everything through one channel: who has silenced it stays undisturbed.
-                blocked(Kind.NEWS.channel) -> NotificationManagerCompat.IMPORTANCE_NONE
-                else -> NotificationManagerCompat.IMPORTANCE_HIGH
-            }
-            manager.createNotificationChannel(NotificationChannelCompat.Builder(kind.channel, importance).setName(kind.title).setLightColor(AMBER).build())
-        }
-        return !blocked(kind.channel)
+        if (set(kind) == null) manager.createNotificationChannel(NotificationChannelCompat.Builder(kind.channel, importance(kind)).setName(kind.title).setLightColor(AMBER).build())
+        return !blocked(kind)
     }
 
     /**
