@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -104,6 +105,8 @@ fun SearchScreen(app: VisparApp, claim: FocusClaim, asked: String?, onAsked: () 
     val asked = searched.length >= MIN_SEARCH
     // By key, or the answer to other words would be there for a moment.
     val answer by key(searched) { remember { if (asked) app.searches.of(SearchText(searched)) else NotAsked }.collectAsStateWithLifecycle() }
+    // A slow answer to words that are no longer there would only hold up the next one.
+    DisposableEffect(searched) { onDispose { app.searches.drop(SearchText(searched)) } }
     val found = (answer as? Load.Done)?.value
     LaunchedEffect(query, found) { app.rememberSoon(query.takeIf { typed.length >= MIN_SEARCH && !found.isNullOrEmpty() }) }
     val all = found.orEmpty()
@@ -221,7 +224,9 @@ private fun SearchField(field: TextFieldState, claim: FocusClaim, tap: KeyboardT
         keyboard?.show()
     }
     val centre = Modifier.onPreviewKeyEvent {
-        if (!tv || it.key != Key.DirectionCenter) return@onPreviewKeyEvent false
+        // Some remotes send "enter" for it.
+        val enter = it.key == Key.Enter || it.key == Key.NumPadEnter
+        if (!tv || it.key != Key.DirectionCenter && !(enter && !typing)) return@onPreviewKeyEvent false
         // With the button up again, or letting go would already press a letter.
         if (it.type == KeyEventType.KeyUp) {
             if (typing) keyboard?.show() else typing = true
@@ -253,7 +258,11 @@ private fun SearchField(field: TextFieldState, claim: FocusClaim, tap: KeyboardT
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Search, showKeyboardOnFocus = !tv || typing),
             onKeyboardAction = {
                 onDone()
-                focus.clearFocus()
+                // Without focus the remote would go anywhere on the page.
+                if (tv) {
+                    typing = false
+                    keyboard?.hide()
+                } else focus.clearFocus()
             },
             decorator = { letters ->
                 Box(contentAlignment = Alignment.CenterStart) {

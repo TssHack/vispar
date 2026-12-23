@@ -2,9 +2,12 @@ package com.fazli.vispar.data
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /** So many answers are kept for pages that are not on screen. */
@@ -20,7 +23,7 @@ sealed interface Load<out T> {
 /** Answers of the catalogue by key. `ready`: an answer that is there without asking, looked for whenever a page opens. */
 class Answers<K, T>(private val scope: CoroutineScope, private val freshMs: Long = Long.MAX_VALUE, private val ready: (K) -> T? = { null }, private val read: suspend (K) -> T) {
     private val all = HashMap<K, MutableStateFlow<Load<T>>>()
-    private val reading = HashSet<K>()
+    private val reading = HashMap<K, Job>()
 
     private val Load<T>.found get() = this is Load.Done && value != null
 
@@ -37,17 +40,28 @@ class Answers<K, T>(private val scope: CoroutineScope, private val freshMs: Long
 
     fun load(key: K) {
         val state = all.getOrPut(key) { MutableStateFlow(Load.Loading) }
-        if (!reading.add(key)) return
+        if (key in reading) return
         if (!state.value.found) state.value = Load.Loading
-        scope.launch {
+        // Known before it runs: it could end at once.
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 state.value = Load.Done(withRetry { read(key) }, System.currentTimeMillis())
             } catch (e: CatalogueError) {
                 if (!state.value.found) state.value = Load.Failed(e)
             } finally {
-                reading -= key
+                // Unless it was dropped, and asked again since.
+                if (reading[key] === coroutineContext.job) reading -= key
             }
         }
+        reading[key] = job
+        job.start()
+    }
+
+    /** Nobody waits for this answer any more. What is there already stays. */
+    fun drop(key: K) {
+        val job = reading.remove(key) ?: return
+        job.cancel()
+        if (all[key]?.value !is Load.Done) all -= key
     }
 
     /** The connection works again: what failed is asked once more. */
