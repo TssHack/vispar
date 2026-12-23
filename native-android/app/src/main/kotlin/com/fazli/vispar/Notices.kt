@@ -32,6 +32,9 @@ class Notices(private val app: VisparApp, storage: KeyValueStore) {
     private val state = MutableStateFlow(Feed())
     val feed = state.asStateFlow()
 
+    /** A build for another server without a key asks that one for everything. */
+    private val server = BuildConfig.API_BASE.takeIf { it.isNotEmpty() && BuildConfig.API_KEY.isEmpty() }?.trimEnd('/') ?: PUBLIC_API
+
     private var askedAt = 0L
     private var asking: Deferred<Feed>? = null
 
@@ -42,7 +45,9 @@ class Notices(private val app: VisparApp, storage: KeyValueStore) {
         // Not started before it is known here: it could end at once.
         val request = app.scope.async(start = CoroutineStart.LAZY) {
             try {
-                parseFeed(app.http.json("$PUBLIC_API/notices", timeoutMs)).also {
+                parseFeed(app.http.json("$server/notices", timeoutMs)).also {
+                    // Known first, or a message that was closed long ago would show for a moment.
+                    seen.load()
                     state.value = it
                     askedAt = System.currentTimeMillis()
                 }

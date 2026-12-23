@@ -39,8 +39,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // Opened again by Android, the pages are kept and the link is an old one.
-        if (savedInstanceState == null) link = intent.data
+        // Opened again by Android, the pages are kept and the link is an old one. So it is from the list of recent apps.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) link = intent.data
         setContent { Root(application as VisparApp) }
     }
 

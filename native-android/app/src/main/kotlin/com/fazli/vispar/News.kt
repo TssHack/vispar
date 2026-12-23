@@ -109,10 +109,12 @@ class News(private val app: VisparApp, private val catalogue: Catalogue, storage
         val watched = pickSeries(activity, known.episodeChecks)
         if (watched.isEmpty()) return@withLock
         val counts = coroutineScope { watched.map { async { it to count(it) } }.awaitAll() }.mapNotNull { (id, n) -> n?.let { id to it } }.toMap()
+        // Offline nobody had a turn, and the next look must not wait.
+        if (counts.isEmpty()) return@withLock
         val (fresh, next) = diffEpisodes(known.episodes, counts)
         val now = System.currentTimeMillis()
-        // Offline nobody had a turn. Otherwise a series that cannot be read gives its place to the next one.
-        val turns = if (counts.isEmpty()) emptyMap() else watched.associate { "$it" to now }
+        // A series that cannot be read gives its place to the next one.
+        val turns = watched.associate { "$it" to now }
         seen.update { it.copy(episodes = next, lastEpisodeCheck = now, episodeChecks = (known.episodeChecks + turns).filterKeys { id -> id.toLongOrNull() in names }) }
         for (one in fresh) {
             app.notifier.show(

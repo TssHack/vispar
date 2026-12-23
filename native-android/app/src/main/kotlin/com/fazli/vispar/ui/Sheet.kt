@@ -52,9 +52,12 @@ import com.fazli.vispar.R
 
 private val Veil = Color(0xFF040407)
 
-/** What lies over the page: a veil that closes it, and the panel. It has insets of its own, so read those of the page outside. */
+/**
+ * What lies over the page: a veil that closes it, and the panel. It has insets of its own, so read those of the
+ * page outside. `closes`: whether `onClose` does that now.
+ */
 @Composable
-fun SheetWindow(onClose: () -> Unit, fade: Boolean, veil: Float, panel: @Composable BoxScope.() -> Unit) {
+fun SheetWindow(onClose: () -> Unit, fade: Boolean, veil: Float, closes: Boolean = true, panel: @Composable BoxScope.() -> Unit) {
     val dark = colors.dark
     val close by rememberUpdatedState(onClose)
     val page = LocalActivity.current?.window
@@ -85,6 +88,7 @@ fun SheetWindow(onClose: () -> Unit, fade: Boolean, veil: Float, panel: @Composa
                     .background(Veil.copy(alpha = veil))
                     .pointerInput(Unit) { detectTapGestures { close() } }
                     .semantics {
+                        if (!closes) return@semantics
                         contentDescription = "بستن"
                         onClick {
                             close()

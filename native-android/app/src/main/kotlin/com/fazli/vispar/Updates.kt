@@ -116,7 +116,7 @@ class Updates(private val app: VisparApp, private val storage: KeyValueStore) {
 
     /** Whether GitHub answered: only it lists every release, so without it "up to date" is not proven. */
     private suspend fun ask(timeoutMs: Long): Boolean {
-        val feed = app.scope.async { attempt { app.notices.read(force = true, timeoutMs) } != null }
+        val feed = app.scope.async { attempt { app.notices.read(force = true) } != null }
         // Kept whenever it comes, also when this check no longer waits for it.
         val releases = app.scope.async {
             val list = attempt { parseReleases(app.http.json(RELEASES, timeoutMs, "vispar-App")) } ?: return@async false

@@ -23,6 +23,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -102,17 +103,17 @@ fun Modifier.claims(claim: FocusClaim, place: Any): Modifier {
 
 /** Text has nothing the remote could stop on. Where no control follows, up and down move the page itself. */
 @Composable
-fun Modifier.scrollsPastControls(page: ScrollableState): Modifier {
+fun Modifier.scrollsPastControls(page: ScrollableState, step: Dp = (window.height / 2f).dp): Modifier {
     if (!window.isTv) return this
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
-    val half = with(LocalDensity.current) { window.height.dp.toPx() } / 2
+    val by = with(LocalDensity.current) { step.toPx() }
     return onKeyEvent {
         val down = it.key == Key.DirectionDown
         if (it.type != KeyEventType.KeyDown || !down && it.key != Key.DirectionUp) return@onKeyEvent false
         if (focus.moveFocus(if (down) FocusDirection.Down else FocusDirection.Up)) return@onKeyEvent true
         if (!(if (down) page.canScrollForward else page.canScrollBackward)) return@onKeyEvent false
-        scope.launch { page.animateScrollBy(if (down) half else -half) }
+        scope.launch { page.animateScrollBy(if (down) by else -by) }
         true
     }
 }

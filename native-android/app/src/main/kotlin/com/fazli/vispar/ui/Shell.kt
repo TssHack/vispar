@@ -113,7 +113,7 @@ fun Shell(app: VisparApp, link: Uri?, onFollowed: () -> Unit) {
     val outside = remember(context) { Outside(context, app.toaster) }
     fun follow(to: Uri) {
         // Only a notification brings the address of a page of the web.
-        if (to.scheme == "https") outside.browse("$to")
+        if (to.scheme.equals("https", ignoreCase = true)) outside.browse("${to.normalizeScheme()}")
         // Links without "//" have no parts to ask for.
         else if (to.isHierarchical) pages.follow(listOf(to.host.orEmpty()) + to.pathSegments, to::getQueryParameter)?.let { pages = it }
     }

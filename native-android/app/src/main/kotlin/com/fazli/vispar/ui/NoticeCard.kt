@@ -23,7 +23,7 @@ import com.fazli.vispar.VisparApp
 
 /** The newest message of the owner, until it is closed. */
 @Composable
-fun NoticeCard(app: VisparApp, follow: (String) -> Unit) {
+fun NoticeCard(app: VisparApp, claim: FocusClaim, follow: (String) -> Unit) {
     val feed by app.notices.feed.collectAsStateWithLifecycle()
     val seen by app.notices.seen.value.collectAsStateWithLifecycle()
     val notice = app.notices.live(feed).find { it.id !in seen.closed } ?: return
@@ -42,7 +42,7 @@ fun NoticeCard(app: VisparApp, follow: (String) -> Unit) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
             Txt(notice.title, Modifier.fillMaxWidth(), size = 15f, weight = 800)
             Txt(notice.body, Modifier.fillMaxWidth(), size = 13f, color = colors.text2, line = 1.8f)
-            notice.url?.let { url -> Button({ follow(url) }, Modifier.padding(top = 8.dp), text = notice.button ?: "مشاهده") }
+            notice.url?.let { url -> Box(Modifier.padding(top = 8.dp)) { Button({ follow(url) }, text = notice.button ?: "مشاهده") } }
         }
         // Easy to hit, but it takes only the room of a smaller one: the rest lies over the edge of the card.
         Box(
@@ -52,7 +52,12 @@ fun NoticeCard(app: VisparApp, follow: (String) -> Unit) {
                 layout(placed.width - over, placed.height - over) { placed.placeRelative(0, -over) }
             },
         ) {
-            Focusable({ app.notices.close(notice.id) }, Modifier.size(44.dp), ringRadius = 14.dp, label = "بستن پیام", contentAlignment = Alignment.Center) { Icon(Icons.CLOSE, 18) }
+            val close = {
+                // The remote is on the card, which goes away.
+                claim.handTo(START)
+                app.notices.close(notice.id)
+            }
+            Focusable(close, Modifier.size(44.dp), ringRadius = 14.dp, label = "بستن پیام", contentAlignment = Alignment.Center) { Icon(Icons.CLOSE, 18) }
         }
     }
 }

@@ -56,10 +56,13 @@ fun UpdateSheet(updates: Updates, outside: Outside) {
     val notes = remember(release.body) { cleanNotes(release.body) }
     val day = remember(release.publishedAt) { persianDay(release.publishedAt) }
     val file = remember(release) { updates.file(release) }
-    SheetWindow(updates::dismiss, fade = true, veil = 0.72f) {
+    val scroll = rememberScrollState()
+    SheetWindow(updates::dismiss, fade = true, veil = 0.72f, closes = !required || state.tried) {
         val shape = if (centered) RoundedCornerShape(28.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         Column(
             Modifier
+                // The only way for a remote to read all of it.
+                .scrollsPastControls(scroll, 150.dp)
                 .align(if (centered) Alignment.Center else Alignment.BottomCenter)
                 .then(if (centered) Modifier.width(520.dp) else Modifier.fillMaxWidth())
                 .heightIn(max = (window.height * 0.86f).dp)
@@ -84,7 +87,7 @@ fun UpdateSheet(updates: Updates, outside: Outside) {
             }
             if (notes.isNotEmpty()) {
                 // Only this part gives way on a short screen: the buttons below always stay in view.
-                Box(Modifier.weight(1f, fill = false).heightIn(max = 340.dp).clip(RoundedCornerShape(16.dp)).verticalScroll(rememberScrollState())) {
+                Box(Modifier.weight(1f, fill = false).heightIn(max = 340.dp).clip(RoundedCornerShape(16.dp)).verticalScroll(scroll)) {
                     Column(Modifier.fillMaxWidth().background(colors.surface2, RoundedCornerShape(16.dp)).padding(14.dp), Arrangement.spacedBy(6.dp)) {
                         Txt("تغییرات این نسخه", Modifier.fillMaxWidth(), size = 13f, weight = 700, color = colors.text2)
                         Txt(notes, Modifier.fillMaxWidth(), size = 14f, color = colors.text2, line = 1.9f)
