@@ -188,9 +188,89 @@ search() {
   shot "$1-7-history"
 }
 
+follow() {
+  adb shell "am start -W -a android.intent.action.VIEW -d '$1' $package" >/dev/null
+}
+
 # Opens a file in the player by its address, which must be encoded.
 play() {
-  adb shell "am start -W -a android.intent.action.VIEW -d 'vispar://player?title=Sample&url=$1' $package" >/dev/null
+  follow "vispar://player?title=Sample&url=$1"
+}
+
+# On a phone that the player turned on its side, in thousandths of the screen.
+tap_wide() {
+  adb shell input tap $((height * $1 / 1000)) $((width * $2 / 1000))
+}
+
+# Shows the controls. A label at the edge cannot be tapped then: the dump leaves out what lies beside the bars.
+controls() {
+  tap_wide 200 500
+  sleep 1
+}
+
+# The Expo app sometimes opens a link paused.
+pause() {
+  if [ "$(adb exec-out screencap | md5sum)" != "$(sleep 1; adb exec-out screencap | md5sum)" ]; then
+    controls
+    tap_wide 500 500
+  fi
+  sleep 3
+}
+
+# A film and a series of the catalogue: the place that is kept, the question where to go on, and the next episode.
+watch() {
+  local film='vispar://player?type=movie&id=36617&title=Film' series='vispar://player?type=serie&id=36609&s=0&e=0&title=Series'
+  follow "$film"
+  sleep 25
+  shot "$1-1-film"
+  if [ "${DEVICE:-phone}" = tv ]; then
+    keys RIGHT RIGHT RIGHT RIGHT RIGHT RIGHT
+    sleep 12
+    shot "$1-2-later"
+    adb shell input keyevent KEYCODE_BACK
+  else
+    controls
+    tap_wide 500 737
+    sleep 12
+    shot "$1-2-later"
+    controls
+    tap_wide 922 113
+  fi
+  sleep 5
+  shot "$1-3-left"
+  follow "$film"
+  for second in 5 9 13; do
+    sleep 3
+    shot "$1-4-question-$second"
+  done
+  if [ "${DEVICE:-phone}" = tv ]; then keys CENTER; else tap_label 'ادامه"'; fi
+  sleep 8
+  shot "$1-5-goes-on"
+  if [ "${DEVICE:-phone}" = tv ]; then
+    adb shell input keyevent KEYCODE_BACK
+  else
+    controls
+    tap_wide 922 113
+  fi
+  sleep 4
+  follow "$series"
+  sleep 25
+  shot "$1-6-episode"
+  if [ "${DEVICE:-phone}" = tv ]; then
+    keys DOWN
+    sleep 1
+    shot "$1-7-controls"
+    return
+  fi
+  controls
+  shot "$1-7-controls"
+  tap_wide 945 737
+  for second in 3 6 9 12 15; do
+    sleep 2
+    shot "$1-8-end-$second"
+  done
+  sleep 15
+  shot "$1-9-next"
 }
 
 # A stream, a file with several sounds and subtitles, and a file that is not there.
@@ -214,12 +294,10 @@ player() {
     sleep 2
     shot "$1-4-more"
   else
-    # A phone turns the player on its side.
-    adb shell input tap $((height / 5)) $((width / 2))
-    sleep 1
+    controls
     shot "$1-2-controls"
-    adb shell input tap $((height / 2)) $((width / 2))
-    sleep 3
+    sleep 5
+    pause
     shot "$1-3-paused"
     tap_label 'گزینه‌های بیشتر'
     sleep 2
@@ -230,10 +308,10 @@ player() {
   adb shell input keyevent KEYCODE_BACK
   sleep 3
   play "$tracks"
-  sleep 25
-  shot "$1-5-tracks"
-  sleep 2
-  shot "$1-5-tracks-later"
+  for second in 8 11 14 17; do
+    sleep 3
+    shot "$1-5-tracks-$second"
+  done
   if [ "${DEVICE:-phone}" = tv ]; then
     keys CENTER
     sleep 3
@@ -244,10 +322,7 @@ player() {
     sleep 2
     shot "$1-7-menu"
   else
-    adb shell input tap $((height / 5)) $((width / 2))
-    sleep 1
-    adb shell input tap $((height / 2)) $((width / 2))
-    sleep 3
+    pause
     for menu in 'گزینه‌های بیشتر' 'سرعت پخش' 'کیفیت' 'زیرنویس'; do
       tap_label "$menu"
       sleep 2
@@ -255,7 +330,7 @@ player() {
       adb shell input keyevent KEYCODE_BACK
       sleep 1
     done
-    tap_label 'خروج از تمام‌صفحه'
+    tap_wide 922 888
     sleep 4
     shot "$1-7-upright"
     tap_label 'زیرنویس'
@@ -288,6 +363,8 @@ for app in expo kotlin; do
       search "$app-$theme-search"
     elif [ "${PART:-lists}" = player ]; then
       player "$app-$theme-player"
+    elif [ "${PART:-lists}" = watch ]; then
+      watch "$app-$theme-watch"
     elif [ "${DEVICE:-phone}" = tv ]; then
       adb shell input keyevent KEYCODE_DPAD_DOWN
       sleep 2

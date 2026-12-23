@@ -385,7 +385,7 @@ private class Film(private val app: VisparApp, val page: Page.Player, private va
     /** For a report about a failure. */
     fun report(): String {
         val attempt = attempt ?: return ""
-        return diagnostic("Android", attempt.source, decoder.error.orEmpty(), attempt.failed.size + 1, position) + "\nreadyMs=${readyMs ?: "unknown"} stalls=$stalls"
+        return diagnostic("android", attempt.source, decoder.error.orEmpty(), attempt.failed.size + 1, position) + "\nreadyMs=${readyMs ?: "unknown"} stalls=$stalls"
     }
 }
 
