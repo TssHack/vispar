@@ -78,6 +78,11 @@ jobs:
           fi
           sdkmanager --install emulator "$image" >/dev/null
           echo no | avdmanager create avd --force -d "$device" -n compare -k "$image" -p "$ANDROID_AVD_HOME/compare.avd"
+          # Drawn without a graphics card, the screen of a real tablet is too much: the device stops answering.
+          if [ "$PART" = wide ]; then
+            sed -i -E 's/^(hw.lcd.width) *=.*/\1=1280/; s/^(hw.lcd.height) *=.*/\1=800/; s/^(hw.lcd.density) *=.*/\1=160/; s/^(hw.ramSize) *=.*/\1=3072/' "$ANDROID_AVD_HOME/compare.avd/config.ini"
+            grep -E 'hw.lcd|ramSize' "$ANDROID_AVD_HOME/compare.avd/config.ini"
+          fi
           # Makes its key first: the emulator would make another one at the same time, and then refuse this one.
           adb start-server
           emulator -avd compare -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect >shots/emulator.log 2>&1 &
