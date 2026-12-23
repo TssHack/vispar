@@ -259,7 +259,7 @@ private fun seriesPart(app: VisparApp, show: Poster, library: Library, m: TitleM
     fun context(s: Int, e: Int) = PlayContext(show.type, show.id, show.title, s, e)
     fun play(s: Int, e: Int) {
         val episode = seasons.getOrNull(s)?.episodes?.getOrNull(e) ?: return
-        val source = app.fileFor(show.type, show.id, episode.sources)
+        val source = pickSource(episode.sources, app.settings.value.value.defaultQuality)
         if (source != null) links.play(source, context(s, e)) else app.toaster.show("برای این قسمت لینکی ثبت نشده", Icons.ALERT)
     }
     val next = nextUp(seasons, last)

@@ -57,6 +57,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
+import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 
 const val PUBLIC_API = "https://cdnd.ehsanjs.ir/api"
@@ -68,6 +69,9 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, error -> Log.e("Vispar", "background work failed", error) })
     val crashes by lazy { Crashes(this) }
     val http by lazy { OkHttpClient() }
+
+    /** A queue of their own: only five requests at a time go to one host, and a page must not wait behind its pictures. */
+    private val pictures by lazy { http.newBuilder().dispatcher(Dispatcher()).build() }
     private val storage by lazy { RkStorage(this) }
 
     val settings by lazy { Stored("vispar.prefs", Settings(), storage, scope, ::readSettings, ::writeSettings) }
@@ -235,7 +239,7 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
-        .components { add(OkHttpNetworkFetcherFactory(callFactory = { http })) }
+        .components { add(OkHttpNetworkFetcherFactory(callFactory = { pictures })) }
         .crossfade(200)
         .build()
 
