@@ -1,9 +1,11 @@
 package com.fazli.vispar
 
 import com.fazli.vispar.core.KeyValueStore
+import com.fazli.vispar.core.NetStatus
 import com.fazli.vispar.core.Release
 import com.fazli.vispar.core.ReleaseAsset
 import com.fazli.vispar.core.SentRelease
+import com.fazli.vispar.core.UpdateCheck
 import com.fazli.vispar.core.offerUpdate
 import com.fazli.vispar.core.parseReleases
 import com.fazli.vispar.core.pickAsset
@@ -46,6 +48,14 @@ data class UpdateState(
     /** The sheet is open. */
     val open: Boolean = false,
 ) {
+    val status get() = when {
+        check == Check.NONE -> UpdateCheck.IDLE
+        check == Check.RUNNING -> UpdateCheck.CHECKING
+        offer != null -> UpdateCheck.AVAILABLE
+        check == Check.DONE -> UpdateCheck.UP_TO_DATE
+        else -> UpdateCheck.ERROR
+    }
+
     /** What there is to install, unless a check is running. */
     val ready get() = offer?.takeIf { check == Check.DONE || check == Check.FAILED }
 }
@@ -81,21 +91,24 @@ class Updates(private val app: VisparApp, private val storage: KeyValueStore) {
         show()
     }
 
-    /** Nobody asked for it: the sheet comes once by itself, unless this version was skipped or closed. */
-    private fun show() {
+    /** Nobody asked for it: once the intro is over the sheet comes by itself, unless this version was skipped or closed. */
+    fun show() {
+        if (!app.start.introOver) return
         val now = state.value
         // Taken back by the server: when it is sent again, it is news again.
         if (now.offer == null) shown = null
-        shown = updateToShow(now.ready, skipped, dismissed, shown, serverDown = false) ?: return
+        shown = updateToShow(now.ready, skipped, dismissed, shown, app.connection.value.value.status == NetStatus.SERVER) ?: return
         state.update { it.copy(open = true) }
     }
 
-    /** At the start, when the viewer comes back, and when the device is `online` again. */
+    fun open() = state.update { it.copy(open = it.offer != null) }
+
+    /** When the viewer comes back, and when the device is `online` again. The first check belongs to the start. */
     fun look(online: Boolean = false) {
         val now = System.currentTimeMillis()
         app.scope.launch {
             loading.join()
-            if (triedAt == 0L || online && state.value.check == Check.FAILED || now - lastCheck > OFTEN && now - triedAt > RETRY_GAP) check(silent = true)
+            if (online && state.value.check == Check.FAILED || now - lastCheck > OFTEN && now - triedAt > RETRY_GAP) check(silent = true)
         }
     }
 

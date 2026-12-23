@@ -33,9 +33,12 @@ import okhttp3.Response
 /** `status` is the answer's code, or null when there was no answer. */
 class CatalogueError(message: String, val status: Int? = null) : Exception(message) {
     val timedOut get() = message == TIMEOUT
+    /** Nobody answered. */
+    val unreachable get() = timedOut || message == NETWORK
 
     companion object {
         const val TIMEOUT = "timeout"
+        const val NETWORK = "network"
     }
 }
 
@@ -44,7 +47,8 @@ private const val TIMEOUT_MS = 30_000L
 /** With another server to turn to, waiting the full time for a silent one only delays the viewer. */
 private const val FIRST_TIMEOUT_MS = 6_000L
 
-class Catalogue(client: OkHttpClient, endpoints: List<Endpoint>) {
+/** `onUnreachable`: no server could be reached for something the viewer waits for. */
+class Catalogue(client: OkHttpClient, endpoints: List<Endpoint>, private val onUnreachable: () -> Unit) {
     /** Only the time of the whole call counts: OkHttp would give up on a slow server after 10 seconds. */
     private val http = client.newBuilder()
         .connectTimeout(0, TimeUnit.MILLISECONDS)
@@ -102,10 +106,11 @@ class Catalogue(client: OkHttpClient, endpoints: List<Endpoint>) {
             } catch (e: CatalogueError) {
                 // A route it does not know says nothing about the rest of the server.
                 if (e.status != 404 && !extra) rotation.failed(server)
+                if (last && !extra && e.unreachable) onUnreachable()
                 if (last) throw e
             }
         }
-        throw CatalogueError("network")
+        throw CatalogueError(CatalogueError.NETWORK)
     }
 
     private suspend fun get(server: Endpoint, path: List<String>, slash: Boolean, timeoutMs: Long): String {
@@ -136,7 +141,7 @@ class Catalogue(client: OkHttpClient, endpoints: List<Endpoint>) {
     }
 }
 
-private fun IOException.asError() = CatalogueError(if (this is InterruptedIOException) CatalogueError.TIMEOUT else "network")
+private fun IOException.asError() = CatalogueError(if (this is InterruptedIOException) CatalogueError.TIMEOUT else CatalogueError.NETWORK)
 
 internal suspend fun Call.await(): Response = suspendCancellableCoroutine { waiting ->
     waiting.invokeOnCancellation { cancel() }

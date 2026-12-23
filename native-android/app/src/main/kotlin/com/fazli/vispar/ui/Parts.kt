@@ -72,6 +72,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -106,6 +107,7 @@ fun Txt(
     /** Bold words in front, in the colour of titles. */
     lead: String = "",
     direction: TextDirection = TextDirection.Content,
+    underline: Boolean = false,
 ) {
     val lineHeight = (size * line).roundToInt().sp
     val lines = remember { intArrayOf(0) }
@@ -117,6 +119,7 @@ fun Txt(
     }
     val style = letters(size, weight, color, align).copy(
         textDirection = direction,
+        textDecoration = if (underline) TextDecoration.Underline else null,
         lineHeight = lineHeight,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
     )

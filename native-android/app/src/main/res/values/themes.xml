@@ -3,6 +3,12 @@
     <style name="Theme.Vispar" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/start_background</item>
     </style>
+    <!-- From the tap on the icon to the first page. -->
+    <style name="Theme.Vispar.Start" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/start_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/start_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.Vispar</item>
+    </style>
     <!-- Questions with two answers. -->
     <style name="Question" parent="android:Theme.Material.Dialog.Alert" />
     <style name="QuestionLight" parent="android:Theme.Material.Light.Dialog.Alert" />

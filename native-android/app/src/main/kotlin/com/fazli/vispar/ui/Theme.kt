@@ -4,6 +4,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -15,7 +18,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.fazli.vispar.R
 import com.fazli.vispar.core.Format
 import com.fazli.vispar.core.Settings
@@ -127,6 +132,14 @@ private val LocalColors = staticCompositionLocalOf { Dark }
 private val LocalFormat = staticCompositionLocalOf { Format() }
 private val LocalWindow = staticCompositionLocalOf<WindowLayout> { error("no window") }
 private val LocalStill = staticCompositionLocalOf { false }
+
+/** Whether something lies between the status bar and the pages. */
+val LocalUnderStrip = staticCompositionLocalOf { false }
+
+/** How much room a page leaves for the status bar. */
+val statusBar: Dp
+    @Composable
+    get() = if (LocalUnderStrip.current) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
 val colors: Palette
     @Composable @ReadOnlyComposable

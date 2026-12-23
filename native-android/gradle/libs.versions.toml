@@ -6,6 +6,7 @@ coroutines = "1.11.0"
 composeBom = "2026.12.00"
 activity = "1.13.1"
 coreKtx = "1.20.0"
+splash = "1.2.0"
 okhttp = "5.5.1"
 coil = "3.7.0"
 lifecycle = "2.11.1"
@@ -21,6 +22,7 @@ compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
+core-splash = { module = "androidx.core:core-splashscreen", version.ref = "splash" }
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
