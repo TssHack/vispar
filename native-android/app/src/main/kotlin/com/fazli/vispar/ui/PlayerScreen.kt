@@ -329,6 +329,8 @@ private class Film(private val app: VisparApp, val page: Page.Player, private va
     fun seekBy(seconds: Int) {
         leaveEnd()
         decoder.seekBy(seconds.toDouble())
+        // The next try starts here, should the file fail before it gets there.
+        position = decoder.time.value
     }
 
     fun toggle() = if (decoder.playing.value) pause() else play()

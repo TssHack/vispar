@@ -80,6 +80,9 @@ class Renderers(context: Context) : DefaultRenderersFactory(context) {
         own.mapTo(out) {
             object : ForwardingRenderer(it) {
                 override fun render(positionUs: Long, elapsedRealtimeUs: Long) = super.render(positionUs - subtitleDelayUs, elapsedRealtimeUs)
+
+                // Late subtitles must not hold up the end of the film.
+                override fun isEnded() = subtitleDelayUs > 0 || super.isEnded()
             }
         }
     }

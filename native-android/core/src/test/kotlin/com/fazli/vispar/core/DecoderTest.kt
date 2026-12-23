@@ -21,44 +21,35 @@ class DecoderTest {
     }
 
     private val native = Native()
-    private fun decoder(paused: Boolean = false, start: Double = 0.0, holdSeeks: Boolean = false) = Decoder(native, paused, start, holdSeeks)
+    private fun decoder(start: Double = 0.0) = Decoder(native, start)
 
-    @Test fun `a paused start stops on its first picture`() {
-        val d = decoder(paused = true)
-        d.volume(1.0)
-        assertEquals(listOf("silent"), native.said)
-        d.onPlaying()
-        assertFalse(d.playing.value)
-        d.onTime(0)
-        assertFalse("pause" in native.said)
-        d.onTime(40)
-        assertEquals("pause", native.said.last())
+    @Test fun `a paused start is ready without having played`() {
+        val d = decoder(start = 12.0)
+        assertEquals(12.0, d.time.value, 0.0)
+        d.onTime(12_000)
         d.onPaused()
         assertEquals(PlayStatus.READY, d.status.value)
-    }
-
-    @Test fun `play during the silent start is reported, and has sound`() {
-        val d = decoder(paused = true)
-        d.onPlaying()
-        d.play()
-        assertEquals(listOf("volume 1.0", "play"), native.said)
-        assertTrue(d.playing.value)
-        assertEquals(PlayStatus.READY, d.status.value)
-        d.onTime(900)
-        assertFalse("pause" in native.said)
-        d.pause()
-        assertEquals("pause", native.said.last())
+        assertFalse(d.playing.value)
+        assertEquals(emptyList<String>(), native.said)
     }
 
     @Test fun `play before the file is open waits for it`() {
-        val d = decoder(paused = true)
+        val d = decoder()
         d.play()
+        assertEquals(listOf("play"), native.said)
         assertFalse(d.playing.value)
         d.onPlaying()
         assertTrue(d.playing.value)
     }
 
-    @Test fun `a finished film plays again without a jump`() {
+    @Test fun `a jump before the file is open starts from where it will start`() {
+        val d = decoder(start = 3000.0)
+        d.seekBy(10.0)
+        assertEquals(listOf("seek 3010.0"), native.seeks)
+        assertEquals(3010.0, d.time.value, 0.0)
+    }
+
+    @Test fun `a finished film plays again, from any place`() {
         val d = decoder()
         d.onDuration(10_000)
         d.onPlaying()
@@ -67,74 +58,12 @@ class DecoderTest {
         assertFalse(d.playing.value)
         assertEquals(1, d.endings.value)
         assertEquals(PlayStatus.READY, d.status.value)
-        d.seek(0.0)
-        d.play()
-        assertEquals(emptyList<String>(), native.seeks)
-        d.onPlaying()
-        d.onTime(300)
-        assertTrue(d.playing.value)
-        assertEquals(0.3, d.time.value, 0.0)
-    }
-
-    @Test fun `a jump before the file is open is made once, later`() {
-        val d = decoder()
-        d.seek(42.0)
-        d.onPlaying()
-        d.onTime(100)
-        assertEquals(42.0, d.time.value, 0.0)
-        assertEquals(emptyList<String>(), native.seeks)
-        d.onTime(600)
-        assertEquals(listOf("seek 42.0"), native.seeks)
-        d.onTime(42_100)
-        assertEquals(42.1, d.time.value, 0.0)
+        d.seekBy(-5.0)
         assertEquals(1, native.seeks.size)
-    }
-
-    @Test fun `a stream that cannot jump keeps playing`() {
-        val d = decoder()
         d.onPlaying()
-        d.seek(30.0)
-        d.onNotSeekable()
         d.onTime(5000)
-        d.onNotSeekable()
-        d.onTime(5200)
-        assertEquals(2, native.seeks.size)
-        assertEquals(PlayStatus.READY, d.status.value)
-        assertEquals(5.2, d.time.value, 0.0)
-    }
-
-    @Test fun `the start of a stream waits for the clock, and failures still count`() {
-        val d = decoder(start = 12.0, holdSeeks = true)
-        d.onPlaying()
-        d.onTime(499)
-        assertEquals(emptyList<String>(), native.seeks)
-        d.onTime(500)
-        assertEquals(listOf("seek 12.0"), native.seeks)
-        d.onError("Player encountered an error")
-        assertEquals(PlayStatus.ERROR, d.status.value)
-        // Nothing that comes later takes it back.
-        d.onPlaying()
-        assertEquals(PlayStatus.ERROR, d.status.value)
-    }
-
-    @Test fun `a jump right after the start of a stream waits too`() {
-        val d = decoder(holdSeeks = true)
-        d.onPlaying()
-        d.onTime(100)
-        d.seek(30.0)
-        d.onTime(499)
-        assertEquals(emptyList<String>(), native.seeks)
-        d.onTime(500)
-        d.seek(90.0)
-        assertEquals(listOf("seek 30.0", "seek 90.0"), native.seeks)
-    }
-
-    @Test fun `other files jump at once`() {
-        val d = decoder()
-        d.onPlaying()
-        d.onTime(100)
-        d.seek(30.0)
-        assertEquals(listOf("seek 30.0"), native.seeks)
+        assertTrue(d.playing.value)
+        assertEquals(5.0, d.time.value, 0.0)
     }
 
     @Test fun `a jump stays inside the film`() {
@@ -162,7 +91,7 @@ class DecoderTest {
         d.onDuration(100_000)
         d.onPlaying()
         d.onTime(99_000)
-        d.onError("x")
+        d.fail("x")
         assertFalse(d.playing.value)
         d.onPlaying()
         d.onStopped()
@@ -174,12 +103,12 @@ class DecoderTest {
     @Test fun `loading shows only while playing`() {
         val d = decoder()
         d.onPlaying()
-        d.onBuffering(0.4f)
+        d.onBuffering()
         assertEquals(PlayStatus.LOADING, d.status.value)
-        d.onBuffering(1f)
+        d.onPlaying()
         assertEquals(PlayStatus.READY, d.status.value)
         d.onPaused()
-        d.onBuffering(0.4f)
+        d.onBuffering()
         assertEquals(PlayStatus.READY, d.status.value)
     }
 
