@@ -35,8 +35,8 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [x] Settings, with everything earlier versions saved
 - [x] Description cards
 - [x] Audio, speed, quality and subtitle remembered for each title
-- [ ] The store itself on a device: opening the data of the released app, and going back (the saved list is
-  checked on an emulator with every build; progress, settings and theme are not)
+- [ ] The store itself on a device: opening the data of the released app, and going back (the saved list, a film
+  that was begun and the digits are checked on an emulator with every build)
 - [x] Versions, update choice, messages from the server, which series to look up for new episodes
 - [x] Subtitles: encodings, SRT/VTT, sidecar files, tracks inside MKV
 - [x] Rules of the player: what to try after a failure, what to say, the "back" key, the next episode
@@ -116,8 +116,8 @@ All 57 Android files published so far (2.1.1 to 2.7.1, phone and TV) carry the s
 - have the same package and a higher `versionCode`;
 - pass "Update of the released app" in `android-native.yml`: it installs 2.7.1, the last Expo release, saves a
   title, installs this app over it and looks for the title again, then saves one here and goes back.
-  The test uses the shrunk release build and the saved list on a phone. Watch progress, settings and a
-  TV are not covered by it.
+  The test uses the shrunk release build on a phone, and also looks at a film that was begun and at the
+  settings. It does not cover a TV.
 
 A release has one Android file, `Vispar-<version>-android.apk`, for phones, tablets and TVs. The Expo app on
 a TV takes a file with "tv" in its name first, so there must be none beside it.

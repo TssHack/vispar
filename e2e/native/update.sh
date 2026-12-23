@@ -138,15 +138,18 @@ both=$(saved)
 echo "Saved in this app: $both"
 [ "$(wc -l <<<"$both")" = 2 ]
 adb shell am force-stop "$package"
-adb install -r -g "$released"
+# Only a test device goes back to a lower version.
+adb install -r -d -g "$released"
 start
 wait_for 'content-desc="(افزودن به|حذف از) لیست من"' >/dev/null
+watched_back=$(watching)
+echo "Begun, back in the released app: $watched_back"
 back=$(saved)
 echo "Back in the released app: $back"
 adb exec-out screencap -p >"$shots/3-back.png"
 adb logcat -d -b crash | tee "$shots/crash.log"
 [ ! -s "$shots/crash.log" ]
-if [ "$both" != "$back" ]; then
+if [ "$both" != "$back" ] || [ "$watched" != "$watched_back" ]; then
   echo "::error::The released app does not read what this app saved"
   exit 1
 fi
