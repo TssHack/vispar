@@ -1,6 +1,5 @@
 package com.fazli.vispar.ui
 
-import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.ActivityInfo
@@ -59,6 +58,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.fazli.vispar.VisparApp
+import com.fazli.vispar.copy
 import com.fazli.vispar.core.AudioChoice
 import com.fazli.vispar.core.AudioTrack
 import com.fazli.vispar.core.BackStep
@@ -510,10 +510,6 @@ private fun Session(app: VisparApp, page: Page.Player, onTop: Boolean, links: Li
 
 private val PERSIAN_FILE = Regex("\\.(fa|persian|per)\\.(srt|vtt)", RegexOption.IGNORE_CASE)
 
-private fun copy(context: Context, text: String): Boolean = runCatching {
-    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, text))
-}.isSuccess
-
 /** The picture and all that lies on it. Every attempt has a decoder of its own: nothing late from the last one can reach it. */
 @Composable
 private fun Stage(
@@ -656,7 +652,7 @@ private fun Stage(
     val goNext = {
         val next = found.next
         val file = next?.let { app.fileFor(page.kind, page.title, it.sources) }
-        if (next != null && file != null) links.play(file, next.context) else app.toaster.show("برای قسمت بعد لینکی ثبت نشده", Icons.ALERT)
+        if (next != null && file != null) links.playHere(file, next.context) else app.toaster.show("برای قسمت بعد لینکی ثبت نشده", Icons.ALERT)
     }
     LaunchedEffect(film.countdown, active) {
         val left = film.countdown ?: return@LaunchedEffect
@@ -814,7 +810,7 @@ private fun Stage(
         val here = PlayContext(page.kind, page.title, poster?.title ?: page.name, page.season, page.episode)
         fun otherPlayer() {
             decoder.pause()
-            if (source != null) links.playWith(source, here)
+            if (source != null) links.playWith(source, here, false)
         }
         if (open != null) MenuPanel(open, sizes, { menu = null }) {
             when (open) {
@@ -870,7 +866,7 @@ private fun Stage(
                         },
                         download = {
                             menu = null
-                            if (source != null) links.download(source, here.title)
+                            if (source != null) links.download(source, here.title, true)
                         },
                         copyLink = {
                             menu = null

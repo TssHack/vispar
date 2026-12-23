@@ -5,6 +5,7 @@ import android.widget.ProgressBar
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -12,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -32,10 +35,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -145,6 +150,25 @@ fun letters(size: Float, weight: Int = 400, color: Color = colors.text, align: T
 /** React Native rounds the size of letters up to whole pixels; without that, lines come out narrower here. */
 @Composable
 private fun wholePixels(size: Float) = with(LocalDensity.current) { ceil(size.sp.toPx()).toSp() }
+
+/** An on/off switch with the measures of the one of Android that the Expo app shows. */
+@Composable
+fun Toggle(on: Boolean, change: (Boolean) -> Unit, label: String, modifier: Modifier = Modifier) {
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val at by animateFloatAsState(if (on) 1f else -1f, tween(250), label = "switch")
+    Box(
+        modifier
+            .size(47.dp, 27.dp)
+            .toggleable(on, source, null, role = Role.Switch, onValueChange = change)
+            .semantics { contentDescription = label }
+            .then(if (focused) Modifier.border(2.dp, colors.accent, RoundedCornerShape(14.dp)) else Modifier),
+        Alignment.Center,
+    ) {
+        Box(Modifier.size(34.dp, 14.dp).background(if (on) colors.accent else colors.surface2, CircleShape))
+        Box(Modifier.align(BiasAlignment(at, 0f)).padding(horizontal = 3.dp).shadow(1.dp, CircleShape).size(20.dp).background(Color.White, CircleShape))
+    }
+}
 
 /**
  * Everything that can be pressed. The accent ring shows where the remote or the keyboard is; it is drawn

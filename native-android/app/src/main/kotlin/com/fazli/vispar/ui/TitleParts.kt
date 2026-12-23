@@ -113,7 +113,7 @@ fun SourceList(sources: List<Source>, context: PlayContext, links: Links, claim:
                 }
                 SquareButton(Icons.EXTERNAL, "پخش ${source.quality} با پلیر دیگر", button, Modifier.claims(claim, "file/$i/with")) {
                     onDone()
-                    links.playWith(source, context)
+                    links.playWith(source, context, true)
                 }
                 if (!tv) {
                     if (stream) {
@@ -121,7 +121,7 @@ fun SourceList(sources: List<Source>, context: PlayContext, links: Links, claim:
                     } else {
                         SquareButton(Icons.DOWNLOAD, "دانلود ${source.quality}", button) {
                             onDone()
-                            links.download(source, context.title)
+                            links.download(source, context.title, false)
                         }
                     }
                 }

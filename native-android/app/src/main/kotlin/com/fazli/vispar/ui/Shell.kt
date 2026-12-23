@@ -46,8 +46,11 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import com.fazli.vispar.Outside
 import com.fazli.vispar.VisparApp
+import com.fazli.vispar.core.AppKind
 import com.fazli.vispar.core.ContentType
+import com.fazli.vispar.core.Handler
 import com.fazli.vispar.core.Page
 import com.fazli.vispar.core.Pages
 import com.fazli.vispar.core.PlayContext
@@ -56,6 +59,7 @@ import com.fazli.vispar.core.Progress
 import com.fazli.vispar.core.Source
 import com.fazli.vispar.core.StoreJson
 import com.fazli.vispar.core.Tab
+import com.fazli.vispar.core.handlerOf
 import kotlin.math.PI
 import kotlin.math.cos
 
@@ -66,12 +70,16 @@ class Links(
     val back: () -> Unit,
     val home: () -> Unit,
     val share: (Poster) -> Unit,
+    /** As the settings say: here, in another app, or after a question. */
     val play: (Source, PlayContext) -> Unit,
-    /** The list of other players. */
-    val playWith: (Source, PlayContext) -> Unit,
+    /** Plays here, whatever the settings say. */
+    val playHere: (Source, PlayContext) -> Unit,
+    /** The list of players. `here`: with the one of the app. */
+    val playWith: (Source, PlayContext, here: Boolean) -> Unit,
     /** Goes on where a title was left. */
     val resume: (Progress) -> Unit,
-    val download: (Source, title: String) -> Unit,
+    /** `ask`: whatever the settings say. */
+    val download: (Source, title: String, ask: Boolean) -> Unit,
 )
 
 private val PagesSaver = Saver<Pages, String>(
@@ -105,22 +113,39 @@ fun Shell(app: VisparApp, link: Uri?, onFollowed: () -> Unit) {
     BackHandler(pages.canGoBack, back)
 
     val context = LocalContext.current
+    val outside = remember(context) { Outside(context, app.toaster) }
+    var handing by remember { mutableStateOf<Handing?>(null) }
     val links = remember(context) {
-        // The other apps follow in the order of docs/android-native.md.
-        val later = { what: String -> app.toaster.show("$what در این نسخه‌ی آزمایشی هنوز آماده نیست", Icons.INFO) }
+        val here = { source: Source, what: PlayContext -> pages = pages.play(what, source) }
+        fun ask(source: Source, what: PlayContext, here: (() -> Unit)?) {
+            handing = Handing(AppKind.PLAYER, source.url, what.title, here)
+        }
         Links(
             open = { pages = pages.open(it.type, it.id, it.title) },
             genre = { type, genre -> pages = pages.genre(type, genre) },
             back = back,
             home = { pages = pages.home() },
             share = { share(context, it) },
-            play = { source, what -> pages = pages.play(what, source) },
-            playWith = { _, _ -> later("پخش با برنامه‌های دیگر") },
+            play = { source, what ->
+                when (val to = handlerOf(app.settings.value.value.playerMode)) {
+                    Handler.Own -> here(source, what)
+                    Handler.Ask -> ask(source, what) { here(source, what) }
+                    is Handler.App -> outside.open(to.app, source.url, what.title)
+                }
+            },
+            playHere = here,
+            playWith = { source, what, own -> ask(source, what, if (own) ({ here(source, what) }) else null) },
             resume = { p ->
                 val at = p.episode
                 pages = pages.play(PlayContext(p.poster.type, p.poster.id, p.poster.title, at?.seasonIndex, at?.episodeIndex), episodeId = at?.episodeId)
             },
-            download = { _, _ -> later("دانلود") },
+            download = { source, title, ask ->
+                when (val to = handlerOf(app.settings.value.value.downloaderMode, ask)) {
+                    Handler.Own -> outside.download(source.url)
+                    Handler.Ask -> handing = Handing(AppKind.DOWNLOADER, source.url, title)
+                    is Handler.App -> outside.open(to.app, source.url, title)
+                }
+            },
         )
     }
 
@@ -157,6 +182,10 @@ fun Shell(app: VisparApp, link: Uri?, onFollowed: () -> Unit) {
             }
         }
         ToastHost(app.toaster)
+    }
+    handing?.let { what ->
+        val keep = { mode: String -> app.settings.update { if (what.kind == AppKind.PLAYER) it.copy(playerMode = mode) else it.copy(downloaderMode = mode) } }
+        AppsSheet(what, outside, keep) { handing = null }
     }
 }
 

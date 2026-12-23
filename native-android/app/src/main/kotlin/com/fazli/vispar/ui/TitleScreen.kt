@@ -241,7 +241,7 @@ private fun moviePart(movie: Poster, library: Library, quality: String, gap: Dp,
             Button({ if (source != null) links.play(source, context) }, Modifier.claims(claim, START), label, Icons.PLAY, large = true, enabled = source != null)
             // On narrow phones it would squeeze the play button, and every file below has one of its own.
             if (source != null && !isStreamOnly(source) && !window.isTv && window.width >= 400) {
-                Button({ links.download(source, movie.title) }, icon = Icons.DOWNLOAD, look = ButtonLook.SURFACE, large = true, label = "دانلود")
+                Button({ links.download(source, movie.title, false) }, icon = Icons.DOWNLOAD, look = ButtonLook.SURFACE, large = true, label = "دانلود")
             }
         },
     ) {
