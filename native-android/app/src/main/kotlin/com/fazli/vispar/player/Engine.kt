@@ -1,9 +1,25 @@
 package com.fazli.vispar.player
 
 import android.content.Context
-import android.graphics.Matrix
-import android.net.Uri
-import android.view.TextureView
+import androidx.annotation.OptIn
+import androidx.core.net.toUri
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
+import androidx.media3.common.text.CueGroup
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.fazli.vispar.core.Decoder
 import com.fazli.vispar.core.EngineTrack
 import com.fazli.vispar.core.Playback
@@ -17,54 +33,61 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.videolan.libvlc.LibVLC
-import org.videolan.libvlc.Media
-import org.videolan.libvlc.MediaPlayer
-import org.videolan.libvlc.interfaces.IMedia
-import org.videolan.libvlc.util.VLCVideoLayout
 
-/** With the accelerated decoder the picture of a stream can stop while its sound goes on, after its quality has changed. */
-private val STREAM_OPTIONS = listOf("--codec=avcodec,all", "--avcodec-hw=none")
+/** The servers of the films are often slow. */
+private const val CONNECT_MS = 15_000
+private const val READ_MS = 20_000
 
-/** This version of the library sends one event under a number that it does not know itself, and stops the app over it. */
-private const val RECORD_CHANGED = 293
+/** How often the page hears of the time. */
+private const val TICK_MS = 200L
 
-private class Player(vlc: LibVLC) : MediaPlayer(vlc) {
-    override fun onEventNative(eventType: Int, arg1: Long, arg2: Long, argf1: Float, args1: String?): Event? =
-        super.onEventNative(if (eventType == RECORD_CHANGED) Event.RecordChanged else eventType, arg1, arg2, argf1, args1)
-}
+private const val MAX_BUFFER = 96L * 1024 * 1024
 
-/**
- * Plays one file on one view, until [release]. Everything is called on the main thread; what can take long
- * goes to a thread of its own, one thing after the other.
- */
-class Engine(context: Context, private val start: Double, paused: Boolean, private val stream: Boolean) : Playback {
-    val decoder = Decoder(this, paused, start, holdSeeks = stream)
-    val view = VLCVideoLayout(context)
+/** Plays one file on one view, until [release]. Everything is called on the main thread. */
+@OptIn(UnstableApi::class)
+class Engine(context: Context, private val start: Double, paused: Boolean, private val stream: Boolean) : Playback, Player.Listener {
+    val decoder = Decoder(this, paused)
+    val view = Screen(context)
 
-    private val vlc = LibVLC(context, if (stream) STREAM_OPTIONS else emptyList())
-    private val player: MediaPlayer = Player(vlc)
+    private val renderers = Renderers(context)
+    private val player = ExoPlayer.Builder(context, renderers)
+        .setMediaSourceFactory(
+            DefaultMediaSourceFactory(
+                DefaultDataSource.Factory(
+                    context,
+                    DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(CONNECT_MS).setReadTimeoutMs(READ_MS),
+                ),
+            ),
+        )
+        // What is read ahead lies in the memory of the app, and small TV boxes have little of it.
+        .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes(minOf(Runtime.getRuntime().maxMemory() / 4, MAX_BUFFER).toInt()).build())
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), false)
+        // The headphones were pulled out.
+        .setHandleAudioBecomingNoisy(true)
+        .build()
     private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-
-    /** It outlives the page: closing a connection can take a while. */
-    private val work = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
     private val sound = Sound(context, onPause = { if (loud > 0) pause() }, onQuiet = { quiet = it; applyVolume() })
 
     /** From 0 to 100. */
     private var loud = 100
     private var quiet = false
-    private var rate = 1f
-    private var subtitleDelayMs = 0L
-    private var fit = "contain"
-    private var opened = false
-    private var first = true
+
+    /** The file has been ready once. */
+    private var begun = false
+    private var ended = false
     private var released = false
 
     init {
-        player.setEventListener { onEvent(it) }
+        player.addListener(this)
+        player.setVideoSurfaceView(view.picture)
         // Not with the events: after a silent start the page is told that it plays without one.
         main.launch { decoder.playing.collect { holdSound() } }
-        view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyFit() }
+        main.launch {
+            while (true) {
+                delay(TICK_MS)
+                if (player.isPlaying) tick()
+            }
+        }
     }
 
     /** Once the page has given its first commands. */
@@ -74,88 +97,92 @@ class Engine(context: Context, private val start: Double, paused: Boolean, priva
         } catch (_: URISyntaxException) {
             return decoder.fail("Invalid address")
         }
-        val media = Media(vlc, Uri.parse(url))
-        player.setMedia(media)
-        media.release()
-        attach()
-        opened = true
+        val item = MediaItem.Builder().setUri(url.toUri())
+        if (stream) item.setMimeType(MimeTypes.APPLICATION_M3U8)
+        player.setMediaItem(item.build(), (start * 1000).roundToLong())
+        player.playWhenReady = true
+        player.prepare()
+    }
+
+    // What the player reports.
+
+    override fun onPlaybackStateChanged(playbackState: Int) = report()
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = report()
+
+    private fun report() {
+        if (released) return
+        val plays = player.playWhenReady
+        when (player.playbackState) {
+            Player.STATE_READY -> {
+                ended = false
+                player.duration.takeIf { it != C.TIME_UNSET }?.let(decoder::onDuration)
+                // Paused while it was being opened, it still has to be told that the file is there.
+                if (plays || !begun) decoder.onPlaying()
+                if (!plays) decoder.onPaused()
+                begun = true
+            }
+            Player.STATE_BUFFERING -> {
+                ended = false
+                if (!begun) return
+                if (!plays) return decoder.onPaused()
+                if (!decoder.playing.value) decoder.onPlaying()
+                decoder.onBuffering(0f)
+            }
+            Player.STATE_ENDED -> {
+                if (ended) return
+                ended = true
+                tick()
+                decoder.onStopped()
+            }
+        }
+    }
+
+    private fun tick() = decoder.onTime(player.currentPosition)
+
+    override fun onTracksChanged(tracks: Tracks) {
+        if (released || tracks.isEmpty) return
+        // It would go on without the sound, or without the picture, and say nothing.
+        if (listOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO).any { tracks.containsType(it) && !tracks.isTypeSupported(it, true) }) {
+            decoder.fail("Unsupported codec")
+            return player.stop()
+        }
+        decoder.onTracks(list(tracks, C.TRACK_TYPE_AUDIO), list(tracks, C.TRACK_TYPE_TEXT))
+    }
+
+    private fun list(tracks: Tracks, type: Int) = tracks.groups.filter { it.type == type }.flatMap { group ->
+        (0 until group.length).filter { group.isTrackSupported(it) }.map {
+            val format = group.getTrackFormat(it)
+            EngineTrack("${group.mediaTrackGroup.id}/$it", format.label.orEmpty(), format.language ?: "und", group.isTrackSelected(it))
+        }
+    }
+
+    override fun onVideoSizeChanged(videoSize: VideoSize) = view.shape(videoSize)
+    override fun onRenderedFirstFrame() = view.uncover()
+    override fun onCues(cueGroup: CueGroup) = view.subtitles.setCues(cueGroup.cues)
+
+    override fun onPlayerError(error: PlaybackException) {
+        if (!released) decoder.fail(reason(error))
+    }
+
+    // What the page says.
+
+    override fun play() {
+        if (released) return
+        if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
         player.play()
     }
 
-    private fun attach() = player.attachViews(view, null, true, true)
-
-    private fun onEvent(event: MediaPlayer.Event) {
-        if (released) return
-        when (event.type) {
-            MediaPlayer.Event.Buffering -> decoder.onBuffering(event.buffering / 100)
-            MediaPlayer.Event.Playing -> {
-                decoder.onPlaying()
-                if (first) setUp()
-                first = false
-            }
-            MediaPlayer.Event.Paused -> {
-                decoder.onPaused()
-            }
-            MediaPlayer.Event.Stopped -> {
-                decoder.onStopped()
-                // The next start needs a fresh surface.
-                player.detachViews()
-                attach()
-                first = true
-            }
-            MediaPlayer.Event.EncounteredError -> {
-                decoder.onError("Player encountered an error")
-                later { stop() }
-            }
-            MediaPlayer.Event.TimeChanged -> decoder.onTime(player.getTime())
-            MediaPlayer.Event.LengthChanged -> decoder.onDuration(event.lengthChanged)
-            MediaPlayer.Event.ESAdded, MediaPlayer.Event.ESDeleted -> tellTracks()
-            MediaPlayer.Event.ESSelected -> {
-                tellTracks()
-                if (event.esChangedType == IMedia.Track.Type.Video) applyFit()
-            }
-        }
+    override fun pause() {
+        if (!released) player.pause()
     }
-
-    /** What it forgets, or does not take, before a file runs. */
-    private fun setUp() {
-        // A stream is moved by the decoder itself, once it runs.
-        val from = if (opened && !stream) start else 0.0
-        opened = false
-        main.launch {
-            player.setScale(0f)
-            player.setRate(rate)
-            if (from > 0) player.setTime((from * 1000).roundToLong())
-            player.setSpuDelay(subtitleDelayMs * 1000)
-            applyVolume()
-            // It takes no volume until its sound runs, and does not say when that is.
-            repeat(3) {
-                delay(500)
-                applyVolume()
-            }
-        }
-    }
-
-    private fun tellTracks() {
-        fun tracks(type: Int) = player.getTracks(type).orEmpty().map { EngineTrack(it.id, it.name.orEmpty(), it.language ?: "und", it.selected) }
-        decoder.onTracks(tracks(IMedia.Track.Type.Audio), tracks(IMedia.Track.Type.Text))
-    }
-
-    private fun later(run: MediaPlayer.() -> Unit) {
-        work.launch { if (!player.isReleased) player.run() }
-    }
-
-    override fun play() = later { play() }
-    override fun pause() = later { pause() }
 
     override fun seek(seconds: Double) {
         if (released) return
-        if (player.isSeekable) player.setTime((seconds * 1000).roundToLong()) else decoder.onNotSeekable()
+        if (player.isCurrentMediaItemSeekable) player.seekTo((seconds * 1000).roundToLong()) else decoder.onNotSeekable()
     }
 
     override fun rate(rate: Double) {
-        this.rate = rate.toFloat()
-        if (!released) player.setRate(this.rate)
+        if (!released) player.setPlaybackSpeed(rate.toFloat())
     }
 
     override fun volume(volume: Double, muted: Boolean) {
@@ -165,62 +192,51 @@ class Engine(context: Context, private val start: Double, paused: Boolean, priva
     }
 
     private fun applyVolume() {
-        if (!released) player.setVolume(if (quiet) loud / 2 else loud)
+        if (!released) player.volume = loud / 100f * if (quiet) 0.5f else 1f
     }
 
     private fun holdSound() {
         if (!released) sound.want(decoder.playing.value && loud > 0)
     }
 
-    override fun audio(id: String) {
-        if (!released) player.selectTrack(id)
-    }
+    override fun audio(id: String) = select(C.TRACK_TYPE_AUDIO, id)
+    override fun subtitle(id: String?) = select(C.TRACK_TYPE_TEXT, id)
 
-    override fun subtitle(id: String?) {
+    private fun select(type: Int, id: String?) {
         if (released) return
-        if (id == null) player.unselectTrackType(IMedia.Track.Type.Text) else player.selectTrack(id)
+        val choice = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(type, id == null)
+        if (id != null) {
+            val group = player.currentTracks.groups.find { it.type == type && it.mediaTrackGroup.id == id.substringBeforeLast('/') } ?: return
+            choice.setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, id.substringAfterLast('/').toInt()))
+        }
+        player.trackSelectionParameters = choice.build()
     }
 
     /** For the subtitles that the engine draws itself. */
     fun subtitleDelay(ms: Int) {
-        subtitleDelayMs = ms.toLong()
-        if (!released) player.setSpuDelay(subtitleDelayMs * 1000)
+        renderers.subtitleDelayUs = ms * 1000L
     }
 
     /** contain, cover or fill */
-    fun fit(fit: String) {
-        this.fit = fit
-        applyFit()
-    }
-
-    private fun applyFit() {
-        if (released) return
-        val picture = view.findViewById<TextureView>(org.videolan.R.id.texture_video) ?: return
-        val video = player.getSelectedTrack(IMedia.Track.Type.Video) as? IMedia.VideoTrack
-        val matrix = Matrix()
-        if (video != null && video.width > 0 && video.height > 0 && picture.width > 0 && picture.height > 0) {
-            // The engine has fitted the picture into the view. How much larger the view is, in one of the two directions.
-            val wider = (video.width.toFloat() / video.height) / (picture.width.toFloat() / picture.height)
-            val x = if (wider > 1) 1f else 1 / wider
-            val y = if (wider > 1) wider else 1f
-            when (fit) {
-                "cover" -> maxOf(x, y).let { matrix.setScale(it, it, picture.width / 2f, picture.height / 2f) }
-                "fill" -> matrix.setScale(x, y, picture.width / 2f, picture.height / 2f)
-            }
-        }
-        picture.setTransform(matrix)
-    }
+    fun fit(fit: String) = view.fit(fit)
 
     fun release() {
         if (released) return
         released = true
         main.cancel()
         sound.release()
-        player.setEventListener(null)
-        if (player.getVLCVout().areViewsAttached()) player.detachViews()
-        work.launch {
-            player.release()
-            vlc.release()
-        }
+        player.removeListener(this)
+        player.release()
     }
+}
+
+/** In the words that the rules of the player know, and never with the address: it can be a signed one. */
+@OptIn(UnstableApi::class)
+private fun reason(error: PlaybackException): String = when (error.errorCode) {
+    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, PlaybackException.ERROR_CODE_IO_UNSPECIFIED -> "Network failed"
+    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, PlaybackException.ERROR_CODE_TIMEOUT -> "Network timeout"
+    PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "Response code: ${(error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode}"
+    PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED -> "Cleartext not permitted"
+    in PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED..<PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED -> "Unsupported format"
+    else -> "Playback could not open the file"
 }
