@@ -140,7 +140,8 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
     val start = Start(this)
 
     /** Whether the viewer sees the app. */
-    private var inFront = false
+    var inFront = false
+        private set
 
     /** Follows what is new while the app is in front: as soon as the server answers, and every half hour. */
     suspend fun watch() {
@@ -154,6 +155,15 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
         } finally {
             inFront = false
         }
+    }
+
+    /** Started by Android now and then, with nobody watching. */
+    suspend fun lookWhileClosed() {
+        notices.look()
+        news.look()
+        // The open app shows a sheet.
+        if (!inFront) updates.announce()
+        save()
     }
 
     private fun lookForNews(online: Boolean = false) {
@@ -176,6 +186,7 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
     /** A TV that wakes up is back before its network is. */
     override fun onCreate() {
         super.onCreate()
+        if (!isTv) NewsJob.plan(this)
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 scope.launch {
@@ -207,15 +218,17 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
 
     /** The app may be ended at any time once it is out of sight. */
     fun saveNow() {
-        scope.launch {
-            settings.flush()
-            library.flush()
-            recent.flush()
-            playback.flush()
-            subtitles.flush()
-            notices.seen.flush()
-            news.seen.flush()
-        }
+        scope.launch { save() }
+    }
+
+    private suspend fun save() {
+        settings.flush()
+        library.flush()
+        recent.flush()
+        playback.flush()
+        subtitles.flush()
+        notices.seen.flush()
+        news.seen.flush()
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)

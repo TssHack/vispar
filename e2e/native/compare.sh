@@ -349,6 +349,11 @@ send() {
   echo '{"notices":[{"id":"picture","title":"پیام آزمایشی","body":"این پیام از سرور آمده است و تا وقتی بسته نشود، بالای صفحه‌ی خانه می‌ماند.","url":"/library","button":"دیدن کتابخانه","notify":true,"startsAt":"2026-01-01T00:00:00Z"}],"releases":'"$sent"'}' >"$answers/notices.json"
 }
 
+# Another message instead: its name, and what makes it special.
+say() {
+  echo '{"notices":[{"id":"'"$1"'","title":"پیام '"$1"'","body":"متن پیامی که از سرور آمده است.","startsAt":"2026-01-01T00:00:00Z",'"$2"'}],"releases":[]}' >"$answers/notices.json"
+}
+
 again() {
   adb shell am force-stop $package
   sleep "${2:-2}"
@@ -458,6 +463,43 @@ news() {
   tap_label 'فعلاً ادامه'
   sleep 2
   shot "$1-13-left"
+  send 9.9.0 false
+  case "$1" in kotlin-*) alone "$1" ;; esac
+}
+
+# What the Expo app does not have: the question about notifications, a message that opens by itself, and one that
+# comes while the app is closed.
+alone() {
+  send 1.0.0 false
+  say popup '"popup":true,"notify":true,"url":"/library","button":"دیدن کتابخانه"'
+  again
+  shot "$1-14-popup"
+  tap_label 'دیدن کتابخانه'
+  sleep 3
+  shot "$1-15-followed"
+  adb shell pm revoke $package android.permission.POST_NOTIFICATIONS
+  again
+  shot "$1-16-question"
+  tap_label 'روشن کردن اعلان'
+  sleep 3
+  shot "$1-17-android-asks"
+  adb shell pm grant $package android.permission.POST_NOTIFICATIONS
+  again
+  adb shell input keyevent KEYCODE_HOME
+  sleep 3
+  adb shell am kill $package
+  say closed '"notify":true'
+  adb shell cmd jobscheduler run -f $package 1
+  sleep 4
+  for n in 1 2 3; do shot "$1-18-closed-$n"; done
+  adb shell cmd statusbar expand-notifications
+  sleep 3
+  shot "$1-19-list"
+  adb shell cmd statusbar collapse
+  adb shell cmd jobscheduler run -f $package 1
+  sleep 15
+  # Once is enough.
+  adb shell dumpsys notification --noredact | grep -c 'android.title=.*پیام closed' >"$shots/$1-count.txt" || true
   send 9.9.0 false
 }
 

@@ -29,7 +29,7 @@ data class StartState(val over: Boolean = false, val status: NetStatus = NetStat
 
 /** The way from the launch to the first page. */
 class Start(private val app: VisparApp) {
-    private val launchedAt = SystemClock.elapsedRealtime()
+    private var launchedAt = SystemClock.elapsedRealtime()
     private val state = MutableStateFlow(StartState())
     val value = state.asStateFlow()
 
@@ -39,6 +39,11 @@ class Start(private val app: VisparApp) {
     private val waited = MutableStateFlow(false)
     private var begun = false
     private var lookedAt: Long? = null
+
+    /** The app may have been running for a while without a page, looking for news. */
+    fun opens() {
+        if (!begun) launchedAt = SystemClock.elapsedRealtime()
+    }
 
     /** The start screen can be drawn. */
     fun begin() {

@@ -98,10 +98,13 @@ class Updates(private val app: VisparApp, private val storage: KeyValueStore) {
         // Taken back by the server: when it is sent again, it is news again.
         if (now.offer == null) shown = null
         shown = updateToShow(now.ready, skipped, dismissed, shown, app.connection.value.value.status == NetStatus.SERVER) ?: return
-        state.update { it.copy(open = true) }
+        open()
     }
 
-    fun open() = state.update { it.copy(open = it.offer != null) }
+    fun open() {
+        state.update { it.copy(open = it.offer != null) }
+        state.value.offer?.let { app.notices.sawVersion(it.release.tagName) }
+    }
 
     /** When the viewer comes back, and when the device is `online` again. The first check belongs to the start. */
     fun look(online: Boolean = false) {
@@ -110,6 +113,17 @@ class Updates(private val app: VisparApp, private val storage: KeyValueStore) {
             loading.join()
             if (online && state.value.check == Check.FAILED || now - lastCheck > OFTEN && now - triedAt > RETRY_GAP) check(silent = true)
         }
+    }
+
+    /** While the app is closed: a notification instead of the sheet. */
+    suspend fun announce() {
+        loading.join()
+        if (System.currentTimeMillis() - lastCheck > OFTEN) {
+            check(silent = true)
+            running?.join()
+        }
+        val version = state.value.offer?.release?.tagName ?: return
+        if (version != skipped) app.notices.announceVersion(version)
     }
 
     fun check(silent: Boolean = false) {

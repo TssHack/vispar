@@ -1,9 +1,6 @@
 package com.fazli.vispar.ui
 
-import android.Manifest
 import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +49,7 @@ import com.fazli.vispar.Check
 import com.fazli.vispar.Outside
 import com.fazli.vispar.REPOSITORY
 import com.fazli.vispar.Updates
+import com.fazli.vispar.Kind
 import com.fazli.vispar.VisparApp
 import com.fazli.vispar.copy
 import com.fazli.vispar.core.AppKind
@@ -323,22 +321,28 @@ private fun Data(app: VisparApp) = Section("داده‌ها", Icons.HISTORY) {
 
 @Composable
 private fun Notifications(app: VisparApp, s: Settings, set: ((Settings) -> Settings) -> Unit) = Section("اعلان‌ها و نصب", Icons.BELL) {
-    fun refused() = app.toaster.show("اجازه‌ی اعلان داده نشد. از تنظیمات دستگاه فعالش کنید.", Icons.ALERT)
-    var waiting by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val question = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (app.notifier.allowed) waiting?.invoke() else refused()
-        waiting = null
-    }
-    /** With the permission of the viewer. Before Android 13 there is nothing to ask. */
+    var waiting by remember { mutableStateOf({}) }
+    val ask = askForNotifications(app) { waiting() }
+    /** With the permission of the viewer. */
     fun allowed(then: () -> Unit) {
-        when {
-            app.notifier.allowed -> then()
-            Build.VERSION.SDK_INT < 33 -> refused()
-            else -> {
-                waiting = then
-                question.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
+        waiting = then
+        ask()
+    }
+    // The viewer may have been in the settings of Android meanwhile.
+    var may by remember { mutableStateOf(app.notifier.allowed) }
+    var blocked by remember { mutableStateOf(Kind.entries.filter(app.notifier::blocked)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        may = app.notifier.allowed
+        blocked = Kind.entries.filter(app.notifier::blocked)
+    }
+    val on = s.notifyNewContent || s.notifyEpisodes || s.notifyNotices
+    if (on && !may) {
+        Heading("اعلان‌های ویسپار خاموش است", "تا اجازه‌ی اعلان ندهید، هیچ‌کدام از این‌ها به شما نمی‌رسد", 14f, 600)
+        Button({ allowed { may = true } }, text = "روشن کردن اعلان‌ها", icon = Icons.BELL)
+    } else if (s.notifyNewContent && Kind.NEWS in blocked || s.notifyEpisodes && Kind.EPISODES in blocked || s.notifyNotices && Kind.MESSAGES in blocked) {
+        val context = LocalContext.current
+        Heading("بعضی از اعلان‌ها خاموش است", "در تنظیمات اعلان اندروید برای ویسپار روشنشان کنید", 14f, 600)
+        Button({ openNotificationSettings(context) }, text = "تنظیمات اعلان‌ها", icon = Icons.BELL)
     }
     Switched("اعلان فیلم و سریال جدید", s.notifyNewContent, { on ->
         if (!on) set { it.copy(notifyNewContent = false) } else allowed {
@@ -356,8 +360,8 @@ private fun Notifications(app: VisparApp, s: Settings, set: ((Settings) -> Setti
     Switched("پیام‌های ویسپار", s.notifyNotices, { on ->
         if (!on) set { it.copy(notifyNotices = false) } else allowed { set { it.copy(notifyNotices = true) } }
     }, "خبرهای مهم و نسخه‌های جدید؛ نیاز به روشن بودن اعلان‌ها")
-    if (s.notifyNewContent) {
-        Button({ if (!app.notifier.show("ویسپار", "اعلان‌ها درست کار می‌کنند.")) app.toaster.show("اعلان ارسال نشد", Icons.ALERT) }, text = "ارسال اعلان آزمایشی", icon = Icons.BELL, look = ButtonLook.SURFACE)
+    if (on && may) {
+        Button({ if (!app.notifier.show(Kind.MESSAGES, "ویسپار", "اعلان‌ها درست کار می‌کنند.")) app.toaster.show("اعلان ارسال نشد", Icons.ALERT) }, text = "ارسال اعلان آزمایشی", icon = Icons.BELL, look = ButtonLook.SURFACE)
     }
 }
 
