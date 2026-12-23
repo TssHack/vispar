@@ -320,13 +320,22 @@ private class Film(private val app: VisparApp, val page: Page.Player, private va
     }
 
     fun seekTo(seconds: Double) {
+        if (stays()) return
         leaveEnd()
         val length = decoder.duration.value
         position = maxOf(0.0, if (length > 0) minOf(seconds, length - 1) else seconds)
         decoder.seek(position)
     }
 
+    /** The viewer hears why nothing moves. */
+    private fun stays(): Boolean {
+        if (decoder.movable) return false
+        app.toaster.show("این فایل را نمی‌شود جلو یا عقب برد", Icons.ALERT)
+        return true
+    }
+
     fun seekBy(seconds: Int) {
+        if (stays()) return
         leaveEnd()
         decoder.seekBy(seconds.toDouble())
         // The next try starts here, should the file fail before it gets there.
@@ -337,7 +346,7 @@ private class Film(private val app: VisparApp, val page: Page.Player, private va
 
     fun play() {
         wanted = true
-        if (ended) seekTo(0.0)
+        if (ended && decoder.movable) seekTo(0.0)
         decoder.play()
     }
 
@@ -638,6 +647,7 @@ private fun Stage(
         if (!active || status != PlayStatus.READY || film.resumed || !film.placed) return@LaunchedEffect
         val key = film.key ?: return@LaunchedEffect
         film.resumed = true
+        if (!decoder.movable) return@LaunchedEffect
         val last = app.library.value.value.progress[key]?.takeIf { it.resumable } ?: return@LaunchedEffect
         if (app.settings.value.value.autoResume) {
             film.seekTo(last.position)

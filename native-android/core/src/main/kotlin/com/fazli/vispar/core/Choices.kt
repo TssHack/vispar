@@ -41,10 +41,13 @@ private val LANGUAGES = listOf(
 
 private val NO_LANGUAGE = setOf("", "und", "unknown", "null", "none")
 
-private fun languageOf(track: AudioTrack): String {
+private fun languageOf(track: AudioTrack) = languageCode(track.language, track.text)
+
+/** The two letters of a language, from the tag of a track or else from its name. Empty when neither says one. */
+internal fun languageCode(language: String, name: String = ""): String {
     // The tag first: a name such as "English (Persian dub)" speaks of two languages.
-    val tag = track.language.jsTrim()
-    for (value in listOf(tag, track.text)) LANGUAGES.find { (_, pattern) -> pattern.containsMatchIn(value) }?.let { return it.first }
+    val tag = language.jsTrim()
+    for (value in listOf(tag, name)) LANGUAGES.find { (_, pattern) -> pattern.containsMatchIn(value) }?.let { return it.first }
     return if (tag.lower() in NO_LANGUAGE) "" else tag.lower().split('-', '_').first()
 }
 

@@ -49,6 +49,20 @@ class DecoderTest {
         assertEquals(3010.0, d.time.value, 0.0)
     }
 
+    @Test fun `a file that only plays from its start stays where it is`() {
+        val d = decoder()
+        d.onPlaying()
+        d.onTime(5000)
+        d.onMovable(false)
+        d.seek(60.0)
+        d.seekBy(10.0)
+        assertEquals(emptyList<String>(), native.seeks)
+        assertEquals(5.0, d.time.value, 0.0)
+        d.onMovable(true)
+        d.seekBy(10.0)
+        assertEquals(listOf("seek 15.0"), native.seeks)
+    }
+
     @Test fun `a finished film plays again, from any place`() {
         val d = decoder()
         d.onDuration(10_000)

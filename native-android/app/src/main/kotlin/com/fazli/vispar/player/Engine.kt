@@ -40,6 +40,9 @@ import kotlinx.coroutines.launch
 private const val CONNECT_MS = 15_000
 private const val READ_MS = 20_000
 
+/** So much longer than its file says a film may be. */
+private const val LONGER_MS = 4 * 3_600_000
+
 /** How often the page hears of the time. */
 private const val TICK_MS = 200L
 
@@ -72,6 +75,8 @@ class Engine(context: Context, private val start: Double, paused: Boolean, priva
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), false)
         // The headphones were pulled out.
         .setHandleAudioBecomingNoisy(true)
+        // Some films are longer than their file says. The page itself notices one that stands still.
+        .setStuckPlayingNotEndingTimeoutMs(LONGER_MS)
         .build()
     private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val sound = Sound(context, onPause = { if (loud > 0) pause() }, onQuiet = { quiet = it; applyVolume() })
@@ -79,6 +84,9 @@ class Engine(context: Context, private val start: Double, paused: Boolean, priva
     /** From 0 to 100. */
     private var loud = 100
     private var quiet = false
+
+    /** A film with several sounds begins with the one it names itself. */
+    private var heard = false
 
     /** The file has been ready once. */
     private var begun = false
@@ -129,7 +137,9 @@ class Engine(context: Context, private val start: Double, paused: Boolean, priva
     override fun onTimelineChanged(timeline: Timeline, reason: Int) = length()
 
     private fun length() {
-        if (!released && begun && player.duration != C.TIME_UNSET) decoder.onDuration(player.duration)
+        if (released || !begun) return
+        decoder.onMovable(player.isCurrentMediaItemSeekable)
+        if (player.duration != C.TIME_UNSET) decoder.onDuration(player.duration)
     }
 
     private fun report() {
@@ -170,6 +180,19 @@ class Engine(context: Context, private val start: Double, paused: Boolean, priva
             return player.stop()
         }
         decoder.onTracks(list(tracks, C.TRACK_TYPE_AUDIO), list(tracks, C.TRACK_TYPE_TEXT))
+        if (!heard && tracks.containsType(C.TRACK_TYPE_AUDIO)) {
+            heard = true
+            // Left alone, the player would take the language of the device. The page may have asked for another one just now.
+            if (player.trackSelectionParameters.overrides.keys.none { it.type == C.TRACK_TYPE_AUDIO }) firstSound(tracks)?.let(::audio)
+        }
+    }
+
+    /** Not in a stream: there the tracks are also the qualities of one sound. */
+    private fun firstSound(tracks: Tracks): String? {
+        val sounds = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isTrackSupported(0, true) }
+        if (stream || sounds.size < 2) return null
+        val own = sounds.find { it.getTrackFormat(0).selectionFlags and C.SELECTION_FLAG_DEFAULT != 0 } ?: sounds.first()
+        return if (own.isSelected) null else "${own.mediaTrackGroup.id}/0"
     }
 
     private fun list(tracks: Tracks, type: Int) = tracks.groups.filter { it.type == type }.flatMap { group ->

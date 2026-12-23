@@ -33,7 +33,11 @@ val SubtitleTrack.isPersian: Boolean get() = speaks(PERSIAN)
 
 /** The track to begin with: the language chosen for this title, then the preferred one, then the default of the file. */
 fun pickTrack(tracks: List<SubtitleTrack>, preference: String, saved: String? = null): SubtitleTrack? {
-    if (!saved.isNullOrEmpty()) tracks.find { it.language == saved }?.let { return it }
+    if (!saved.isNullOrEmpty()) {
+        // The file may say "eng" where the decoder says "en".
+        val code = languageCode(saved)
+        (tracks.find { it.language == saved } ?: tracks.find { code.isNotEmpty() && languageCode(it.language) == code })?.let { return it }
+    }
     if (preference != "auto") {
         val wanted = tracks.filter { it.speaks(if (preference == "fa") PERSIAN else ENGLISH) }
         (wanted.find { it.isDefault } ?: wanted.firstOrNull())?.let { return it }
