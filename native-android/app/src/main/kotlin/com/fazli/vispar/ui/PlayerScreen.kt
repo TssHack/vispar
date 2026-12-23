@@ -34,6 +34,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +73,7 @@ import com.fazli.vispar.core.PlaybackChoice
 import com.fazli.vispar.core.Poster
 import com.fazli.vispar.core.Resolved
 import com.fazli.vispar.core.Source
+import com.fazli.vispar.core.StoreJson
 import com.fazli.vispar.core.SubtitleChoice
 import com.fazli.vispar.core.SubtitleSession
 import com.fazli.vispar.core.SubtitleView
@@ -115,7 +118,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** What stays when another file or another episode takes over. */
 @Stable
-private class Frame(full: Boolean, fit: String) {
+private class Frame(full: Boolean, fit: String, private var left: Pair<String, Attempt>? = null) {
     var full by mutableStateOf(full)
 
     /** contain, cover or fill */
@@ -123,6 +126,46 @@ private class Frame(full: Boolean, fit: String) {
 
     /** Someone is watching, so the screen must not go dark. */
     var watched by mutableStateOf(true)
+
+    /** On the screen now. */
+    var film: Film? = null
+
+    /** Where the viewer left this page, when another one covered it or Android closed the app. */
+    fun leftAt(page: Page.Player): Attempt? = left?.takeIf { it.first == page.toString() }?.second
+
+    companion object {
+        val Keeper = listSaver<Frame, Any?>(
+            save = { frame ->
+                val film = frame.film
+                val attempt = film?.left()
+                val rest: List<Any?> = if (attempt == null) emptyList() else listOf(
+                    film.page.toString(),
+                    StoreJson.encodeToString(Source.serializer(), attempt.source),
+                    attempt.position,
+                    attempt.rate,
+                    attempt.muted,
+                    attempt.volume,
+                    attempt.resumed,
+                    attempt.audio?.language,
+                    attempt.audio?.label,
+                )
+                listOf(frame.full, frame.fit) + rest
+            },
+            restore = { all ->
+                val left = if (all.size < 11) null else all[2] as String to Attempt(
+                    StoreJson.decodeFromString(Source.serializer(), all[3] as String),
+                    position = all[4] as Double,
+                    playing = false,
+                    rate = all[5] as Double,
+                    muted = all[6] as Boolean,
+                    volume = all[7] as Double,
+                    resumed = all[8] as Boolean,
+                    audio = (all[9] as String?)?.let { AudioChoice(it, all[10] as String) },
+                )
+                Frame(all[0] as Boolean, all[1] as String, left)
+            },
+        )
+    }
 }
 
 /** How a file is to be played: the first one as it was asked for, a later one from where the last one got to. */
@@ -156,7 +199,7 @@ private const val SAVE_EVERY = 5
 
 /** One file on the screen: what has happened to it so far and what the viewer does with it. */
 @Stable
-private class Film(private val app: VisparApp, private val page: Page.Player, private val attempt: Attempt?, val decoder: Decoder) {
+private class Film(private val app: VisparApp, val page: Page.Player, private val attempt: Attempt?, val decoder: Decoder) {
     /** Both are known once the catalogue has answered. */
     var poster: Poster? = null
     var found = Resolved()
@@ -323,6 +366,22 @@ private class Film(private val app: VisparApp, private val page: Page.Player, pr
         )
     }
 
+    /** To go on from here later. */
+    fun left(): Attempt? {
+        val at = attempt?.let { handOver(it.source) } ?: return null
+        return Attempt(
+            at.source,
+            position = if (ended) 0.0 else at.position,
+            playing = false,
+            rate = at.rate,
+            muted = at.muted,
+            volume = at.volume,
+            // Asked, but not answered yet.
+            resumed = resumed && resumeAt == null,
+            audio = at.audio,
+        )
+    }
+
     /** For a report about a failure. */
     fun report(): String {
         val attempt = attempt ?: return ""
@@ -335,7 +394,7 @@ private class Film(private val app: VisparApp, private val page: Page.Player, pr
 fun PlayerScreen(app: VisparApp, page: Page.Player, onTop: Boolean, links: Links) {
     // A phone goes to full screen by itself, however it is held at the moment.
     val phone = !window.isTv && minOf(window.width, window.height) < 700
-    val frame = remember { Frame(phone, app.settings.value.value.videoFit) }
+    val frame = rememberSaveable(saver = Frame.Keeper) { Frame(phone, app.settings.value.value.videoFit) }
     KeepScreenOn(frame.watched && onTop)
     SystemBars(frame.full, onTop)
     key(page) { Session(app, page, onTop, links, frame) }
@@ -420,7 +479,7 @@ private fun Session(app: VisparApp, page: Page.Player, onTop: Boolean, links: Li
     val request = seasons ?: title
 
     var tries by remember { mutableIntStateOf(0) }
-    val attempts = remember { arrayOfNulls<Attempt>(1) }
+    val attempts = remember { arrayOf(frame.leftAt(page)) }
     val attempt = attempts[0] ?: firstAttempt(app, page, found).also { attempts[0] = it }
     val sources = remember(found.sources, attempt) { sortSources(found.sources).ifEmpty { listOfNotNull(attempt?.source) } }
 
@@ -483,6 +542,10 @@ private fun Stage(
     val engine = remember { attempt?.let { Engine(context, it.position, paused = !active || !it.playing, stream = containerOf(it.source) == "m3u8") } }
     val decoder = remember { engine?.decoder ?: Decoder(Silence) }
     val film = remember { Film(app, page, attempt, decoder) }
+    DisposableEffect(film) {
+        frame.film = film
+        onDispose {}
+    }
     film.poster = poster
     film.found = found
     DisposableEffect(Unit) {
@@ -655,6 +718,8 @@ private fun Stage(
     val held = remember { HashSet<Key>() }
     fun remote(key: Key, again: Boolean): Boolean {
         val asking = film.resumeAt != null
+        // So do those of the page about a failure.
+        if (failed && retry == null) return false
         val side = when (key) {
             Key.DirectionLeft -> -1
             Key.DirectionRight -> 1
@@ -707,7 +772,7 @@ private fun Stage(
             }
         }
         // A key goes to what has the remote. Without the controls nothing would, and it would be lost.
-        if (tv && menu == null && film.resumeAt == null && (!visible || retry != null)) Box(Modifier.size(1.dp).takesFocus().focusable())
+        if (tv && menu == null && film.resumeAt == null && !film.ended && (retry != null || !visible && !failed)) Box(Modifier.size(1.dp).takesFocus().focusable())
 
         val open = menu
         if (visible && open == null && !failed && !film.ended) {

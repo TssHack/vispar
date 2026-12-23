@@ -141,6 +141,7 @@ class Decoder(private val native: Playback, paused: Boolean = false, start: Doub
         if (this.status.value == PlayStatus.ERROR) return
         if (message != null) error = message
         mutableStatus.value = status
+        if (status == PlayStatus.ERROR) mutablePlaying.value = false
     }
 
     fun fail(message: String) = status(PlayStatus.ERROR, message)
@@ -151,7 +152,7 @@ class Decoder(private val native: Playback, paused: Boolean = false, start: Doub
 
     fun onPlaying() {
         running = true
-        if (preview) return
+        if (preview || status.value == PlayStatus.ERROR) return
         status(PlayStatus.READY)
         mutablePlaying.value = true
     }
@@ -194,6 +195,7 @@ class Decoder(private val native: Playback, paused: Boolean = false, start: Doub
         refused = false
         // Playing again opens the file from the start.
         clock = 0
+        if (status.value == PlayStatus.ERROR) return
         when {
             duration.value > 0 && time.value >= duration.value - 2 -> {
                 mutablePlaying.value = false

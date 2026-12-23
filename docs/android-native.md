@@ -78,6 +78,9 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - A phone held on its side when the player opens starts in full screen too, and the next episode stays as the one
   before was: full screen or not, and with the same fit of the picture. The Expo app looks at the width at that moment
   and starts over with every episode.
+- The seconds before the next episode wait while the app is in the background. The Expo app goes on to it unseen.
+- When Android has closed the app in the background, the player comes back paused where it was. The Expo app starts
+  at the home page.
 
 ## The signing key
 Releases are signed with the debug key of the Expo template, which is public. Anyone can sign an APK

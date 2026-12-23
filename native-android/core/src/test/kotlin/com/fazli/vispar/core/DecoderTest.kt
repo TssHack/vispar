@@ -157,6 +157,20 @@ class DecoderTest {
         assertEquals(0, d.endings.value)
     }
 
+    @Test fun `after a failure nothing plays, whatever is still reported`() {
+        val d = decoder()
+        d.onDuration(100_000)
+        d.onPlaying()
+        d.onTime(99_000)
+        d.onError("x")
+        assertFalse(d.playing.value)
+        d.onPlaying()
+        d.onStopped()
+        assertFalse(d.playing.value)
+        assertEquals(PlayStatus.ERROR, d.status.value)
+        assertEquals(0, d.endings.value)
+    }
+
     @Test fun `loading shows only while playing`() {
         val d = decoder()
         d.onPlaying()

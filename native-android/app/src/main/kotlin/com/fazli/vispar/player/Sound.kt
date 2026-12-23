@@ -42,9 +42,15 @@ class Sound(context: Context, private val onPause: () -> Unit, private val onQui
             held = answer == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
             quieter(false)
         } else {
-            held = false
-            if (Build.VERSION.SDK_INT >= 26) manager.abandonAudioFocusRequest(request!!) else manager.abandonAudioFocus(listener)
+            release()
             quieter(false)
         }
+    }
+
+    /** Also after another app took the sound: the device keeps the listener until it is given back. */
+    @Suppress("DEPRECATION")
+    fun release() {
+        held = false
+        if (Build.VERSION.SDK_INT >= 26) manager.abandonAudioFocusRequest(request!!) else manager.abandonAudioFocus(listener)
     }
 }

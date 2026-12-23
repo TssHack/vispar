@@ -62,6 +62,8 @@ class Engine(context: Context, private val start: Double, paused: Boolean, priva
 
     init {
         player.setEventListener { onEvent(it) }
+        // Not with the events: after a silent start the page is told that it plays without one.
+        main.launch { decoder.playing.collect { holdSound() } }
         view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyFit() }
     }
 
@@ -90,11 +92,9 @@ class Engine(context: Context, private val start: Double, paused: Boolean, priva
                 decoder.onPlaying()
                 if (first) setUp()
                 first = false
-                holdSound()
             }
             MediaPlayer.Event.Paused -> {
                 decoder.onPaused()
-                holdSound()
             }
             MediaPlayer.Event.Stopped -> {
                 decoder.onStopped()
@@ -102,7 +102,6 @@ class Engine(context: Context, private val start: Double, paused: Boolean, priva
                 player.detachViews()
                 attach()
                 first = true
-                holdSound()
             }
             MediaPlayer.Event.EncounteredError -> {
                 decoder.onError("Player encountered an error")
@@ -216,7 +215,7 @@ class Engine(context: Context, private val start: Double, paused: Boolean, priva
         if (released) return
         released = true
         main.cancel()
-        sound.want(false)
+        sound.release()
         player.setEventListener(null)
         if (player.getVLCVout().areViewsAttached()) player.detachViews()
         work.launch {

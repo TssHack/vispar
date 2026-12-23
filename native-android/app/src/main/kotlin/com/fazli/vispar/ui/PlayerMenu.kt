@@ -162,10 +162,12 @@ fun SubtitleRows(subtitles: SubtitleView, source: Source?, settings: Settings, a
     val numbers = format
     val burnt = source != null && hasBurntSubtitle(source)
     val status = subtitles.status
-    MenuRow("خاموش", act.off, selected = !subtitles.on, first = subtitles.tracks.none { it.id == subtitles.active })
+    // Tracks can be found while the menu is open.
+    val start = remember { subtitles.active?.takeIf { active -> subtitles.tracks.any { it.id == active } } }
+    MenuRow("خاموش", act.off, selected = !subtitles.on, first = start == null)
     for (track in subtitles.tracks) {
         val shown = track.id == subtitles.active
-        MenuRow(track.title, { act.select(track) }, if (burnt) "زیرنویس داخل تصویر" else "زیرنویس داخلی فایل", shown, first = shown)
+        MenuRow(track.title, { act.select(track) }, if (burnt) "زیرنویس داخل تصویر" else "زیرنویس داخلی فایل", shown, first = track.id == start)
     }
     if (status == SubtitleStatus.DISABLED && source != null && !burnt) MenuRow("روشن کردن زیرنویس", act.on, "دوباره دنبال فایل زیرنویس می‌گردد")
     if (subtitles.tracks.isEmpty() && !subtitles.on && status != SubtitleStatus.DISABLED) {
