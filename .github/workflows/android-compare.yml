@@ -35,6 +35,11 @@ jobs:
         exclude:
           - device: tv
             part: wide
+          # They need a device that may be changed. The TVs that may be cannot run our apps.
+          - device: tv
+            part: news
+          - device: tv
+            part: start
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -72,8 +77,7 @@ jobs:
           device=pixel_6
           if [ "$PART" = wide ]; then device=pixel_tablet; fi
           if [[ "$DEVICE" == tv ]]; then
-            # These parts change the device, which this image does not allow.
-            [[ "$PART" == news || "$PART" == start ]] || image=$(sdkmanager --list | awk '/system-images;android-3[1-6];android-tv;x86_64 / {print $1}' | sort -V | tail -1)
+            image=$(sdkmanager --list | awk '/system-images;android-3[1-6];android-tv;x86_64 / {print $1}' | sort -V | tail -1)
             device=tv_1080p
           fi
           sdkmanager --install emulator "$image" >/dev/null
