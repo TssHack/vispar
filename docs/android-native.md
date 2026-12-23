@@ -54,7 +54,8 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [ ] Film page and series page with seasons and episodes (compared on a phone and a TV in both themes; playing
   elsewhere and downloading only say that they are not ready)
 - [ ] Settings: every switch and section
-- [ ] Player: gestures, controls, speed, sound, quality, subtitles, next episode, resume (written)
+- [ ] Player: gestures, controls, speed, sound, quality, subtitles, next episode, resume (compared on a phone and a TV
+  in both themes, with public files; the files of the catalogue, calls and a real remote were not tried)
 - [ ] Play with / download with other apps
 - [ ] Update sheet, messages, notifications
 
@@ -79,6 +80,7 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
   before was: full screen or not, and with the same fit of the picture. The Expo app looks at the width at that moment
   and starts over with every episode.
 - The seconds before the next episode wait while the app is in the background. The Expo app goes on to it unseen.
+- A paused picture keeps its shape when the phone turns. The Expo app stretches it until it plays again.
 - When Android has closed the app in the background, the player comes back paused where it was. The Expo app starts
   at the home page.
 
