@@ -408,7 +408,7 @@ describe('answers the Kotlin app must give too', () => {
       notices: [
         notice({}), notice({ id: ' 1 ', title: ' a ', url: '/movie/12', button: ' ببین ', notify: true }), notice({ url: '//evil.test' }), notice({ url: '/\\evil.test' }), notice({ url: 'http://a.test', button: 'x' }), notice({ url: 'https://a.test?x=1' }), notice({ url: 'HTTPS://a.test#x', button: '' }), notice({ url: 'https://u@a.test/' }), notice({ url: 'https:///x' }), notice({ url: 'https://a b.test/' }), notice({ url: 'https://a.test\\b/' }), notice({ url: '/' }), notice({ url: 7 }),
         notice({ id: '' }), notice({ title: 5 }), notice({ body: null }), notice({ startsAt: 'soon' }), notice({ startsAt: '2026-13-01' }), notice({ startsAt: 12 }), notice({ startsAt: '2026-12-01' }), notice({ startsAt: '2024-02-29T23:59:59.5+03:30' }), notice({ startsAt: '2000-03-01T00:00-01:00' }), notice({ startsAt: '1969-12-31T23:59:59Z' }), notice({ startsAt: '2026-12-01T25:00:00Z' }),
-        notice({ endsAt: '2026-12-31T00:00:00Z' }), notice({ endsAt: null }), notice({ endsAt: 'never' }), notice({ minVersion: '2.7' }), notice({ maxVersion: 'x' }), notice({ minVersion: null }), notice({ platforms: ['tv', 3] }), notice({ platforms: [] }), notice({ platforms: 'tv' }), notice({ notify: 'true' }), 'x', null,
+        notice({ endsAt: '2026-12-31T00:00:00Z' }), notice({ endsAt: null }), notice({ endsAt: 'never' }), notice({ minVersion: '2.7' }), notice({ maxVersion: 'x' }), notice({ minVersion: null }), notice({ platforms: ['tv', 3] }), notice({ platforms: [] }), notice({ platforms: 'tv' }), notice({ notify: 'true' }), notice({ popup: true }), notice({ popup: 'true' }), 'x', null,
       ],
       releases: [
         { version: '2.8.0', files: [phone, tv], notes: ' n ', publishedAt: start, required: true }, { version: 'v2.9', files: [{ ...phone, size: '5' }, { name: 'a', url: 'http://a.test' }, { name: '', url: 'https://a.test' }, 3] },
@@ -416,7 +416,7 @@ describe('answers the Kotlin app must give too', () => {
       ],
     };
     const at = Date.parse(start);
-    const live = (o: Partial<Notice>): Notice => ({ id: 'n', title: 't', body: 'b', url: null, button: null, notify: false, platforms: null, minVersion: null, maxVersion: null, startsAt: at, endsAt: null, ...o });
+    const live = (o: Partial<Notice>): Notice => ({ id: 'n', title: 't', body: 'b', url: null, button: null, notify: false, popup: false, platforms: null, minVersion: null, maxVersion: null, startsAt: at, endsAt: null, ...o });
     const notices = [live({ id: 'all' }), live({ id: 'tv', platforms: ['tv'] }), live({ id: 'phone', platforms: ['android', 'ios'], startsAt: at + 5 }), live({ id: 'none', platforms: [] }), live({ id: 'old', endsAt: at + 100 }), live({ id: 'min', minVersion: '2.7.2' }), live({ id: 'max', maxVersion: '2.7.1' }), live({ id: 'later', startsAt: at + 200 })];
     const server = (version: string, required = false, assets = [phone, tv]): ServerRelease => ({ ...release(`v${version}`, { assets, body: 'server' }), required });
     const github = [release('v2.8.0'), release('v2.9.0', { prerelease: true }), release('v2.7.1'), release('v3.0.0', { draft: true }), release('nightly')];

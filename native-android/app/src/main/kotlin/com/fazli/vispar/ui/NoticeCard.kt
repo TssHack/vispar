@@ -21,12 +21,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fazli.vispar.VisparApp
 
-/** The newest message of the owner, until it is closed. */
+/** The newest message of the owner that does not open by itself, until it is closed. */
 @Composable
 fun NoticeCard(app: VisparApp, claim: FocusClaim, follow: (String) -> Unit) {
     val feed by app.notices.feed.collectAsStateWithLifecycle()
     val seen by app.notices.seen.value.collectAsStateWithLifecycle()
-    val notice = app.notices.live(feed).find { it.id !in seen.closed } ?: return
+    val notice = app.notices.live(feed).find { !it.popup && it.id !in seen.closed } ?: return
     val shape = RoundedCornerShape(18.dp)
     Row(
         Modifier
