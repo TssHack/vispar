@@ -392,6 +392,14 @@ private fun screenReader(): Boolean {
     return on
 }
 
+/** The file that was asked for. Opened without one, as from "continue watching", the usual one, once they are known. */
+private fun firstAttempt(app: VisparApp, page: Page.Player, found: Resolved): Attempt? {
+    val asked = page.url?.let { url -> found.sources.find { it.url == url } ?: Source(0, page.quality, "", url) }
+    val source = asked ?: app.fileFor(page.kind, page.title, found.sources) ?: return null
+    val rate = app.playback.value.value[progressKey(page.kind, page.title)]?.rate.takeIf { page.kind == ContentType.SERIE }
+    return Attempt(source, rate = rate ?: 1.0)
+}
+
 /** One film or episode: looks up its files and plays one after the other until one works. */
 @Composable
 private fun Session(app: VisparApp, page: Page.Player, onTop: Boolean, links: Links, frame: Frame) {
@@ -413,12 +421,7 @@ private fun Session(app: VisparApp, page: Page.Player, onTop: Boolean, links: Li
 
     var tries by remember { mutableIntStateOf(0) }
     val attempts = remember { arrayOfNulls<Attempt>(1) }
-    val attempt = attempts[0] ?: run {
-        val asked = page.url?.let { url -> found.sources.find { it.url == url } ?: Source(0, page.quality, "", url) }
-        val choice = app.playback.value.value[progressKey(page.kind, page.title)]
-        // Opened without a file, as from "continue watching": the usual one, once they are known.
-        (asked ?: app.fileFor(page.kind, page.title, found.sources))?.let { Attempt(it, rate = choice?.rate.takeIf { page.kind == ContentType.SERIE } ?: 1.0) }
-    }.also { attempts[0] = it }
+    val attempt = attempts[0] ?: firstAttempt(app, page, found).also { attempts[0] = it }
     val sources = remember(found.sources, attempt) { sortSources(found.sources).ifEmpty { listOfNotNull(attempt?.source) } }
 
     when {
@@ -550,7 +553,7 @@ private fun Stage(
     var seekFocused by remember { mutableStateOf(false) }
     var pokes by remember { mutableIntStateOf(0) }
     val reader = screenReader()
-    val poke = {
+    val poke: () -> Unit = {
         visible = true
         pokes++
     }
