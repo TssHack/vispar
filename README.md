@@ -95,15 +95,14 @@ Preview the TV layout in any browser with `?tv=1`, the iOS install guide with `?
 
 | Platform | How you get it |
 | --- | --- |
-| Android | `Vispar-*-android.apk` from [Releases](https://github.com/TssHack/vispar/releases/latest), or `npm run android` |
-| Android TV | `Vispar-*-android-tv.apk` from Releases (leanback launcher, banner and D-pad focus). Built with the `react-native-tvos` fork |
+| Android phones, tablets and TVs | `Vispar-*-android.apk` from [Releases](https://github.com/TssHack/vispar/releases/latest), one small file for all of them (Android 7 and later). It is the Kotlin app of [`native-android/`](docs/android-native.md) |
 | iOS | `Vispar-*-ios-unsigned.ipa` for iPhone and iPad (unsigned, see below). Or open the web app in Safari and follow the in-app *Add to Home Screen* guide |
 | Web / PWA | [vispar.ehsanjs.ir](https://vispar.ehsanjs.ir), or `npm run build:web` and host the `dist/` folder (`vercel.json` is included) |
 | Windows | `Vispar-*-win-*.exe` (installer) or the portable build |
 | macOS | `Vispar-*-mac-*.dmg` |
 | Linux | `Vispar-*-linux-*.AppImage` (any distro), `.deb` (Debian, Ubuntu), `.rpm` (Fedora: `sudo dnf install ./Vispar-*.rpm`) or `.pacman` (Arch: `sudo pacman -U Vispar-*.pacman`) |
 
-Both APKs are built on GitHub's runners by the **Android builds** workflow (`.github/workflows/android.yml`, no EAS account needed). They are signed with the standard debug key, so they install directly but are not meant for the Play Store. Install the TV APK from a USB drive or with `adb install`.
+The APK is built on GitHub's runners by the **Android (Kotlin)** workflow (`.github/workflows/android-native.yml`). It is signed with the standard debug key, so it installs directly but is not meant for the Play Store. On a TV, install it from a USB drive or with `adb install`. The **Android builds** workflow still builds the Expo app for Android, for comparisons only.
 
 ### iOS builds
 

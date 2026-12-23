@@ -91,7 +91,7 @@ cd desktop && npm install && npx electron-builder
 ## انتشار نسخه‌ی جدید
 
 1. شماره‌ی نسخه را در `app.json` (به‌همراه `versionCode`)، `package.json` و `desktop/package.json` بالا ببرید و تغییرات را در `CHANGELOG.md` بنویسید.
-2. تگ `v<نسخه>` را پوش کنید. ورک‌فلوهای `Android builds`، `iOS builds` و `Desktop builds` فایل‌ها را می‌سازند و به Release همان تگ اضافه می‌کنند.
+2. تگ `v<نسخه>` را پوش کنید. ورک‌فلوهای `Android (Kotlin)`، `iOS builds` و `Desktop builds` فایل‌ها را می‌سازند و به Release همان تگ اضافه می‌کنند.
 
 توضیحات Release همان «تغییرات این نسخه» است که در اپ نمایش داده می‌شود.
 
