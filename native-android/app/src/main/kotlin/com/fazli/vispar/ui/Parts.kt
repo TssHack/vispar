@@ -187,6 +187,8 @@ fun Focusable(
     selected: Boolean? = null,
     padding: PaddingValues = PaddingValues(),
     contentAlignment: Alignment = Alignment.TopStart,
+    /** A thick border of the control itself: the ring lies on it instead of around it. */
+    border: Dp = 0.dp,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -206,7 +208,7 @@ fun Focusable(
                 drawContent()
                 if (focused && ring) {
                     // 3 dp wide, its outer edge 4 dp outside the control.
-                    val out = 2.5.dp.toPx()
+                    val out = (2.5.dp - border).toPx()
                     drawRoundRect(
                         accent,
                         topLeft = Offset(-out, -out),

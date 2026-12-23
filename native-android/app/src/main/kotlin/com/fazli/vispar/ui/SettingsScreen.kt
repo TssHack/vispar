@@ -152,10 +152,11 @@ private fun Appearance(s: Settings, set: ((Settings) -> Settings) -> Unit, theme
                     label = "تم ${t.label}",
                     selected = selected,
                     contentAlignment = Alignment.Center,
+                    border = if (selected) 2.dp else 1.dp,
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         val swatch = RoundedCornerShape(8.dp)
-                        Row(Modifier.size(44.dp, 30.dp).clip(swatch).outline(colors.lineStrong, swatch)) {
+                        Row(Modifier.size(44.dp, 30.dp).outline(colors.lineStrong, swatch).padding(1.dp).clip(RoundedCornerShape(7.dp))) {
                             Box(Modifier.weight(1f).fillMaxHeight().background(t.first))
                             Box(Modifier.weight(1f).fillMaxHeight().background(t.second))
                         }

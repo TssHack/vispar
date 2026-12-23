@@ -73,6 +73,8 @@ jobs:
           fi
           sdkmanager --install emulator "$image" >/dev/null
           echo no | avdmanager create avd --force -d "$device" -n compare -k "$image" -p "$ANDROID_AVD_HOME/compare.avd"
+          # Makes its key first: the emulator would make another one at the same time, and then refuse this one.
+          adb start-server
           emulator -avd compare -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect >shots/emulator.log 2>&1 &
           timeout 180 adb wait-for-device
           timeout 240 bash -c '
