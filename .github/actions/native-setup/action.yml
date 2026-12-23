@@ -1,0 +1,26 @@
+name: Set up the Kotlin build
+description: Java, Gradle and the key of the released APKs
+inputs:
+  gradle-version:
+    description: Version of Gradle
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: 17
+    - uses: gradle/actions/setup-gradle@v6
+      with:
+        gradle-version: ${{ inputs.gradle-version }}
+    # The released APKs are signed with the key in the Expo template.
+    - name: Get the signing key
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      run: |
+        version=$(node -p "require('$GITHUB_WORKSPACE/package-lock.json').packages['node_modules/expo'].version")
+        npm pack "expo@$version" >/dev/null
+        tar xzf "expo-$version.tgz" package/template.tgz
+        tar xzf package/template.tgz package/android/app/debug.keystore
+        echo "VISPAR_KEYSTORE=$PWD/package/android/app/debug.keystore" >>"$GITHUB_ENV"

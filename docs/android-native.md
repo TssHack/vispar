@@ -1,8 +1,8 @@
 # Vispar for Android in Kotlin
 
-The Android app (phone, tablet and TV) is being rewritten in Kotlin and Jetpack Compose, in
-`native-android/`. iOS, desktop and web stay on the Expo code, which also keeps building the released
-Android app until the new one matches it. Nothing changes for viewers before the switch.
+The Android app (phone, tablet and TV) is written in Kotlin and Jetpack Compose, in `native-android/`, and
+is released from there since 2.8.0. iOS, desktop and web stay on the Expo code. It can still build an
+Android app by hand ("Android builds"), to compare the two.
 
 ## Rules
 
@@ -35,8 +35,8 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [x] Settings, with everything earlier versions saved
 - [x] Description cards
 - [x] Audio, speed, quality and subtitle remembered for each title
-- [ ] The store itself on a device: opening the data of the released app, and going back (the saved list is
-  checked on an emulator with every build; progress, settings and theme are not)
+- [ ] The store itself on a device: opening the data of the released app, and going back (the saved list, a film
+  that was begun and the digits are checked on an emulator with every build)
 - [x] Versions, update choice, messages from the server, which series to look up for new episodes
 - [x] Subtitles: encodings, SRT/VTT, sidecar files, tracks inside MKV
 - [x] Rules of the player: what to try after a failure, what to say, the "back" key, the next episode
@@ -107,19 +107,22 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 Releases are signed with the debug key of the Expo template, which is public. Anyone can sign an APK
 that Android accepts as an update of Vispar. A new key cannot simply replace it: Android refuses an
 update with another key, and reinstalling loses the library. APK Signature Scheme v3 can hand over from
-the old key to a new one on Android 9 and later. This is to be decided before the first Kotlin release.
+the old key to a new one on Android 9 and later. So far the key has stayed the same.
 
 All 57 Android files published so far (2.1.1 to 2.7.1, phone and TV) carry the same certificate, SHA-256
 `FA:C6:17:45:…`, so one signing key serves everybody who has the app. A release of the Kotlin app must:
 - be signed with that key, or with a new one that the old key vouches for (v3 rotation; Android 8 and
   earlier still need a file with the old signature);
 - have the same package and a higher `versionCode`;
-- pass "Update of the released app" in `android-native.yml`: it installs the newest release, saves a
+- pass "Update of the released app" in `android-native.yml`: it installs 2.7.1, the last Expo release, saves a
   title, installs this app over it and looks for the title again, then saves one here and goes back.
-  The test uses the shrunk release build and the saved list on a phone. Watch progress, settings and a
-  TV still have to be tried before the first release.
+  The test uses the shrunk release build on a phone, and also looks at a film that was begun and at the
+  settings. It does not cover a TV.
+
+A release has one Android file, `Vispar-<version>-android.apk`, for phones, tablets and TVs. The Expo app on
+a TV takes a file with "tv" in its name first, so there must be none beside it.
 
 ## Order
 1. Project, checks and logic.  2. Storage and settings.  3. Theme and components.  4. Home, lists,
 search, library.  5. Title pages.  6. Player and subtitles.  7. TV.  8. Updates, messages,
-notifications, other apps.  9. Comparison on devices, then the switch.
+notifications, other apps.  9. The switch, with 2.8.0. What is not ticked above is still to be compared on devices.
