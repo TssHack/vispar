@@ -1,5 +1,6 @@
 package com.fazli.vispar.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.fazli.vispar.R
 
 private val Veil = Color(0xFF040407)
@@ -53,6 +57,7 @@ private val Veil = Color(0xFF040407)
 fun SheetWindow(onClose: () -> Unit, fade: Boolean, veil: Float, panel: @Composable BoxScope.() -> Unit) {
     val dark = colors.dark
     val close by rememberUpdatedState(onClose)
+    val page = LocalActivity.current?.window
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
         SideEffect {
@@ -60,9 +65,16 @@ fun SheetWindow(onClose: () -> Unit, fade: Boolean, veil: Float, panel: @Composa
             // The veil below is the only one, and it moves with the sheet.
             sheet.setDimAmount(0f)
             sheet.setWindowAnimations(if (fade) R.style.SheetFade else R.style.SheetSlide)
+            // A window of its own has bars of its own: they look like those of the page, and stay away over a film in full screen.
+            val below = page?.let { WindowCompat.getInsetsController(it, it.decorView) }
             WindowCompat.getInsetsController(sheet, view).apply {
-                isAppearanceLightStatusBars = !dark
-                isAppearanceLightNavigationBars = !dark
+                isAppearanceLightStatusBars = below?.isAppearanceLightStatusBars ?: !dark
+                isAppearanceLightNavigationBars = below?.isAppearanceLightNavigationBars ?: !dark
+                val bars = WindowInsetsCompat.Type.statusBars()
+                if (page != null && ViewCompat.getRootWindowInsets(page.decorView)?.isVisible(bars) == false) {
+                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    hide(bars)
+                }
             }
         }
         Box(Modifier.fillMaxSize()) {

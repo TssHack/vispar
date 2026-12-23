@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@react-native-async-storage/async-storage', () => {
@@ -12,7 +14,7 @@ vi.mock('@react-native-async-storage/async-storage', () => {
 });
 
 import type { Poster, Source } from '@/api/types';
-import { androidPackages, m3uPlaylist } from '@/external/apps';
+import { ALL_APPS, androidPackages, m3uPlaylist } from '@/external/apps';
 import { activeCount, applyFilters, EMPTY_FILTERS, optionsFrom } from '@/filters/filters';
 import { canResume, continueWatching, isFinished, libraryStore, saveProgress, toggleFavorite, isFavorite } from '@/library/store';
 import { faClock, faNum, setDigitStyle } from '@/lib/format';
@@ -124,6 +126,17 @@ describe('external apps', () => {
     const require = createRequire(import.meta.url);
     const plugin = require('../plugins/withExternalApps.js');
     expect([...plugin.PACKAGES].sort()).toEqual([...androidPackages].sort());
+  });
+  it('offers the same apps in the Kotlin app, and declares them there too', () => {
+    const read = (path: string) => readFileSync(fileURLToPath(new URL(`../native-android/${path}`, import.meta.url)), 'utf8');
+    const kotlin = [...read('core/src/main/kotlin/com/fazli/vispar/core/OutsideApps.kt').matchAll(/OutsideApp\("([^"]+)", "([^"]+)", "([^"]+)"(.*)\)/g)].map(([, id, name, pkg, rest]) => ({
+      id, name, pkg, kind: rest.includes('DOWNLOADER') ? 'downloader' : 'player', tv: rest.includes('tv = true'), titled: rest.includes('titled = true'),
+    }));
+    expect(kotlin).toEqual(
+      ALL_APPS.flatMap((a) => (a.android ? [{ id: a.id, name: a.name, pkg: a.android.package, kind: a.kind, tv: !!a.tv, titled: !!a.android.extras }] : [])),
+    );
+    const manifest = [...read('app/src/main/AndroidManifest.xml').matchAll(/<package android:name="([^"]+)"/g)].map((m) => m[1]);
+    expect(manifest.sort()).toEqual([...androidPackages].sort());
   });
   it('writes a one-item m3u playlist', () => {
     expect(m3uPlaylist('https://x/a.mp4', 'فیلم\nتست')).toBe('#EXTM3U\n#EXTINF:-1,فیلم تست\nhttps://x/a.mp4\n');

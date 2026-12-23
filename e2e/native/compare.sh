@@ -32,12 +32,17 @@ keys() {
   done
 }
 
-# Taps the first thing with this label or text, wherever it is.
-tap_label() {
+# Taps the first thing that is described like this, wherever it is.
+tap_node() {
   local left top right bottom
   timeout 20 adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
-  read -r left top right bottom <<<"$(timeout 20 adb exec-out cat /sdcard/window.xml | sed 's|>|>\n|g' | grep -m1 -E "(content-desc|text)=\"$1" | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')" || true
+  read -r left top right bottom <<<"$(timeout 20 adb exec-out cat /sdcard/window.xml | sed 's|>|>\n|g' | grep -m1 -E "$1" | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')" || true
   if [ -n "${bottom:-}" ]; then adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2)); else echo "Not on the screen: $1"; fi
+}
+
+# With this label or text.
+tap_label() {
+  tap_node "(content-desc|text)=\"$1"
 }
 
 swipe_up() {
@@ -190,6 +195,57 @@ search() {
 
 follow() {
   adb shell "am start -W -a android.intent.action.VIEW -d '$1' $package" >/dev/null
+}
+
+# The lists of other players and of download managers. None of them is installed here.
+apps() {
+  follow 'vispar://movie/36617'
+  sleep 12
+  if [ "${DEVICE:-phone}" = tv ]; then
+    keys DOWN DOWN LEFT
+    sleep 1
+    shot "$1-1-files"
+    keys CENTER
+    sleep 3
+    shot "$1-2-players"
+    keys DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN
+    sleep 1
+    shot "$1-3-players-end"
+    keys CENTER
+    sleep 1
+    shot "$1-4-after"
+    return
+  fi
+  swipe_up
+  tap_label 'پخش [^"]* با پلیر دیگر'
+  sleep 3
+  shot "$1-1-players"
+  tap_node 'checkable="true"'
+  sleep 1
+  shot "$1-2-remember"
+  tap_node 'checkable="true"'
+  swipe_up
+  shot "$1-3-players-end"
+  tap_label 'کپی لینک'
+  sleep 1
+  shot "$1-4-copied"
+  sleep 3
+  tap_label 'دانلود [^"]'
+  sleep 3
+  shot "$1-5-downloaders"
+  tap_label 'ADM("|،)'
+  sleep 2
+  shot "$1-6-missing"
+  # Over a film in full screen, whose bars stay away.
+  follow "vispar://player?type=movie&id=36617&title=Film&url=$stream"
+  sleep 20
+  controls
+  pause
+  tap_label 'گزینه‌های بیشتر'
+  sleep 2
+  tap_label 'پخش با پلیر دیگر'
+  sleep 3
+  shot "$1-7-over-film"
 }
 
 stream='https%3A%2F%2Ftest-streams.mux.dev%2Fx36xhzz%2Fx36xhzz.m3u8'
@@ -365,6 +421,8 @@ for app in expo kotlin; do
       search "$app-$theme-search"
     elif [ "${PART:-lists}" = player ]; then
       player "$app-$theme-player"
+    elif [ "${PART:-lists}" = apps ]; then
+      apps "$app-$theme-apps"
     elif [ "${PART:-lists}" = watch ]; then
       watch "$app-$theme-watch"
     elif [ "${DEVICE:-phone}" = tv ]; then
