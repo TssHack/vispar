@@ -325,11 +325,12 @@ own_server() {
   openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=pictures -keyout "$dir/ca.key" -out "$dir/ca.pem" 2>/dev/null
   openssl req -newkey rsa:2048 -nodes -subj /CN=server -keyout "$dir/key.pem" -out "$dir/server.csr" 2>/dev/null
   openssl x509 -req -in "$dir/server.csr" -CA "$dir/ca.pem" -CAkey "$dir/ca.key" -CAcreateserial -days 30 -out "$dir/cert.pem" \
-    -extfile <(echo 'subjectAltName=DNS:api.github.com,DNS:cdnd.ehsanjs.ir') 2>/dev/null
+    -extfile <(echo 'subjectAltName=DNS:api.github.com,DNS:cdnd.ehsanjs.ir,DNS:www.gstatic.com,DNS:cp.cloudflare.com') 2>/dev/null
   hash=$(openssl x509 -subject_hash_old -noout -in "$dir/ca.pem")
   answers=$dir/answers
   mkdir "$answers"
-  send 9.9.0 false
+  echo ok >"$answers/mode"
+  send "$([ "${PART:-lists}" = start ] && echo 1.0.0 || echo 9.9.0)" false
   # shellcheck disable=SC2024 # The log is ours, only the port is not.
   sudo "$(command -v node)" "$(dirname "$0")/server.mjs" "$dir/key.pem" "$dir/cert.pem" "$answers" >"$shots/server.log" 2>&1 &
   adb root || true
@@ -348,7 +349,7 @@ own_server() {
     cp $hash.0 trusted/
     chmod 755 trusted
     chmod 644 trusted/*
-    printf '127.0.0.1 localhost\n10.0.2.2 api.github.com\n10.0.2.2 cdnd.ehsanjs.ir\n' >hosts
+    printf '127.0.0.1 localhost\n10.0.2.2 api.github.com\n10.0.2.2 cdnd.ehsanjs.ir\n10.0.2.2 www.gstatic.com\n10.0.2.2 cp.cloudflare.com\n' >hosts
     chmod 644 hosts
     mount --bind hosts /system/etc/hosts
     mount --bind trusted \$from
@@ -368,9 +369,53 @@ send() {
 
 again() {
   adb shell am force-stop $package
-  sleep 2
+  sleep "${2:-2}"
   adb shell monkey -p $package -c "$([ "${DEVICE:-phone}" = tv ] && echo android.intent.category.LEANBACK_LAUNCHER || echo android.intent.category.LAUNCHER)" 1 >/dev/null
-  sleep 20
+  sleep "${1:-20}"
+}
+
+mode() {
+  echo "$1" >"$answers/mode"
+}
+
+# The first page: while it asks, without internet, without the server, and back again.
+start() {
+  mode slow
+  again 5
+  shot "$1-1-steps"
+  mode off
+  again 4
+  shot "$1-2-asking"
+  sleep 12
+  shot "$1-3-offline"
+  mode ok
+  sleep 9
+  shot "$1-4-back"
+  send 9.9.0 false
+  mode down
+  again 12
+  shot "$1-5-update"
+  if [ "${DEVICE:-phone}" = tv ]; then keys DOWN CENTER; else tap_label 'بعداً'; fi
+  sleep 2
+  shot "$1-6-down"
+  if [ "${DEVICE:-phone}" = tv ]; then keys DOWN CENTER; else tap_label 'ادامه بدون اتصال'; fi
+  sleep 4
+  shot "$1-7-strip"
+  if [ "${DEVICE:-phone}" = tv ]; then keys RIGHT DOWN DOWN DOWN CENTER; else tap 100 910; fi
+  sleep 4
+  shot "$1-8-library"
+  if [ "${DEVICE:-phone}" = tv ]; then keys UP UP UP UP UP UP UP; fi
+  shot "$1-9-retry"
+  mode ok
+  sleep 9
+  shot "$1-10-back"
+  echo '{' >"$answers/releases.json"
+  echo '{' >"$answers/notices.json"
+  mode down
+  again 14
+  shot "$1-11-no-github"
+  send 1.0.0 false
+  mode ok
 }
 
 # An update, a message and its notification. The sheet is open already.
@@ -602,7 +647,7 @@ player() {
   shot "$1-8-failed"
 }
 
-if [ "${PART:-lists}" = news ]; then own_server; fi
+if [[ "${PART:-lists}" =~ ^(news|start)$ ]]; then own_server; fi
 for app in expo kotlin; do
   [ -f "$apks/$app.apk" ] || continue
   for theme in ${THEMES:-dark light}; do
@@ -624,6 +669,8 @@ for app in expo kotlin; do
       settings "$app-$theme-settings"
     elif [ "${PART:-lists}" = apps ]; then
       apps "$app-$theme-apps"
+    elif [ "${PART:-lists}" = start ]; then
+      start "$app-$theme-start"
     elif [ "${PART:-lists}" = news ]; then
       news "$app-$theme-news"
     elif [ "${PART:-lists}" = watch ]; then
