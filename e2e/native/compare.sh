@@ -236,6 +236,16 @@ apps() {
   tap_label 'ADM"'
   sleep 2
   shot "$1-6-missing"
+  # Over a film in full screen, whose bars stay away.
+  follow "vispar://player?type=movie&id=36617&title=Film&url=$stream"
+  sleep 20
+  controls
+  pause
+  tap_label 'گزینه‌های بیشتر'
+  sleep 2
+  tap_label 'پخش با پلیر دیگر'
+  sleep 3
+  shot "$1-7-over-film"
 }
 
 stream='https%3A%2F%2Ftest-streams.mux.dev%2Fx36xhzz%2Fx36xhzz.m3u8'
