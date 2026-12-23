@@ -70,6 +70,7 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME" "$HOME/.android"
           image="system-images;android-33;default;x86_64"
           device=pixel_6
+          if [ "$PART" = wide ]; then device=pixel_tablet; fi
           if [[ "$DEVICE" == tv ]]; then
             # These parts change the device, which this image does not allow.
             [[ "$PART" == news || "$PART" == start ]] || image=$(sdkmanager --list | awk '/system-images;android-3[1-6];android-tv;x86_64 / {print $1}' | sort -V | tail -1)

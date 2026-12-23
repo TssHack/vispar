@@ -16,11 +16,6 @@ shot() {
   done
   return 1
 }
-if [ "${PART:-lists}" = wide ]; then
-  adb shell wm size 1280x800
-  adb shell wm density 160
-  sleep 5
-fi
 size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
 width=${size%x*}
 height=${size#*x}
