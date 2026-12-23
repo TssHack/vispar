@@ -9,6 +9,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings.Global
+import android.view.animation.AccelerateInterpolator
+import android.window.SplashScreenView
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -40,18 +42,35 @@ import com.fazli.vispar.ui.VisparTheme
 import com.fazli.vispar.ui.colors
 import kotlinx.coroutines.launch
 
+private const val LINK = "link"
+
 class MainActivity : ComponentActivity() {
     /** A link that opened the app, until its page is there. */
     private var link by mutableStateOf<Uri?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The logo stays until the first page can be drawn in the right theme.
-        installSplashScreen().setKeepOnScreenCondition { (application as VisparApp).theme.value == null }
+        installSplashScreen().run {
+            setKeepOnScreenCondition { (application as VisparApp).theme.value == null }
+            setOnExitAnimationListener { logo ->
+                logo.view.animate().setDuration(400).alpha(0f).setInterpolator(AccelerateInterpolator()).withEndAction {
+                    // The way of the library would also set the icons of the status bar, which are ours by now.
+                    if (Build.VERSION.SDK_INT < 31) logo.remove() else (logo.view as SplashScreenView).remove()
+                }.start()
+            }
+        }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Opened again by Android, the pages are kept and the link is an old one. So it is from the list of recent apps.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) link = intent.data
+        // Not followed yet: the start may take a while.
+        savedInstanceState?.getString(LINK)?.let { link = Uri.parse(it) }
         setContent { Root(application as VisparApp) }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        link?.let { outState.putString(LINK, "$it") }
     }
 
     override fun onNewIntent(intent: Intent) {

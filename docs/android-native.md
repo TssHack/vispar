@@ -42,7 +42,7 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [x] Rules of the player: what to try after a failure, what to say, the "back" key, the next episode
 
 ### Screens
-- [ ] Start screen with its checks, offline and server-down pages
+- [ ] Start screen with its checks, offline and server-down pages, the strip of a lost connection
 - [ ] Navigation: phone tabs, wide top bar, TV side bar; deep links (phone and TV bars compared; the top bar
   lacks its search field)
 - [ ] Home: slider, rows, continue watching, messages (slider and rows compared; continue watching was not
@@ -57,8 +57,8 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
   in both themes, with public files; the files of the catalogue, calls and a real remote were not tried)
 - [ ] Play with / download with other apps (the lists compared on a phone and a TV in both themes, without any of those
   apps installed)
-- [ ] Update sheet, messages, notifications (written; the sheet does not come by itself yet when the server is down
-  and the version was skipped: that belongs to the start screen)
+- [ ] Update sheet, messages, notifications (compared on a phone and a TV with made-up answers; new titles
+  and episodes were not seen arriving)
 
 ### Devices
 - [ ] Phone, tablet, right-to-left everywhere, light and dark, five accents, three densities
@@ -66,6 +66,7 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [ ] TalkBack labels, 44 dp targets, reduced motion
 
 ## Allowed differences
+- Updates of the code without a new APK do not exist in the Kotlin app, and neither do their card and their bar.
 - The date of a new version is a Persian one, as on the web. The Expo app shows a Gregorian date in Persian words on
   Android.
 - On a TV "down" from the last button of the update sheet moves its notes, and "up" from the first one moves them back.

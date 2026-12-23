@@ -3,6 +3,7 @@ package com.fazli.vispar
 import android.os.SystemClock
 import com.fazli.vispar.core.NetStatus
 import com.fazli.vispar.core.START_UPDATE_WAIT_MS
+import com.fazli.vispar.core.UpdateCheck
 import com.fazli.vispar.core.looksForUpdate
 import com.fazli.vispar.core.waitsForUpdate
 import com.fazli.vispar.ui.Icons
@@ -67,6 +68,8 @@ class Start(private val app: VisparApp) {
 
     private fun lookForUpdate(net: NetState) {
         val now = System.currentTimeMillis()
+        // Somebody else was faster.
+        if (lookedAt == null && app.updates.value.value.status == UpdateCheck.CHECKING) lookedAt = now
         if (!looksForUpdate(net.status, net.phase, lookedAt != null, app.updates.value.value.status, lookedAt ?: 0, now)) return
         lookedAt = now
         app.updates.check(silent = true)

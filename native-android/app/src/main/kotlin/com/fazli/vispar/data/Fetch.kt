@@ -5,6 +5,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -19,7 +20,8 @@ suspend fun OkHttpClient.json(url: String, timeoutMs: Long, agent: String? = nul
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
         .build()
-    val response = client.newCall(request.build()).await()
+    // A search for the address cannot be cut short, only left alone.
+    val response = withTimeoutOrNull(timeoutMs) { client.newCall(request.build()).await() } ?: throw IOException("timeout")
     return withContext(Dispatchers.IO) {
         response.use {
             if (!it.isSuccessful) throw IOException("HTTP ${it.code}")

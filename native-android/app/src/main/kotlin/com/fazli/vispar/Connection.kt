@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -67,7 +68,6 @@ class Connection(private val scope: CoroutineScope, private val http: OkHttpClie
     /** Shows how far the running check has come, when its progress is on the screen. */
     private fun showProgress() {
         giveUp?.cancel()
-        if (state.value.status != NetStatus.CHECKING) return
         set(NetStatus.CHECKING, if (internet == true) NetPhase.SERVER else NetPhase.INTERNET)
         if (internet == false) {
             giveUp = scope.launch {
@@ -85,16 +85,13 @@ class Connection(private val scope: CoroutineScope, private val http: OkHttpClie
     fun check(quiet: Boolean = false) {
         val busy = running?.isActive == true
         if (!busy) internet = null
-        if (!quiet && state.value.status != NetStatus.ONLINE) {
-            state.value = state.value.copy(status = NetStatus.CHECKING)
-            showProgress()
-        }
+        if (!quiet && state.value.status != NetStatus.ONLINE) showProgress()
         if (busy) return
         running = scope.launch {
             val probes = async {
                 bestOf(listOf(true, false), PROBES.map { { code(it, PROBE_MS) != null } }).also {
                     internet = it
-                    showProgress()
+                    if (state.value.status == NetStatus.CHECKING) showProgress()
                 }
             }
             val server = bestOf(listOf(ServerAnswer.UP, ServerAnswer.DOWN, ServerAnswer.SILENT), endpoints.map { { ask(it) } })
@@ -130,13 +127,14 @@ class Connection(private val scope: CoroutineScope, private val http: OkHttpClie
         return if (code < 500) ServerAnswer.UP else ServerAnswer.DOWN
     }
 
-    private suspend fun code(url: String, ms: Long): Int? {
+    /** The code of the answer, or null without one in time: a search for the address cannot be cut short, only left alone. */
+    private suspend fun code(url: String, ms: Long): Int? = withTimeoutOrNull(ms) {
         val client = http.newBuilder()
             .connectTimeout(0, TimeUnit.MILLISECONDS)
             .readTimeout(0, TimeUnit.MILLISECONDS)
             .callTimeout(ms, TimeUnit.MILLISECONDS)
             .build()
-        return try {
+        try {
             val response = client.newCall(Request.Builder().url(url).header("Accept", "application/json").build()).await()
             // Closing it may read from the network.
             withContext(NonCancellable + Dispatchers.IO) { response.use { it.code } }

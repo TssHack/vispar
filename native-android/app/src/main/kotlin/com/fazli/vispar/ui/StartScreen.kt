@@ -36,15 +36,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -321,9 +326,9 @@ private fun Line(icon: Icons, size: Int, color: Color, text: @Composable (Modifi
 
 private val Alarm = Color(0xFFB3261E)
 
-/** Above the pages when the connection is lost later on. It takes room of its own, or it would lie over their buttons. */
+/** Above the pages when the connection is lost later on. It takes room of its own, or it would lie over their buttons. `onLeft`: it went away with the remote on it. */
 @Composable
-fun OfflineStrip(app: VisparApp) {
+fun OfflineStrip(app: VisparApp, onLeft: () -> Unit) {
     val net by app.connection.value.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
     val dark = colors.dark
@@ -332,11 +337,18 @@ fun OfflineStrip(app: VisparApp) {
         LaunchedEffect(dark) { bars.isAppearanceLightStatusBars = false }
         DisposableEffect(dark) { onDispose { bars.isAppearanceLightStatusBars = !dark } }
     }
+    var focused by remember { mutableStateOf(false) }
+    // As it was last drawn: when the strip goes, its button has lost the remote already.
+    val drawn = remember { booleanArrayOf(false) }
+    SideEffect { drawn[0] = focused }
+    val left by rememberUpdatedState(onLeft)
+    DisposableEffect(Unit) { onDispose { if (drawn[0]) left() } }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + if (window.isTv) 12.dp else 4.dp
     Row(
         Modifier
             .fillMaxWidth()
             .background(Alarm)
+            .onFocusChanged { focused = it.hasFocus }
             .semantics { liveRegion = LiveRegionMode.Assertive }
             .padding(start = 16.dp, end = 16.dp, top = top, bottom = 4.dp),
         Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),

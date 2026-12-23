@@ -20,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -123,7 +124,8 @@ class Catalogue(client: OkHttpClient, endpoints: List<Endpoint>, private val onU
         val call = client.newCall(Request.Builder().url(url).header("Accept", "application/json").build())
         // Messages never carry the address: it holds the key.
         val response = try {
-            call.await()
+            // The client has the same limit, but it cannot cut a search for the address short.
+            withTimeoutOrNull(timeoutMs) { call.await() } ?: throw CatalogueError(CatalogueError.TIMEOUT)
         } catch (e: IOException) {
             throw e.asError()
         }

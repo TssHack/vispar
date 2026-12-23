@@ -169,7 +169,7 @@ fun Shell(app: VisparApp, outside: Outside, link: Uri?, onPlaying: (Boolean) -> 
     val net by app.connection.value.collectAsStateWithLifecycle()
     val strip = net.cutOff && !playing
     Column(Modifier.fillMaxSize().background(colors.bg)) {
-        if (strip) OfflineStrip(app)
+        if (strip) OfflineStrip(app) { claim(pages.top).again() }
         CompositionLocalProvider(LocalUnderStrip provides strip) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 // Like every page of a TV, the player fades in and out.
