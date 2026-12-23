@@ -227,13 +227,72 @@ class GoldenTest {
         "toSlide" to { a -> answer(toSlide(a.slides(0), a.int(1))) },
     )
 
+    private fun bytes(base64: String): ByteArray = java.util.Base64.getDecoder().decode(base64)
+
+    /** Reads a whole file the way the player does, and notes what it asked for. */
+    private fun readMkv(file: ByteArray, from: Double): JsonElement = runBlocking {
+        val asked = mutableListOf<List<Long>>()
+        val read: ReadRange = { first, last ->
+            asked += listOf(first, last)
+            file.copyOfRange(minOf(first, file.size.toLong()).toInt(), minOf(last + 1, file.size.toLong()).toInt())
+        }
+        try {
+            val index = readMkvIndex(read)
+            val reports = mutableListOf<Int>()
+            val cues = readMkvTrack(read, index, index.tracks.first(), from, atOnce = 1) { reports += it.size }
+            JsonObject(mapOf("index" to out(index), "asked" to out(asked), "reports" to out(reports), "cues" to out(cues)))
+        } catch (e: MkvUnusable) {
+            JsonObject(mapOf("index" to JsonPrimitive(e.problem.key), "asked" to out(asked)))
+        }
+    }
+
+    private fun Args.on(i: Int) = list[i].jsonPrimitive.boolean
+
+    private val playerRules: Map<String, (Args) -> JsonElement> = mapOf(
+        "failureKind" to { a -> out(failureKind(a.text(0))) },
+        "explainPlaybackError" to { a -> out(explainPlaybackError(a.textOrNull(0))) },
+        "alternatives" to { a -> out(alternatives(a.of(0), a.of(1), a.of(2))) },
+        "recovery" to { a -> out(recovery(a.of(0), a.of(1), a.of(2), a.text(3))) },
+        "diagnostic" to { a -> out(diagnostic(a.text(0), a.of(1), a.text(2), a.int(3), a.of(4))) },
+        "backStep" to { a -> out(backStep(a.on(0), a.on(1), a.on(2), a.on(3), a.on(4))) },
+        "hideDelay" to { a -> out(hideDelay(a.on(0), a.on(1), a.on(2), a.on(3))) },
+        "needsScreen" to { a -> out(needsScreen(a.on(0), a.on(1), a.on(2), a.on(3), a.on(4))) },
+        "resolveEpisode" to { a ->
+            val r = resolveEpisode(9, "سریال", a.of(0), a.int(1), a.int(2), a.of(3), Format())
+            val next = r.next?.let {
+                val c = it.context
+                val context = mapOf("type" to out(c.type), "id" to out(c.id), "title" to out(c.title), "seasonIndex" to out(c.season), "episodeIndex" to out(c.episode))
+                JsonObject(mapOf("ctx" to JsonObject(context), "sources" to out(it.sources), "label" to out(it.label)))
+            }
+            JsonObject(mapOf("sources" to out(r.sources), "episode" to out(r.episode), "next" to (next ?: JsonNull), "subtitle" to out(r.subtitle)))
+        },
+        "decodeSubtitle" to { a -> out(decodeSubtitle(bytes(a.text(0)))) },
+        "linesFromText" to { a -> out(linesFromText(a.text(0), a.on(1))) },
+        "parseSubtitles" to { a -> out(parseSubtitles(a.text(0))) },
+        "cuesAt" to { a -> out(Cues(a.of(0)).at(a.of(1))) },
+        "nextCueChange" to { a -> out(Cues(a.of(0)).nextChange(a.of(1))) },
+        "hasBurntSubtitle" to { a -> out(hasBurntSubtitle(a.of(0))) },
+        "isPersian" to { a -> out(a.of<SubtitleTrack>(0).isPersian) },
+        "trackLabel" to { a -> out(a.of<SubtitleTrack>(0).title) },
+        "pickTrack" to { a -> out(pickTrack(a.of(0), a.text(1), a.textOrNull(2))?.id) },
+        "subtitleLink" to { a -> out(subtitleLink(a.text(0))) },
+        "withoutDeadLink" to { a -> out(a.of<SubtitleChoice>(0).withoutDeadLink(a.textOrNull(1))) },
+        "planSidecar" to { a -> out(planSidecar(a.of(0), a.on(1), a.on(2), a.on(3), a.on(4), a.of(5), a.textOrNull(6))) },
+        "sidecarNames" to { a -> out(sidecarNames(a.text(0))) },
+        "subtitleKey" to { a -> out(subtitleKey(a.of(0), a.of(1), a.of(2))) },
+        "stepLift" to { a -> out(stepLift(a.int(0), a.int(1))) },
+        "lift" to { a -> out(a.format().lift(a.int(1))) },
+        "liftBy" to { a -> out(liftBy(a.int(0), a.int(1))) },
+        "readMkv" to { a -> readMkv(bytes(a.text(0)), a.of(1)) },
+    )
+
     private fun check(name: String) {
         val text = javaClass.getResource("/golden/$name.json")!!.readText()
         val cases = json.parseToJsonElement(text).jsonArray.map { it.jsonObject }
         assertTrue("$name is empty", cases.size > 5)
         val wrong = cases.mapNotNull { case ->
             val fn = case.getValue("fn").jsonPrimitive.content
-            val rule = rules[fn] ?: storeRules[fn] ?: layoutRules[fn] ?: return@mapNotNull "$fn: not in the Kotlin app"
+            val rule = rules[fn] ?: storeRules[fn] ?: layoutRules[fn] ?: playerRules[fn] ?: return@mapNotNull "$fn: not in the Kotlin app"
             val expected = plain(case.getValue("out"))
             val got = runCatching { plain(rule(Args(json, case.getValue("args").jsonArray))) }.getOrElse { "threw $it" }
             if (got == expected) null else "$fn(${case["args"].toString().take(200)})\n    expected $expected\n    got      $got"
@@ -252,4 +311,6 @@ class GoldenTest {
     @Test fun description() = check("description")
     @Test fun layout() = check("layout")
     @Test fun titles() = check("titles")
+    @Test fun player() = check("player")
+    @Test fun subtitles() = check("subtitles")
 }
