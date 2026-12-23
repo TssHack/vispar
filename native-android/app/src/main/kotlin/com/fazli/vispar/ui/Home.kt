@@ -6,13 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -68,7 +65,7 @@ fun HomeScreen(app: VisparApp, links: Links, claim: FocusClaim, select: (Tab) ->
             .fillMaxSize()
             .background(colors.bg)
             .verticalScroll(rememberScrollState())
-            .padding(top = if (phone) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() else 0.dp, bottom = 40.dp),
+            .padding(top = if (phone) statusBar else 0.dp, bottom = 40.dp),
     ) {
         if (phone) {
             Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = window.gutter.dp), verticalAlignment = Alignment.CenterVertically) {

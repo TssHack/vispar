@@ -24,11 +24,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +46,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fazli.vispar.Outside
 import com.fazli.vispar.VisparApp
 import com.fazli.vispar.core.AppKind
@@ -97,9 +100,9 @@ private fun share(context: Context, poster: Poster) {
     runCatching { context.startActivity(Intent.createChooser(send, null)) }
 }
 
-/** The pages of the app, on top of each other. `link`: one to open now. */
+/** The pages of the app, on top of each other. `link`: one to open now. `onPlaying`: whether the player is on top. */
 @Composable
-fun Shell(app: VisparApp, link: Uri?, onFollowed: () -> Unit) {
+fun Shell(app: VisparApp, outside: Outside, link: Uri?, onPlaying: (Boolean) -> Unit, onFollowed: () -> Unit) {
     var pages by rememberSaveable(stateSaver = PagesSaver) { mutableStateOf(Pages()) }
     val claims = remember { HashMap<Pair<Int, Tab?>, FocusClaim>() }
     fun claim(page: Page) = claims.getOrPut(page.id to (page as? Page.Tabs)?.tab) { FocusClaim() }
@@ -110,7 +113,6 @@ fun Shell(app: VisparApp, link: Uri?, onFollowed: () -> Unit) {
     BackHandler(pages.canGoBack, back)
 
     val context = LocalContext.current
-    val outside = remember(context) { Outside(context, app.toaster) }
     fun follow(to: Uri) {
         // Only a notification brings the address of a page of the web.
         if (to.scheme.equals("https", ignoreCase = true)) outside.browse("${to.normalizeScheme()}")
@@ -162,41 +164,47 @@ fun Shell(app: VisparApp, link: Uri?, onFollowed: () -> Unit) {
     }
 
     val kept = rememberSaveableStateHolder()
-    Box(Modifier.fillMaxSize().background(colors.bg)) {
-        // Like every page of a TV, the player fades in and out.
-        val fading = remember { HashSet<Int>() }
-        pages.top.let { if (it is Page.Player) fading += it.id }
-        PageTransitions(pages.top.id, fading) { id ->
-            // A page that was closed is still drawn while it leaves.
-            val last = remember { arrayOf(pages.find(id)) }
-            val page = pages.find(id)?.also { last[0] = it } ?: last[0] ?: return@PageTransitions
-            // Its place and filters are kept while others lie on top of it, and go with it.
-            DisposableEffect(id) {
-                onDispose {
-                    if (pages.find(id) == null) {
-                        kept.removeState(id)
-                        claims.keys.removeAll { it.first == id }
-                    }
-                }
-            }
-            val onTop = id == pages.top.id
-            kept.SaveableStateProvider(id) {
-                CompositionLocalProvider(LocalOnTop provides onTop) {
-                    Box(Modifier.fillMaxSize().inert(!onTop)) {
-                        when (page) {
-                            is Page.Tabs -> TabsPage(app, page, claim(page), links, { pages = pages.select(id, it) }, { pages = pages.genreTaken(id) })
-                            is Page.Title -> TitleScreen(app, page, claim(page), links)
-                            is Page.Player -> PlayerScreen(app, page, onTop, links)
+    val playing = pages.top is Page.Player
+    SideEffect { onPlaying(playing) }
+    val net by app.connection.value.collectAsStateWithLifecycle()
+    val strip = net.cutOff && !playing
+    Column(Modifier.fillMaxSize().background(colors.bg)) {
+        if (strip) OfflineStrip(app) { claim(pages.top).again() }
+        CompositionLocalProvider(LocalUnderStrip provides strip) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                // Like every page of a TV, the player fades in and out.
+                val fading = remember { HashSet<Int>() }
+                pages.top.let { if (it is Page.Player) fading += it.id }
+                PageTransitions(pages.top.id, fading) { id ->
+                    // A page that was closed is still drawn while it leaves.
+                    val last = remember { arrayOf(pages.find(id)) }
+                    val page = pages.find(id)?.also { last[0] = it } ?: last[0] ?: return@PageTransitions
+                    // Its place and filters are kept while others lie on top of it, and go with it.
+                    DisposableEffect(id) {
+                        onDispose {
+                            if (pages.find(id) == null) {
+                                kept.removeState(id)
+                                claims.keys.removeAll { it.first == id }
+                            }
                         }
                     }
+                    val onTop = id == pages.top.id
+                    kept.SaveableStateProvider(id) {
+                        CompositionLocalProvider(LocalOnTop provides onTop) {
+                            Box(Modifier.fillMaxSize().inert(!onTop)) {
+                                when (page) {
+                                    is Page.Tabs -> TabsPage(app, page, claim(page), links, { pages = pages.select(id, it) }, { pages = pages.genreTaken(id) })
+                                    is Page.Title -> TitleScreen(app, page, claim(page), links)
+                                    is Page.Player -> PlayerScreen(app, page, onTop, links)
+                                }
+                            }
+                        }
+                        claim(page).StartOverIfGone()
+                    }
                 }
-                claim(page).StartOverIfGone()
             }
         }
-        ToastHost(app.toaster)
     }
-    // One that is found while a film plays waits until the player is left.
-    if (pages.top !is Page.Player) UpdateSheet(app.updates, outside)
     handing?.let { what ->
         val keep = { mode: String -> app.settings.update { if (what.kind == AppKind.PLAYER) it.copy(playerMode = mode) else it.copy(downloaderMode = mode) } }
         AppsSheet(what, outside, keep) { handing = null }
@@ -235,7 +243,7 @@ private fun TabsPage(app: VisparApp, page: Page.Tabs, claim: FocusClaim, links: 
             Box(Modifier.weight(1f)) { content(page, claim, select, genreTaken) }
         }
         window.isWide -> Column(Modifier.fillMaxSize().background(colors.bg)) {
-            TopNav(page.tab, select, Modifier.statusBarsPadding())
+            TopNav(page.tab, select, Modifier.padding(top = statusBar))
             Box(Modifier.weight(1f)) { content(page, claim, select, genreTaken) }
         }
         else -> Column(Modifier.fillMaxSize().background(colors.bg)) {

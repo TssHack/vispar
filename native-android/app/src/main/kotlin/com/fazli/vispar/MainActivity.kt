@@ -9,10 +9,14 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings.Global
+import android.view.animation.AccelerateInterpolator
+import android.window.SplashScreenView
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -20,8 +24,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -29,19 +35,42 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.fazli.vispar.core.windowLayout
 import com.fazli.vispar.ui.Shell
+import com.fazli.vispar.ui.StartScreen
+import com.fazli.vispar.ui.ToastHost
+import com.fazli.vispar.ui.UpdateSheet
 import com.fazli.vispar.ui.VisparTheme
 import com.fazli.vispar.ui.colors
+import kotlinx.coroutines.launch
+
+private const val LINK = "link"
 
 class MainActivity : ComponentActivity() {
     /** A link that opened the app, until its page is there. */
     private var link by mutableStateOf<Uri?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The logo stays until the first page can be drawn in the right theme.
+        installSplashScreen().run {
+            setKeepOnScreenCondition { (application as VisparApp).theme.value == null }
+            setOnExitAnimationListener { logo ->
+                logo.view.animate().setDuration(400).alpha(0f).setInterpolator(AccelerateInterpolator()).withEndAction {
+                    // The way of the library would also set the icons of the status bar, which are ours by now.
+                    if (Build.VERSION.SDK_INT < 31) logo.remove() else (logo.view as SplashScreenView).remove()
+                }.start()
+            }
+        }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Opened again by Android, the pages are kept and the link is an old one. So it is from the list of recent apps.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) link = intent.data
+        // Not followed yet: the start may take a while.
+        savedInstanceState?.getString(LINK)?.let { link = Uri.parse(it) }
         setContent { Root(application as VisparApp) }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        link?.let { outState.putString(LINK, "$it") }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -61,12 +90,18 @@ class MainActivity : ComponentActivity() {
             app.playback.load()
             app.subtitles.load()
             app.loadTheme()
+            app.start.begin()
             app.movies.start()
             app.series.start()
         }
         LifecycleEventEffect(Lifecycle.Event.ON_STOP) { app.saveNow() }
         val owner = LocalLifecycleOwner.current
-        LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { app.watch() } }
+        LaunchedEffect(owner) {
+            owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { app.connection.watch() }
+                app.watch()
+            }
+        }
         LifecycleEventEffect(Lifecycle.Event.ON_START) {
             app.movies.refresh()
             app.series.refresh()
@@ -86,7 +121,15 @@ class MainActivity : ComponentActivity() {
                 // The thin veil Android puts behind the three buttons, as in the Expo app.
                 if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = true
             }
-            Shell(app, link) { link = null }
+            val start by app.start.value.collectAsStateWithLifecycle()
+            val outside = remember { Outside(this, app.toaster) }
+            var playing by remember { mutableStateOf(false) }
+            Box(Modifier.fillMaxSize()) {
+                if (start.over) Shell(app, outside, link, { playing = it }) { link = null } else StartScreen(app, outside)
+                ToastHost(app.toaster)
+            }
+            // One that is found while a film plays waits until the player is left.
+            if (!start.over || !playing) UpdateSheet(app.updates, outside)
         }
     }
 

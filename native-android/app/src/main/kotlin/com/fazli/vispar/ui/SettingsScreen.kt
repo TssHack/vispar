@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -440,7 +437,7 @@ fun SettingsScreen(app: VisparApp, claim: FocusClaim, outside: Outside) {
         else -> listOf(listOf(look, home, notifications), listOf(playback, subtitles, downloads, data, about))
     }
     val widest = when (columns.size) { 1 -> 760.dp; 2 -> 1200.dp; else -> window.width.dp }
-    val top = 14.dp + if (phone) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() else 0.dp
+    val top = 14.dp + if (phone) statusBar else 0.dp
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().background(colors.bg).scrollsPastControls(scroll).verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(

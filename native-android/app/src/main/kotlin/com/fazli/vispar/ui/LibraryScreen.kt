@@ -9,13 +9,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -76,7 +73,7 @@ fun LibraryScreen(app: VisparApp, claim: FocusClaim, links: Links) {
     val mine = remember(library.favorites) { library.favorites.distinctBy { it.poster.type to it.poster.id } }
     val m = libraryMetrics(window)
     val phone = !window.isTv && !window.isWide
-    val top = 14.dp + if (phone) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() else 0.dp
+    val top = 14.dp + if (phone) statusBar else 0.dp
     val ask = rememberConfirm()
 
     fun place(of: Shelf) = "shelf/$of"

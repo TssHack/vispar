@@ -11,15 +11,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -123,7 +120,7 @@ fun NotFound(title: String, body: String, links: Links, button: Modifier) = Colu
 private fun BackButton(onBack: () -> Unit, modifier: Modifier) {
     if (window.isTv) return
     val shape = RoundedCornerShape(14.dp)
-    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val top = statusBar
     Box(modifier.padding(top = top + 12.dp, start = window.gutter.dp)) {
         Focusable(
             onBack,
@@ -164,7 +161,7 @@ private fun TitlePage(app: VisparApp, poster: Poster, claim: FocusClaim, links: 
             }
         }
         // Once the picture has scrolled away, text would run under the clock of the phone.
-        val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val top = statusBar
         val after = with(LocalDensity.current) { 200.dp.toPx() }
         val covered by remember(after) { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > after } }
         if (covered && top > 0.dp) Box(Modifier.fillMaxWidth().height(top).background(colors.bg.copy(alpha = 0.96f)))

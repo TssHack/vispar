@@ -13,6 +13,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.fazli.vispar.core.ContentType
 import com.fazli.vispar.core.Library
+import com.fazli.vispar.core.NetStatus
 import com.fazli.vispar.core.Poster
 import com.fazli.vispar.core.Season
 import com.fazli.vispar.core.SearchText
@@ -48,6 +49,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -98,7 +100,9 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
 
     fun rememberSearch(search: String) = recent.update { addRecent(it, search) }
 
-    private val catalogue by lazy { Catalogue(http, endpointsFor(BuildConfig.API_BASE, BuildConfig.API_KEY, PUBLIC_API)) }
+    private val endpoints = endpointsFor(BuildConfig.API_BASE, BuildConfig.API_KEY, PUBLIC_API)
+    val connection by lazy { Connection(scope, http, endpoints) }
+    private val catalogue by lazy { Catalogue(http, endpoints) { connection.report() } }
     val movies by lazy { PagedList(ContentType.MOVIE, catalogue, scope) }
     val series by lazy { PagedList(ContentType.SERIE, catalogue, scope) }
 
@@ -129,14 +133,16 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
     val notices by lazy { Notices(this, storage) }
     val news by lazy { News(this, catalogue, storage) }
     val updates by lazy { Updates(this, storage) }
+    val start = Start(this)
 
     /** Whether the viewer sees the app. */
     private var inFront = false
 
-    /** Follows what is new while the app is in front: at once, and every half hour. */
+    /** Follows what is new while the app is in front: as soon as the server answers, and every half hour. */
     suspend fun watch() {
         inFront = true
         try {
+            connection.value.first { it.status == NetStatus.ONLINE }
             while (true) {
                 lookForNews()
                 delay(30 * 60_000L)
@@ -154,18 +160,24 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
 
     val isTv by lazy { (getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION }
 
+    /** The connection is back: what failed without it is read again. */
+    fun askAgain() {
+        movies.online()
+        series.online()
+        titles.online()
+        seasons.online()
+        searches.online()
+    }
+
     /** A TV that wakes up is back before its network is. */
     override fun onCreate() {
         super.onCreate()
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 scope.launch {
-                    movies.online()
-                    series.online()
-                    titles.online()
-                    seasons.online()
-                    searches.online()
-                    if (inFront) lookForNews(online = true)
+                    connection.check(quiet = true)
+                    askAgain()
+                    if (inFront && start.value.value.over) lookForNews(online = true)
                 }
             }
         })

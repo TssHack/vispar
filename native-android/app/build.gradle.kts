@@ -93,6 +93,7 @@ abstract class SharedAssets : DefaultTask() {
             "android-icon-foreground.png" to "drawable-nodpi/icon_foreground.png",
             "android-icon-monochrome.png" to "drawable-nodpi/icon_monochrome.png",
             "android-icon.png" to "drawable-nodpi/icon_whole.png",
+            "splash-icon.png" to "drawable-nodpi/start_icon.png",
             "tv-banner.png" to "drawable-xhdpi/tv_banner.png",
         ) + listOf("Regular", "Medium", "SemiBold", "Bold", "ExtraBold").associate { "fonts/Arad-$it.ttf" to "font/arad_${it.lowercase()}.ttf" }
         files.forEach { (source, target) -> from.resolve(source).copyTo(to.resolve(target), overwrite = true) }
@@ -119,6 +120,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
+    implementation(libs.core.splash)
     implementation(libs.lifecycle.compose)
     implementation(libs.okhttp)
     implementation(libs.coil.compose)

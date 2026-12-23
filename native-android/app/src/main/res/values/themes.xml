@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.Vispar" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/start_background</item>
+    </style>
+    <!-- From the tap on the icon to the first page. -->
+    <style name="Theme.Vispar.Start" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/start_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/start_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.Vispar</item>
+        <!-- The logo also when a link or a notification opens the app. -->
+        <item name="android:windowSplashScreenBehavior" tools:targetApi="33">icon_preferred</item>
     </style>
     <!-- Questions with two answers. -->
     <style name="Question" parent="android:Theme.Material.Dialog.Alert" />

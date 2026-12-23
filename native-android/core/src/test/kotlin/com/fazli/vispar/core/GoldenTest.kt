@@ -308,13 +308,22 @@ class GoldenTest {
         "cleanNotes" to { a -> out(cleanNotes(a.text(0))) },
     )
 
+    private val startRules: Map<String, (Args) -> JsonElement> = mapOf(
+        "statusFor" to { a -> out(statusFor(a.on(0), a.of(1))) },
+        "isCutOff" to { a -> out(isCutOff(a.on(0), a.of(1))) },
+        "shouldProbe" to { a -> out(shouldProbe(a.of(0), a.of(1), a.of(2))) },
+        "looksForUpdate" to { a -> out(looksForUpdate(a.of(0), a.of(1), a.on(2), a.of(3), a.of(4), a.of(5))) },
+        "waitsForUpdate" to { a -> out(waitsForUpdate(a.of(0), a.of(1), a.on(2))) },
+        "startSteps" to { a -> out(startSteps(a.of(0), a.of(1), a.of(2), a.text(3))) },
+    )
+
     private fun check(name: String) {
         val text = javaClass.getResource("/golden/$name.json")!!.readText()
         val cases = json.parseToJsonElement(text).jsonArray.map { it.jsonObject }
         assertTrue("$name is empty", cases.size > 5)
         val wrong = cases.mapNotNull { case ->
             val fn = case.getValue("fn").jsonPrimitive.content
-            val rule = rules[fn] ?: updateRules[fn] ?: storeRules[fn] ?: layoutRules[fn] ?: playerRules[fn] ?: return@mapNotNull "$fn: not in the Kotlin app"
+            val rule = rules[fn] ?: updateRules[fn] ?: startRules[fn] ?: storeRules[fn] ?: layoutRules[fn] ?: playerRules[fn] ?: return@mapNotNull "$fn: not in the Kotlin app"
             val expected = plain(case.getValue("out"))
             val got = runCatching { plain(rule(Args(json, case.getValue("args").jsonArray))) }.getOrElse { "threw $it" }
             if (got == expected) null else "$fn(${case["args"].toString().take(200)})\n    expected $expected\n    got      $got"
@@ -331,6 +340,7 @@ class GoldenTest {
     @Test fun library() = check("library")
     @Test fun settings() = check("settings")
     @Test fun updates() = check("updates")
+    @Test fun start() = check("start")
     @Test fun description() = check("description")
     @Test fun layout() = check("layout")
     @Test fun titles() = check("titles")
