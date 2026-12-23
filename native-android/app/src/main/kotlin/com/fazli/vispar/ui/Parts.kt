@@ -165,8 +165,8 @@ fun Toggle(on: Boolean, change: (Boolean) -> Unit, label: String, modifier: Modi
             .then(if (focused) Modifier.border(2.dp, colors.accent, RoundedCornerShape(14.dp)) else Modifier),
         Alignment.Center,
     ) {
-        Box(Modifier.size(34.dp, 14.dp).background(if (on) colors.accent else colors.surface2, CircleShape))
-        Box(Modifier.align(BiasAlignment(at, 0f)).padding(horizontal = 3.dp).shadow(1.dp, CircleShape).size(20.dp).background(Color.White, CircleShape))
+        Box(Modifier.size(23.5.dp, 14.dp).background(if (on) colors.accent else colors.surface2, CircleShape))
+        Box(Modifier.align(BiasAlignment(at, 0f)).padding(horizontal = 3.75.dp).shadow(1.dp, CircleShape).size(20.dp).background(Color(0xFFFAFAFA), CircleShape))
     }
 }
 

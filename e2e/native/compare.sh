@@ -230,7 +230,7 @@ apps() {
   sleep 1
   shot "$1-4-copied"
   sleep 3
-  tap_label 'دانلود [^"]*[0-9۰-۹]'
+  tap_label 'دانلود [^"]'
   sleep 3
   shot "$1-5-downloaders"
   tap_label 'ADM"'
