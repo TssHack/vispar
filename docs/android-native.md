@@ -51,12 +51,11 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
   the dark one; the sorted list and turning the device were not seen running)
 - [ ] Search with recent searches (written)
 - [ ] Library: list and history (written)
-- [ ] Film page and series page with seasons and episodes (compared on a phone and a TV in both themes; playing
-  elsewhere and downloading only say that they are not ready)
+- [ ] Film page and series page with seasons and episodes (compared on a phone and a TV in both themes)
 - [ ] Settings: every switch and section
 - [ ] Player: gestures, controls, speed, sound, quality, subtitles, next episode, resume (compared on a phone and a TV
   in both themes, with public files; the files of the catalogue, calls and a real remote were not tried)
-- [ ] Play with / download with other apps
+- [ ] Play with / download with other apps (written)
 - [ ] Update sheet, messages, notifications
 
 ### Devices
