@@ -59,6 +59,10 @@ class PagesTest {
         fun follow(vararg path: String, query: Map<String, String> = emptyMap()) = start.follow(path.toList(), query::get)
         assertEquals(listOf("HOME", "movie5"), follow("movie", "5")?.shape())
         assertEquals(listOf("HOME", "serie5"), follow("series", "5")?.shape())
+        assertEquals(listOf("SERIES"), follow("series")?.shape())
+        assertEquals(Page.Tabs(0, Tab.MOVIES, "درام"), follow("movies", query = mapOf("genre" to "درام"))?.top)
+        assertEquals(listOf("SETTINGS"), follow("settings")?.shape())
+        assertEquals(listOf("HOME", "movie5", "HOME"), start.open(ContentType.MOVIE, 5).follow(listOf("")) { null }?.shape())
         val url = "https://a.test/1.mp4"
         assertEquals(Page.Player(1, ContentType.MOVIE, 0, "Smoke", url = url), follow("player", query = mapOf("url" to url, "title" to "Smoke"))?.top)
         assertEquals(

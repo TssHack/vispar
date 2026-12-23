@@ -37,28 +37,28 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [x] Audio, speed, quality and subtitle remembered for each title
 - [ ] The store itself on a device: opening the data of the released app, and going back (the saved list is
   checked on an emulator with every build; progress, settings and theme are not)
-- [ ] Versions, update choice, messages from the server
+- [x] Versions, update choice, messages from the server, which series to look up for new episodes
 - [x] Subtitles: encodings, SRT/VTT, sidecar files, tracks inside MKV
 - [x] Rules of the player: what to try after a failure, what to say, the "back" key, the next episode
 
 ### Screens
 - [ ] Start screen with its checks, offline and server-down pages
 - [ ] Navigation: phone tabs, wide top bar, TV side bar; deep links (phone and TV bars compared; the top bar
-  lacks its search field; links to a title and to the player open, those to a tab do not)
+  lacks its search field)
 - [ ] Home: slider, rows, continue watching, messages (slider and rows compared; continue watching was not
-  seen with a watched film, messages are missing)
+  seen with a watched film)
 - [ ] Films and series: grid, filters, sorting, endless scroll (compared on a phone in both themes and on a TV in
   the dark one; the sorted list and turning the device were not seen running)
 - [ ] Search with recent searches (written)
 - [ ] Library: list and history (written)
 - [ ] Film page and series page with seasons and episodes (compared on a phone and a TV in both themes)
-- [ ] Settings: every switch and section (written, without the notifications and without looking for updates: they come
-  with their own parts)
+- [ ] Settings: every switch and section (compared on a phone and a TV; wide windows were not)
 - [ ] Player: gestures, controls, speed, sound, quality, subtitles, next episode, resume (compared on a phone and a TV
   in both themes, with public files; the files of the catalogue, calls and a real remote were not tried)
 - [ ] Play with / download with other apps (the lists compared on a phone and a TV in both themes, without any of those
   apps installed)
-- [ ] Update sheet, messages, notifications
+- [ ] Update sheet, messages, notifications (written; the sheet does not come by itself yet when the server is down
+  and the version was skipped: that belongs to the start screen)
 
 ### Devices
 - [ ] Phone, tablet, right-to-left everywhere, light and dark, five accents, three densities
@@ -66,6 +66,9 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
 - [ ] TalkBack labels, 44 dp targets, reduced motion
 
 ## Allowed differences
+- The date of a new version is a Persian one, as on the web. The Expo app shows a Gregorian date in Persian words on
+  Android.
+- On a TV "down" from the last button of the update sheet moves its notes, and "up" from the first one moves them back.
 - The IMDb score on the slider and the title pages of a TV stays on one line. The Expo app breaks it in two there,
   or leaves the room for it.
 - On the title pages of a TV, "down" goes to the next control however much text lies between. The Expo app first

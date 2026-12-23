@@ -35,6 +35,8 @@ keys() {
 # Taps the first thing that is described like this, wherever it is.
 tap_node() {
   local left top right bottom
+  # Not the one of the page before, when this one cannot be read.
+  adb shell rm -f /sdcard/window.xml
   timeout 20 adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
   read -r left top right bottom <<<"$(timeout 20 adb exec-out cat /sdcard/window.xml | sed 's|>|>\n|g' | grep -m1 -E "$1" | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')" || true
   if [ -n "${bottom:-}" ]; then adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2)); else echo "Not on the screen: $1"; fi
@@ -296,6 +298,154 @@ settings() {
   shot "$1-11-kept"
 }
 
+# The TVs that may be changed cannot run our apps, so a phone says that it is a TV.
+become_tv() {
+  adb shell "
+    setenforce 0
+    cd /data/local/tmp
+    mkdir -p features
+    cp /system/etc/permissions/* features/
+    echo '<permissions><feature name=\"android.software.leanback\" /></permissions>' >features/tv.xml
+    chmod 755 features
+    chmod 644 features/*
+    mount --bind features /system/etc/permissions
+    setprop sys.boot_completed 0
+    stop
+    # Asks for a second one too, which a device with 64 bits only does not have.
+    start || true"
+  timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+  sleep 20
+  adb shell pm list features | grep leanback
+}
+
+# Lets the device believe server.mjs on this machine. The emulator is one that may be changed; its files are not.
+own_server() {
+  local dir hash
+  dir=$(mktemp -d)
+  openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=pictures -keyout "$dir/ca.key" -out "$dir/ca.pem" 2>/dev/null
+  openssl req -newkey rsa:2048 -nodes -subj /CN=server -keyout "$dir/key.pem" -out "$dir/server.csr" 2>/dev/null
+  openssl x509 -req -in "$dir/server.csr" -CA "$dir/ca.pem" -CAkey "$dir/ca.key" -CAcreateserial -days 30 -out "$dir/cert.pem" \
+    -extfile <(echo 'subjectAltName=DNS:api.github.com,DNS:cdnd.ehsanjs.ir') 2>/dev/null
+  hash=$(openssl x509 -subject_hash_old -noout -in "$dir/ca.pem")
+  answers=$dir/answers
+  mkdir "$answers"
+  send 9.9.0 false
+  # shellcheck disable=SC2024 # The log is ours, only the port is not.
+  sudo "$(command -v node)" "$(dirname "$0")/server.mjs" "$dir/key.pem" "$dir/cert.pem" "$answers" >"$shots/server.log" 2>&1 &
+  adb root || true
+  sleep 5
+  timeout 60 adb wait-for-device
+  if [ "${DEVICE:-phone}" = tv ]; then become_tv; fi
+  adb push "$dir/ca.pem" "/data/local/tmp/$hash.0" >/dev/null
+  # Android 14 keeps its certificates somewhere else, and gives every app its own view of the files.
+  adb shell "
+    setenforce 0
+    cd /data/local/tmp
+    from=/apex/com.android.conscrypt/cacerts
+    [ -d \$from ] || from=/system/etc/security/cacerts
+    mkdir -p trusted
+    cp \$from/* trusted/
+    cp $hash.0 trusted/
+    chmod 755 trusted
+    chmod 644 trusted/*
+    printf '127.0.0.1 localhost\n10.0.2.2 api.github.com\n10.0.2.2 cdnd.ehsanjs.ir\n' >hosts
+    chmod 644 hosts
+    mount --bind hosts /system/etc/hosts
+    mount --bind trusted \$from
+    for pid in \$(pidof zygote64 zygote); do nsenter --mount=/proc/\$pid/ns/mnt -- mount --bind /data/local/tmp/trusted \$from; done"
+}
+
+# What the servers answer: this version on GitHub, and a message. `required`: the owner sends the version too.
+send() {
+  local files='[{"name":"Vispar-'$1'.apk","browser_download_url":"https://example.com/phone.apk","url":"https://example.com/phone.apk","size":61236838},{"name":"Vispar-TV-'$1'.apk","browser_download_url":"https://example.com/tv.apk","url":"https://example.com/tv.apk","size":58123456}]'
+  # shellcheck disable=SC2016 # Markdown.
+  local notes='## تازه‌ها\n- **پلیر** سریع‌تر شد\n- زیرنویس‌های `srt` بهتر خوانده می‌شوند\n- خط سوم\n- خط چهارم\n- خط پنجم\n- خط ششم\n- خط هفتم\n- خط هشتم\n- خط نهم\n- خط دهم\n- خط یازدهم\n- خط دوازدهم\n- خط سیزدهم\n- خط چهاردهم\n- خط پانزدهم\n- خط شانزدهم\n\n[همه‌ی تغییرات](https://example.com/)'
+  echo '[{"tag_name":"v'"$1"'","name":"'"$1"'","body":"'"$notes"'","html_url":"https://example.com/","published_at":"2026-12-20T10:00:00Z","assets":'"$files"'}]' >"$answers/releases.json"
+  local sent='[]'
+  if [ "$2" = true ]; then sent='[{"version":"'$1'","required":true,"notes":"'$notes'","publishedAt":"2026-12-20T10:00:00Z","files":'$files'}]'; fi
+  echo '{"notices":[{"id":"picture","title":"پیام آزمایشی","body":"این پیام از سرور آمده است و تا وقتی بسته نشود، بالای صفحه‌ی خانه می‌ماند.","url":"/library","button":"دیدن کتابخانه","notify":true,"startsAt":"2026-01-01T00:00:00Z"}],"releases":'"$sent"'}' >"$answers/notices.json"
+}
+
+again() {
+  adb shell am force-stop $package
+  sleep 2
+  adb shell monkey -p $package -c "$([ "${DEVICE:-phone}" = tv ] && echo android.intent.category.LEANBACK_LAUNCHER || echo android.intent.category.LAUNCHER)" 1 >/dev/null
+  sleep 20
+}
+
+# An update, a message and its notification. The sheet is open already.
+news() {
+  shot "$1-1-sheet"
+  if [ "${DEVICE:-phone}" = tv ]; then
+    # Past the last button: only the notes can move.
+    keys DOWN DOWN DOWN DOWN
+    sleep 1
+    shot "$1-1-notes"
+    keys CENTER
+    sleep 2
+    shot "$1-2-notice"
+    keys RIGHT UP UP UP UP UP UP DOWN DOWN DOWN DOWN DOWN CENTER
+    sleep 4
+    for _ in 1 2 3 4 5 6 7 8 9; do keys DOWN DOWN DOWN DOWN DOWN; done
+    shot "$1-3-about"
+    send 9.9.1 true
+    again
+    shot "$1-4-required"
+    adb shell input keyevent KEYCODE_BACK
+    sleep 2
+    shot "$1-5-stays"
+    send 9.9.0 false
+    return
+  fi
+  tap_label 'بعداً'
+  sleep 2
+  shot "$1-2-notice"
+  adb shell cmd statusbar expand-notifications
+  sleep 3
+  shot "$1-3-notification"
+  tap_label 'پیام آزمایشی'
+  sleep 4
+  shot "$1-4-library"
+  adb shell cmd statusbar collapse
+  sleep 2
+  tap 883 910
+  sleep 2
+  tap_label 'بستن پیام'
+  sleep 2
+  shot "$1-5-closed"
+  tap_label 'تنظیمات'
+  sleep 3
+  swipe_up
+  tap_label 'اعلان فیلم و سریال جدید'
+  sleep 3
+  shot "$1-6-switches"
+  for _ in 1 2 3 4 5 6 7; do swipe_up; done
+  shot "$1-7-about"
+  tap_label 'نصب نسخه'
+  sleep 5
+  shot "$1-8-browser"
+  again
+  tap_label 'رد شدن از این نسخه'
+  sleep 1
+  again
+  shot "$1-9-skipped"
+  send 9.9.1 true
+  again
+  shot "$1-10-required"
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+  shot "$1-11-stays"
+  tap_label 'دانلود برای'
+  sleep 5
+  adb shell input keyevent KEYCODE_BACK
+  sleep 3
+  shot "$1-12-tried"
+  tap_label 'فعلاً ادامه'
+  sleep 2
+  shot "$1-13-left"
+  send 9.9.0 false
+}
+
 stream='https%3A%2F%2Ftest-streams.mux.dev%2Fx36xhzz%2Fx36xhzz.m3u8'
 
 # Opens a file in the player by its address, which must be encoded.
@@ -452,6 +602,7 @@ player() {
   shot "$1-8-failed"
 }
 
+if [ "${PART:-lists}" = news ]; then own_server; fi
 for app in expo kotlin; do
   [ -f "$apks/$app.apk" ] || continue
   for theme in ${THEMES:-dark light}; do
@@ -473,6 +624,8 @@ for app in expo kotlin; do
       settings "$app-$theme-settings"
     elif [ "${PART:-lists}" = apps ]; then
       apps "$app-$theme-apps"
+    elif [ "${PART:-lists}" = news ]; then
+      news "$app-$theme-news"
     elif [ "${PART:-lists}" = watch ]; then
       watch "$app-$theme-watch"
     elif [ "${DEVICE:-phone}" = tv ]; then

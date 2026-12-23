@@ -25,8 +25,8 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -74,6 +75,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -436,4 +438,39 @@ object Corners {
     val score = Alignment.TopStart
     val tags = Alignment.TopEnd
     val time = Alignment.BottomStart
+}
+
+/** Buttons beside each other on as many lines as they need. Those that `grow`, by their place, share what is left of their line (`flexGrow`). */
+@Composable
+fun WrapRow(modifier: Modifier, grow: (Int) -> Boolean, content: @Composable () -> Unit) = Layout(content, modifier) { children, limits ->
+    val gap = 10.dp.roundToPx()
+    val widths = children.map { minOf(it.maxIntrinsicWidth(Constraints.Infinity), limits.maxWidth) }.toMutableList()
+    val lines = mutableListOf(mutableListOf<Int>())
+    var used = 0
+    widths.forEachIndexed { i, width ->
+        if (lines.last().isNotEmpty() && used + gap + width > limits.maxWidth) {
+            lines += mutableListOf<Int>()
+            used = 0
+        }
+        used += width + if (lines.last().isEmpty()) 0 else gap
+        lines.last() += i
+    }
+    for (line in lines) {
+        val growing = line.filter(grow)
+        val left = limits.maxWidth - line.sumOf { widths[it] } - gap * (line.size - 1)
+        growing.forEachIndexed { n, i -> widths[i] += left * (n + 1) / growing.size - left * n / growing.size }
+    }
+    val placed = children.mapIndexed { i, child -> child.measure(Constraints(minWidth = widths[i], maxWidth = widths[i])) }
+    val heights = lines.map { line -> line.maxOfOrNull { placed[it].height } ?: 0 }
+    layout(limits.maxWidth, heights.sum() + gap * (lines.size - 1)) {
+        var y = 0
+        lines.forEachIndexed { n, line ->
+            var x = 0
+            for (i in line) {
+                placed[i].placeRelative(x, y)
+                x += placed[i].width + gap
+            }
+            y += heights[n] + gap
+        }
+    }
 }

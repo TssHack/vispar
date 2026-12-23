@@ -1,4 +1,7 @@
 import groovy.json.JsonSlurper
+import java.awt.Image
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
 
 plugins {
     alias(libs.plugins.android.application)
@@ -93,6 +96,11 @@ abstract class SharedAssets : DefaultTask() {
             "tv-banner.png" to "drawable-xhdpi/tv_banner.png",
         ) + listOf("Regular", "Medium", "SemiBold", "Bold", "ExtraBold").associate { "fonts/Arad-$it.ttf" to "font/arad_${it.lowercase()}.ttf" }
         files.forEach { (source, target) -> from.resolve(source).copyTo(to.resolve(target), overwrite = true) }
+        // The one beside a notification is 24 dp wide.
+        val small = BufferedImage(96, 96, BufferedImage.TYPE_INT_ARGB)
+        val whole = ImageIO.read(from.resolve("android-icon-monochrome.png"))
+        small.createGraphics().drawImage(whole.getScaledInstance(96, 96, Image.SCALE_SMOOTH), 0, 0, null)
+        ImageIO.write(small, "png", to.resolve("drawable-xxxhdpi/icon_notification.png").apply { parentFile.mkdirs() })
     }
 }
 

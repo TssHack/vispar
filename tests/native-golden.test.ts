@@ -16,7 +16,7 @@ import { createRotation, endpointsFor, type Endpoint } from '@/api/endpoints';
 import { parsePosterList, parseReleases, parseSearch, parseSeasons } from '@/api/parse';
 import { lookUp } from '@/api/lookup';
 import { playablePosters, playableSeasons } from '@/api/playable';
-import type { Poster, Season, Source } from '@/api/types';
+import type { GithubRelease, Poster, ReleaseAsset, Season, Source } from '@/api/types';
 import { activeCount, applyFilters, EMPTY_FILTERS, optionsFrom, type Filters } from '@/filters/filters';
 import { loadsMore, pageFailed, searchesOn } from '@/filters/paging';
 import { buildBackup, mergeLibrary, parseBackup } from '@/lib/backup';
@@ -52,6 +52,11 @@ import { railMetrics, tvHeroHeight, tvHeroTitleSize } from '@/lib/tvLayout';
 import { cleanQuery, compactText, fallbackPlans, matchCached, normalizeWords, rankResults, startsAtWordBoundary, titleMatches } from '@/search/query';
 import { splitCompound } from '@/search/split';
 import { migrateSettings } from '@/settings/store';
+import { isAppPage, noticesFor, offerUpdate, parseFeed, type Notice, type ServerRelease } from '@/notices/feed';
+import { diffEpisodes, pickSeries } from '@/notifications/episodes';
+import { cleanNotes } from '@/update/notes';
+import { autoOpenKeyForBootUpdate } from '@/update/boot';
+import { compareVersions, findUpdate, hasOwnFile, parseVersion, pickAsset } from '@/update/version';
 
 import { buildMkv, el, s, u, type Line } from './helpers/mkv';
 
@@ -379,6 +384,71 @@ describe('answers the Kotlin app must give too', () => {
     golden('titles', [
       ...cases('similarTo', (poster: Poster, list: Poster[]) => similarTo(poster, list).map((x) => x.id), [known[0]!, known[3]!, known[5]!, known[6]!, known[8]!].map((x): [Poster, Poster[]] => [x, known])),
       ...(await Promise.all(finds.map(async (args) => ({ fn: 'lookUp', args, out: await find(...args) })))),
+    ]);
+  });
+
+  it('updates and messages', () => {
+    const asset = (name: string, size = 5) => ({ name, url: `https://dl.test/${name}`, size });
+    const phone = asset('Vispar-2.8.0.apk');
+    const tv = asset('Vispar-TV-2.8.0.apk');
+    const release = (tagName: string, o: Partial<GithubRelease> = {}): GithubRelease => ({ tagName, name: tagName, body: '', htmlUrl: '', publishedAt: '', prerelease: false, draft: false, assets: [phone, tv], apkUrl: null, apkSize: null, ...o });
+    // The Kotlin app has no fields for the one APK of old releases, and keeps `required` beside the release.
+    const plain = (r: GithubRelease | null) => {
+      if (!r) return null;
+      const { tagName, name, body, htmlUrl, publishedAt, prerelease, draft, assets } = r;
+      return { tagName, name, body, htmlUrl, publishedAt, prerelease, draft, assets };
+    };
+    const sent = (r: ServerRelease) => ({ release: plain(r), required: r.required });
+    const versions = [null, '', 'v2.1.0', '2.1', 'release-2.10.0-beta', '3', 'x', '2.1.0.9', '02.01', '1.2.3-4'];
+    const lists = [[phone, tv], [tv, phone], [phone], [tv], [], [asset('a-x86_64.apk'), asset('Setup.exe')], [asset('a.X86.apk'), asset('B.APK')], [asset('x86-tv.apk'), asset('tv.zip')]];
+    const start = '2026-12-01T10:00:00.000Z';
+    const notice = (o: object) => ({ id: 'n', title: 't', body: 'b', startsAt: start, ...o });
+    const feed = {
+      notices: [
+        notice({}), notice({ id: ' 1 ', title: ' a ', url: '/movie/12', button: ' ببین ', notify: true }), notice({ url: '//evil.test' }), notice({ url: '/\\evil.test' }), notice({ url: 'http://a.test', button: 'x' }), notice({ url: 'https://a.test?x=1' }), notice({ url: 'HTTPS://a.test#x', button: '' }), notice({ url: 'https://u@a.test/' }), notice({ url: 'https:///x' }), notice({ url: 'https://a b.test/' }), notice({ url: 'https://a.test\\b/' }), notice({ url: '/' }), notice({ url: 7 }),
+        notice({ id: '' }), notice({ title: 5 }), notice({ body: null }), notice({ startsAt: 'soon' }), notice({ startsAt: '2026-13-01' }), notice({ startsAt: 12 }), notice({ startsAt: '2026-12-01' }), notice({ startsAt: '2024-02-29T23:59:59.5+03:30' }), notice({ startsAt: '2000-03-01T00:00-01:00' }), notice({ startsAt: '1969-12-31T23:59:59Z' }), notice({ startsAt: '2026-12-01T25:00:00Z' }),
+        notice({ endsAt: '2026-12-31T00:00:00Z' }), notice({ endsAt: null }), notice({ endsAt: 'never' }), notice({ minVersion: '2.7' }), notice({ maxVersion: 'x' }), notice({ minVersion: null }), notice({ platforms: ['tv', 3] }), notice({ platforms: [] }), notice({ platforms: 'tv' }), notice({ notify: 'true' }), 'x', null,
+      ],
+      releases: [
+        { version: '2.8.0', files: [phone, tv], notes: ' n ', publishedAt: start, required: true }, { version: 'v2.9', files: [{ ...phone, size: '5' }, { name: 'a', url: 'http://a.test' }, { name: '', url: 'https://a.test' }, 3] },
+        { version: 'x', files: [phone] }, { version: '3.0.0', files: [] }, { version: '3.0.0' }, { version: 3, files: [phone] }, { version: '3.0.0', files: [{ ...phone, size: 7.9 }], required: 'yes' }, [],
+      ],
+    };
+    const at = Date.parse(start);
+    const live = (o: Partial<Notice>): Notice => ({ id: 'n', title: 't', body: 'b', url: null, button: null, notify: false, platforms: null, minVersion: null, maxVersion: null, startsAt: at, endsAt: null, ...o });
+    const notices = [live({ id: 'all' }), live({ id: 'tv', platforms: ['tv'] }), live({ id: 'phone', platforms: ['android', 'ios'], startsAt: at + 5 }), live({ id: 'none', platforms: [] }), live({ id: 'old', endsAt: at + 100 }), live({ id: 'min', minVersion: '2.7.2' }), live({ id: 'max', maxVersion: '2.7.1' }), live({ id: 'later', startsAt: at + 200 })];
+    const server = (version: string, required = false, assets = [phone, tv]): ServerRelease => ({ ...release(`v${version}`, { assets, body: 'server' }), required });
+    const github = [release('v2.8.0'), release('v2.9.0', { prerelease: true }), release('v2.7.1'), release('v3.0.0', { draft: true }), release('nightly')];
+    const servers: ServerRelease[][] = [[], [server('2.8.0')], [server('2.8')], [server('2.7.5', true)], [server('2.7.5', true), server('2.9.0')], [server('2.7.0', true)], [server('2.9.0', false, [phone])], [server('2.9.0', true, [tv])], [server('2.9.0', false, [])]];
+    const offered = (gh: GithubRelease[], sv: ServerRelease[], version: string, isTv: boolean) => {
+      const r = offerUpdate(gh, sv, { version, target: 'android', tv: isTv, linuxPackage: null });
+      return r && { release: plain(r.release), required: r.required };
+    };
+    const offers = servers.flatMap((sv) => [github, []].flatMap((gh) => ['2.7.1', '2.8.0'].flatMap((v) => [false, true].map((isTv) => ({ fn: 'offerUpdate', args: [gh.map(plain), sv.map(sent), v, isTv], out: offered(gh, sv, v, isTv) })))));
+    const parsed = parseFeed(feed);
+    // The Kotlin app has the times and counts by number as lists of pairs here.
+    const shown = (tag: string | null, required: boolean, skipped: string | null, dismissed: string | null, last: string | null, serverDown: boolean) =>
+      autoOpenKeyForBootUpdate({ status: tag ? 'available' : 'upToDate', releaseTag: tag, skippedTag: skipped, minShown: true, serverDown, dismissedTag: dismissed, lastAutoOpenedKey: last, required });
+    const on = [true, false];
+    const [t, old] = ['v2.8.0', 'v2.7.0'];
+    const counted = (before: Record<string, number>, now: [number, number][]) => diffEpisodes(before, Object.fromEntries(now));
+    const picked = (activity: [number, number][], checked: Record<string, number>) => pickSeries(new Map(activity), checked);
+    const many = Array.from({ length: 12 }, (_, i): [number, number] => [i + 1, (i * 7) % 12]);
+    golden('updates', [
+      ...cases('parseVersion', parseVersion, versions.map((v): [string | null] => [v])),
+      ...cases('compareVersions', (a: string | null, b: string | null) => Math.sign(compareVersions(a, b)), versions.flatMap((a) => versions.map((b): [string | null, string | null] => [a, b]))),
+      ...['2.7.1', '2.8.0', '2.8.1', ''].map((v) => ({ fn: 'findUpdate', args: [github.map(plain), v], out: plain(findUpdate(github, v)) })),
+      ...cases('pickAsset', (assets: ReleaseAsset[], isTv: boolean) => pickAsset({ assets }, 'android', { tv: isTv }), lists.flatMap((l) => [false, true].map((t): [ReleaseAsset[], boolean] => [l, t]))),
+      ...cases('hasOwnFile', (assets: ReleaseAsset[], isTv: boolean) => hasOwnFile({ assets }, 'android', { tv: isTv }), lists.flatMap((l) => [false, true].map((t): [ReleaseAsset[], boolean] => [l, t]))),
+      { fn: 'parseFeed', args: [feed], out: { notices: parsed.notices, releases: parsed.releases.map((r) => ({ ...sent(r), release: { ...plain(r)!, assets: r.assets.map((a) => ({ ...a, size: Math.trunc(a.size) })) } })) } },
+      ...[null, [], 'x', {}, { notices: 'x', releases: {} }].map((j) => ({ fn: 'parseFeed', args: [j], out: parseFeed(j) })),
+      ...cases('noticesFor', (list: Notice[], isTv: boolean, version: string, now: number) => noticesFor(list, { platform: isTv ? 'tv' : 'android', version, now }).map((n) => n.id), [false, true].flatMap((t) => ['2.7.1', '2.8.0'].flatMap((v) => [at - 1, at, at + 50, at + 100, at + 300].map((now): [Notice[], boolean, string, number] => [notices, t, v, now])))),
+      ...offers,
+      ...cases('updateToShow', shown, [null, t].flatMap((tag) => on.flatMap((r) => [null, t, old].flatMap((s) => [null, t, old].flatMap((d) => [null, `${t}:online`, `${t}:server`, `${t}:required`, `${old}:online`].flatMap((l) => on.map((down): [string | null, boolean, string | null, string | null, string | null, boolean] => [tag, r, s, d, l, down]))))))),
+      ...cases('diffEpisodes', counted, [[{}, [[5, 3]]], [{ 5: 3 }, [[5, 3]]], [{ 5: 3 }, [[5, 4], [2, 9]]], [{ 5: 3, 2: 1 }, [[5, 2], [2, 4], [11, 0]]], [{ 5: 3 }, []], [{ 5: 0, 10: 1 }, [[10, 2], [5, 1]]]]),
+      ...cases('pickSeries', picked, [[[], {}], [many, {}], [many, { 1: 50, 8: 40, 3: 30, 6: 20, 11: 10 }], [many.slice(0, 5), { 5: 9 }], [[[1, 5], [2, 5], [3, 5], [4, 5], [5, 5], [6, 5]], { 5: 1 }]]),
+      ...cases('isAppPage', isAppPage, ['', '/', '/movie/1', '//a', '/\\a', 'https://a', 'movie'].map((u): [string] => [u])),
+      ...cases('cleanNotes', cleanNotes, ['', '# Title\r\n\r\n## Sub\n- one\n  * two\n**bold** and `code` [link](https://a.test/x) end\n', '##\n\nx', '- - a', '**a\nb** *c*', '\u00a0- x\u00a0', '####### seven', 'a # b\n-c', '[a](b) [c] (d)', '**x****y**'].map((n): [string] => [n])),
     ]);
   });
 

@@ -12,6 +12,7 @@ import { faNum, faVersion } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { installCommand, linuxPackageOf, type LinuxPackage } from './linuxPackage';
+import { cleanNotes } from './notes';
 import { releaseTarget, TARGET_LABEL } from './target';
 import { useUpdates } from './UpdateProvider';
 import { pickAsset } from './version';
@@ -30,18 +31,6 @@ function formatDate(iso: string) {
   } catch {
     return '';
   }
-}
-
-/** Release notes are Markdown; show them as readable plain text. */
-function cleanNotes(md: string) {
-  return md
-    .replace(/\r/g, '')
-    .replace(/^#{1,6}\s*/gm, '')
-    .replace(/\*\*(.+?)\*\*/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/^\s*[-*]\s+/gm, '• ')
-    .trim();
 }
 
 export function UpdateSheet() {
