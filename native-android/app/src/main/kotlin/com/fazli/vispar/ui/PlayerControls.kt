@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -270,6 +271,8 @@ private fun SeekBar(decoder: Decoder, act: PlayerActions, first: Boolean) {
                 }
                 .fillMaxWidth()
                 .height(28.dp)
+                // A finger needs more than what is drawn. It reaches over its neighbours, and moves nothing.
+                .requiredHeight(if (tv) 28.dp else 44.dp)
                 .onSizeChanged { width = it.width }
                 .pointerInput(Unit) {
                     awaitEachGesture {

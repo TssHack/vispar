@@ -6,6 +6,8 @@
  * `name` ("Farsi", "فارسی", "Persian SDH") is then the only reliable signal.
  */
 
+import { languageCode } from '@/lib/languages';
+
 export type TrackInfo = {
   id: string;
   language: string;
@@ -34,7 +36,9 @@ export const isPersianTrack = (track: TrackInfo): boolean => matches(track, PERS
 export function pickTrack(tracks: TrackInfo[], preference: LanguagePreference, savedLanguage?: string): TrackInfo | null {
   if (!tracks.length) return null;
   if (savedLanguage) {
-    const saved = tracks.find((t) => t.language === savedLanguage);
+    // The file may say "eng" where a player says "en".
+    const code = languageCode(savedLanguage);
+    const saved = tracks.find((t) => t.language === savedLanguage) ?? (code ? tracks.find((t) => languageCode(t.language) === code) : undefined);
     if (saved) return saved;
   }
   if (preference !== 'auto') {

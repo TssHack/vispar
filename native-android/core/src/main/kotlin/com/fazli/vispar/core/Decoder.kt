@@ -50,6 +50,10 @@ class Decoder(private val native: Playback, start: Double = 0.0) {
     private val mutableSubtitles = MutableStateFlow<List<EngineTrack>>(emptyList())
     val subtitles: StateFlow<List<EngineTrack>> = mutableSubtitles.asStateFlow()
 
+    /** Whether it can go to another place. A file without a table of its places plays only from its start on. */
+    var movable = true
+        private set
+
     /** How many times the film has reached its end. */
     private val mutableEndings = MutableStateFlow(0)
     val endings: StateFlow<Int> = mutableEndings.asStateFlow()
@@ -70,7 +74,7 @@ class Decoder(private val native: Playback, start: Double = 0.0) {
     fun pause() = native.pause()
 
     fun seek(seconds: Double) {
-        if (!seconds.isFinite()) return
+        if (!seconds.isFinite() || !movable) return
         val length = duration.value
         val target = seconds.coerceIn(0.0, if (length > 0) length else Double.MAX_VALUE)
         mutableTime.value = target
@@ -118,6 +122,10 @@ class Decoder(private val native: Playback, start: Double = 0.0) {
 
     fun onDuration(ms: Long) {
         if (ms > 0) mutableDuration.value = ms / 1000.0
+    }
+
+    fun onMovable(movable: Boolean) {
+        this.movable = movable
     }
 
     fun onPlaying() {

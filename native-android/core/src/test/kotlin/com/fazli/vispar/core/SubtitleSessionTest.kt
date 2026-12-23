@@ -90,6 +90,15 @@ class SubtitleSessionTest {
         s.close()
     }
 
+    @Test fun `the language of this title is found, however the decoder writes it`() = runTest {
+        stored = SubtitleChoice(language = "eng")
+        val s = session()
+        film.tell(listOf(persian, english.copy(language = "en")))
+        advanceTimeBy(1000)
+        assertEquals("s1", film.drawn)
+        s.close()
+    }
+
     @Test fun `a film without tracks gets the file beside it`() = runTest {
         files["https://a.test/Movie.srt"] = lines
         val s = session("https://a.test/Movie.mp4")

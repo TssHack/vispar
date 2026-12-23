@@ -35,6 +35,10 @@ describe('pickTrack', () => {
 
   it('honours the language the user picked for this title before', () => {
     expect(pickTrack([english, persian], 'fa', 'en')?.id).toBe('1');
+    // One player says "en", another one "eng".
+    expect(pickTrack([english, persian], 'fa', 'eng')?.id).toBe('1');
+    expect(pickTrack([persian, english], 'en', 'per')?.id).toBe('2');
+    expect(pickTrack([english, persian], 'fa', 'und')?.id).toBe('2');
   });
 
   it('falls back to the default track, then the first, when nothing matches', () => {

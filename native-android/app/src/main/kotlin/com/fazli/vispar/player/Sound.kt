@@ -41,6 +41,8 @@ class Sound(context: Context, private val onPause: () -> Unit, private val onQui
             val answer = if (Build.VERSION.SDK_INT >= 26) manager.requestAudioFocus(request!!) else manager.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
             held = answer == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
             quieter(false)
+            // During a call.
+            if (!held) onPause()
         } else {
             release()
             quieter(false)

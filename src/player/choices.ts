@@ -1,5 +1,6 @@
 import type { Source } from '@/api/types';
 import { isTrailer } from '@/lib/containers';
+import { languageCode } from '@/lib/languages';
 import { createPersistedStore } from '@/lib/persist';
 import { appPlatform } from '@/lib/platform';
 import { pickSource } from '@/lib/sources';
@@ -15,34 +16,9 @@ type Track = { language?: string; label?: string; name?: string };
 
 const MAX_ENTRIES = 300;
 
-/** Containers and engines name one language in different ways: two letters, three letters, or a word. */
-const LANGUAGES: [string, RegExp][] = [
-  ['fa', /^(fa|fas|per)\b|farsi|persian|فارسی|پارسی/i],
-  ['en', /^(en|eng)\b|english|انگلیسی/i],
-  ['ar', /^(ar|ara)\b|arabic|عربی/i],
-  ['tr', /^(tr|tur)\b|turkish|ترکی/i],
-  ['ko', /^(ko|kor)\b|korean|کره.?ای/i],
-  ['ja', /^(ja|jpn)\b|japanese|ژاپنی/i],
-  ['hi', /^(hi|hin)\b|hindi|هندی/i],
-  ['zh', /^(zh|zho|chi)\b|chinese|چینی/i],
-  ['fr', /^(fr|fra|fre)\b|french|فرانسوی/i],
-  ['de', /^(de|deu|ger)\b|german|آلمانی/i],
-  ['es', /^(es|spa)\b|spanish|اسپانیایی/i],
-  ['it', /^(it|ita)\b|italian|ایتالیایی/i],
-  ['ru', /^(ru|rus)\b|russian|روسی/i],
-];
-
 const textOf = (track: Track) => (track.name || track.label || '').trim();
 
-function languageOf(track: Track): string {
-  // The tag first: a name such as "English (Persian dub)" mentions two languages.
-  const tag = (track.language ?? '').trim();
-  for (const value of [tag, textOf(track)]) {
-    const known = LANGUAGES.find(([, pattern]) => pattern.test(value));
-    if (known) return known[0];
-  }
-  return /^(|und|unknown|null|none)$/i.test(tag) ? '' : tag.toLowerCase().split(/[-_]/)[0]!;
-}
+const languageOf = (track: Track): string => languageCode(track.language, textOf(track));
 
 export const describeAudio = (track: Track): AudioChoice => ({ language: languageOf(track), label: textOf(track) });
 
