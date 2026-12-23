@@ -86,6 +86,8 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
   at the home page.
 - An app chosen from the list opens itself. The Expo app names it to Android in a way that has no effect, so the default
   app or the browser opens instead. An app that is installed but refuses the link is not sent to the store.
+- The bar with the three buttons follows the theme as soon as it is changed in the app. In the Expo app it keeps the
+  colours of the device until the next start.
 
 ## The signing key
 Releases are signed with the debug key of the Expo template, which is public. Anyone can sign an APK
