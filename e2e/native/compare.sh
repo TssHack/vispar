@@ -298,14 +298,15 @@ settings() {
   shot "$1-11-kept"
 }
 
-# The TVs that may be changed cannot run our apps, so a phone says that it is a TV.
+# The TVs that may be changed cannot run our apps, so a phone says that it is a TV. It must not say so by the newer
+# name, leanback: Android then leaves out what the bars and the home page of a phone need, and they stop without end.
 become_tv() {
   adb shell "
     setenforce 0
     cd /data/local/tmp
     mkdir -p features
     cp /system/etc/permissions/* features/
-    echo '<permissions><feature name=\"android.software.leanback\" /></permissions>' >features/tv.xml
+    echo '<permissions><feature name=\"android.hardware.type.television\" /></permissions>' >features/tv.xml
     chmod 755 features
     chmod 644 features/*
     mount --bind features /system/etc/permissions
@@ -314,13 +315,9 @@ become_tv() {
     # Asks for a second one too, which a device with 64 bits only does not have.
     start || true"
   timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
-  # Its home page and its bars want parts of the system that TVs do not have, and would stop and start without end.
-  adb shell pm disable com.android.launcher3
-  adb shell pm disable com.android.systemui
   sleep 20
-  adb shell input keyevent KEYCODE_WAKEUP
   adb logcat -b crash -c || true
-  adb shell pm list features | grep leanback
+  adb shell pm list features | grep type.television
 }
 
 # Lets the device believe server.mjs on this machine. The emulator is one that may be changed; its files are not.
