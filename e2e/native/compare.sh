@@ -233,7 +233,7 @@ apps() {
   tap_label 'دانلود [^"]'
   sleep 3
   shot "$1-5-downloaders"
-  tap_label 'ADM"'
+  tap_label 'ADM("|،)'
   sleep 2
   shot "$1-6-missing"
   # Over a film in full screen, whose bars stay away.
