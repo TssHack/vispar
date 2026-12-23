@@ -112,6 +112,17 @@ class Updates(private val app: VisparApp, private val storage: KeyValueStore) {
         }
     }
 
+    /** While the app is closed: a notification instead of the sheet. */
+    suspend fun announce() {
+        loading.join()
+        if (System.currentTimeMillis() - lastCheck > OFTEN) {
+            check(silent = true)
+            running?.join()
+        }
+        val version = state.value.offer?.release?.tagName ?: return
+        if (version != skipped) app.notices.announceVersion(version)
+    }
+
     fun check(silent: Boolean = false) {
         if (!silent) wanted = true
         if (running?.isActive == true) return

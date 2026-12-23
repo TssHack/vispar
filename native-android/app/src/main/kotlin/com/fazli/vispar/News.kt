@@ -88,7 +88,7 @@ class News(private val app: VisparApp, private val catalogue: Catalogue, storage
             newMovies.size.takeIf { it > 0 }?.let { "${numbers.num(it)} فیلم" },
             ready.size.takeIf { it > 0 }?.let { "${numbers.num(it)} سریال" },
         )
-        app.notifier.show("${what.joinToString(" و ")} جدید در ویسپار", (newMovies + ready).take(3).joinToString("، ") { it.title }, page(lead))
+        app.notifier.show(Kind.NEWS, "${what.joinToString(" و ")} جدید در ویسپار", (newMovies + ready).take(3).joinToString("، ") { it.title }, page(lead))
     }
 
     /** A few series at a time. The first look at each only records how many episodes it has. */
@@ -116,11 +116,14 @@ class News(private val app: VisparApp, private val catalogue: Catalogue, storage
         // A series that cannot be read gives its place to the next one.
         val turns = watched.associate { "$it" to now }
         seen.update { it.copy(episodes = next, lastEpisodeCheck = now, episodeChecks = (known.episodeChecks + turns).filterKeys { id -> id.toLongOrNull() in names }) }
-        for (one in fresh) {
+        fresh.forEachIndexed { i, one ->
             app.notifier.show(
+                Kind.EPISODES,
                 "قسمت جدید «${names[one.id] ?: "سریال"}»",
                 "${numbers.num(one.added)} قسمت جدید اضافه شد؛ حالا ${numbers.num(one.total)} قسمت دارد.",
                 "/series/${one.id}",
+                // One of them is enough to be noticed.
+                quiet = i > 0,
             )
         }
     }

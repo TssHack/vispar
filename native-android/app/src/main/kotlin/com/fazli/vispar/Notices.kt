@@ -1,6 +1,7 @@
 package com.fazli.vispar
 
 import com.fazli.vispar.core.Feed
+import com.fazli.vispar.core.Format
 import com.fazli.vispar.core.KeyValueStore
 import com.fazli.vispar.core.Notice
 import com.fazli.vispar.core.SeenNotices
@@ -61,15 +62,27 @@ class Notices(private val app: VisparApp, storage: KeyValueStore) {
 
     fun live(feed: Feed): List<Notice> = noticesFor(feed.notices, app.isTv, BuildConfig.VERSION_NAME, System.currentTimeMillis())
 
-    /** A notification of the newest new message. The others are only marked, so that they never come as a flood. */
+    /**
+     * A notification of the newest new message. The others are only marked, so that they never come as a flood.
+     * One that opens over the page needs none while the viewer is there.
+     */
     private suspend fun announce() {
         app.settings.load()
         // Unknown, it could be one that was closed long ago.
         if (!seen.load() || !app.settings.value.value.notifyNotices || !app.notifier.allowed) return
         val (closed, notified) = seen.value.value
-        val fresh = live(state.value).filter { it.notify && it.id !in closed && it.id !in notified }
+        val fresh = live(state.value).filter { it.notify && it.id !in closed && it.id !in notified && !(it.popup && app.inFront) }
         val newest = fresh.firstOrNull() ?: return
-        if (app.notifier.show(newest.title, newest.body, newest.url ?: "/")) seen.update { s -> s.copy(notified = remember(s.notified, fresh.map { it.id }, KEEP)) }
+        if (app.notifier.show(Kind.MESSAGES, newest.title, newest.body, newest.url ?: "/")) seen.update { s -> s.copy(notified = remember(s.notified, fresh.map { it.id }, KEEP)) }
+    }
+
+    /** Tells about a new version once, for when nobody sees its sheet. */
+    suspend fun announceVersion(version: String) {
+        app.settings.load()
+        val id = "update-$version"
+        if (!seen.load() || !app.settings.value.value.notifyNotices || id in seen.value.value.notified) return
+        val name = Format(latin = app.settings.value.value.digits == "en").version(version)
+        if (app.notifier.show(Kind.MESSAGES, "نسخه‌ی جدید ویسپار آماده است", "نسخه‌ی $name را از داخل برنامه دانلود کنید.")) seen.update { it.copy(notified = remember(it.notified, listOf(id), KEEP)) }
     }
 
     suspend fun look() {
