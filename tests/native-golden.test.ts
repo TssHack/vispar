@@ -5,6 +5,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 const device = vi.hoisted(() => ({ width: 0, height: 0, density: 'normal', platform: { OS: 'android', isTV: false } }));
 vi.mock('react-native', () => ({ Platform: device.platform, useWindowDimensions: () => device }));
+// The hook that finds what is playing asks for a film and the seasons of a series.
+const answers = vi.hoisted(() => ({ poster: undefined as unknown, seasons: undefined as unknown }));
+vi.mock('@/api/hooks', () => ({ usePoster: () => ({ data: answers.poster }), useSeasons: () => ({ data: answers.seasons }) }));
+vi.mock('react', async (original) => ({ ...(await original<object>()), useMemo: (make: () => unknown) => make() }));
 vi.mock('@/settings/store', async (original) => ({ ...(await original<object>()), useSetting: () => device.density }));
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
 
@@ -27,15 +31,29 @@ import { addRecent, migrateRecent, normalizeSearch, removeRecent } from '@/lib/r
 import { clampSeason, locateEpisode, nextUp } from '@/lib/seasons';
 import { similarTo } from '@/lib/similar';
 import { pickSource, sortSources } from '@/lib/sources';
-import { setSubtitleChoice, subtitleStore, type SubtitleChoice, type SubtitleLibrary } from '@/lib/subtitles/store';
+import { setSubtitleChoice, subtitleKey, subtitleStore, type SubtitleChoice, type SubtitleLibrary } from '@/lib/subtitles/store';
 import { canResume, continueWatching, findSaved, history, isFinished, lastEpisodeMark, libraryStore, progressKey, saveProgress, toggleFavorite, type EpisodeRef, type Library, type Progress } from '@/library/store';
 import { describeAudio, findAudio, migrateChoices, playbackChoices, rememberPlayback, type PlaybackChoices } from '@/player/choices';
+import { needsScreen } from '@/player/awake';
+import { backStep, hideDelay } from '@/player/controls';
+import { alternatives, diagnostic, failureKind, recovery } from '@/player/recovery';
+import { usePlayContext } from '@/player/usePlayContext';
 import { timeAgo } from '@/lib/timeAgo';
+import { decodeSubtitleBytes } from '@/lib/subtitles/encoding';
+import { sidecarCandidates } from '@/lib/subtitles/load';
+import { readMkvIndex, readMkvTrack } from '@/lib/subtitles/mkv';
+import { cuesAt, linesFromText, nextCueChange, parseSubtitles, subtitleHint } from '@/lib/subtitles/parse';
+import { planSidecar, withoutDeadLink, type ProbeInput } from '@/lib/subtitles/plan';
+import { isPersianTrack, pickTrack, subtitleLinkFrom, trackLabel, type TrackInfo } from '@/lib/subtitles/tracks';
+import { explainPlaybackError } from '@/lib/playbackError';
+import { liftLabel, liftPx, stepLift, SUBTITLE_LIFTS, type SubtitleLift } from '@/lib/subtitlePosition';
 import { titleMetrics } from '@/lib/titleLayout';
 import { railMetrics, tvHeroHeight, tvHeroTitleSize } from '@/lib/tvLayout';
 import { cleanQuery, compactText, fallbackPlans, matchCached, normalizeWords, rankResults, startsAtWordBoundary, titleMatches } from '@/search/query';
 import { splitCompound } from '@/search/split';
 import { migrateSettings } from '@/settings/store';
+
+import { buildMkv, el, s, u, type Line } from './helpers/mkv';
 
 /**
  * The Android app in Kotlin (native-android) has its own copy of these rules. The answers of this copy
@@ -370,5 +388,92 @@ describe('answers the Kotlin app must give too', () => {
       [''], ['  \n '], ['یک داستان ساده'], ['پاراگراف: با دونقطه'], ['ژانر: درام'], [card], [card.replace(/\n/g, '\r\n')], ['ژانر: درام\nکشور: ایران\nزبان: فارسی'], ['ژانر: درام\nکشور: ایران\nزبان: فارسی\nمتن آزاد'],
       ['نام اصلی سریال : Dark\nوضعیت\u200cسریال: x\nخلاصه\u200cی سریال داستان یک شهر\nوضعیت سریال: به پایان رسیده است\nتعداد قسمت\u200cها: ۱۰\nدوبله فارسی\nHardSub'], ['خلاصه داستان:'], ['خلاصه فیلم قصه‌ای کوتاه\n\nکیفیت: 1080'], ['ژانر: الف\nژانر: ب\nخلاصه داستان: م'], ['نام فیلم:   تلماسه  \nخلاصه داستان : متن با زیرنویس فارسی چسبیده در وسط\nآخر'],
     ].map((a) => a as [string])));
+  });
+
+  it('the player', () => {
+    const on = [true, false];
+    const file = (quality: string, url: string, type = 'mkv') => source(quality, `https://cdn.test/${url}`, type);
+    const files = [file('1080p', 'a.mkv'), file('720p زیرنویس', 'b.mkv'), file('480p', 'c.mp4'), file('4K HDR', 'd.mkv'), file('تیزر', 'e.mp4'), file('720p', 'b.mkv'), file('', 'f.mkv'), file('1080p', 'g.m3u8', 'm3u8'), source('360p', '')];
+    const messages = ['', 'Network timeout', 'networkError manifestLoadError 404', 'networkError manifestLoadError 503', 'Playback could not open the file', 'Playback stopped early', 'Cleartext HTTP traffic not permitted', 'Response code: 403', 'response code: 401', 'Response code: 410', 'MEDIA_ERR_DECODE', 'MEDIA_ERR_SRC_NOT_SUPPORTED', 'connection timed out', 'UnknownHostException', 'error 1500 x', 'http502', 'Playback request failed', 'exceeds capabilities'];
+    const ep = (id: number, title: string) => ({ id, title, description: '', duration: null, image: '', sources: [source('720p', `https://cdn.test/${title}.mkv`)] });
+    const seasons: Season[] = [{ id: 1, title: '', episodes: [ep(11, ''), ep(0, 'پایان 2')] }, { id: 2, title: 'فصل 2', episodes: [ep(21, 'x')] }, { id: 3, title: 'ویژه', episodes: [] }, { id: 4, title: 'y', episodes: [ep(41, '')] }];
+    const episode = (list: Season[], ...[s, e, id]: [number, number, number | null]) => {
+      Object.assign(answers, { poster: poster('سریال', { id: 9, type: 'serie', sources: [] }), seasons: list });
+      const r = usePlayContext('serie', 9, s, e, id ?? undefined);
+      const { data: _, ...ref } = r.episode ?? { data: null };
+      return { sources: r.sources, episode: r.episode ? ref : null, next: r.next, subtitle: r.subtitle };
+    };
+    golden('player', [
+      ...cases('failureKind', failureKind, messages.map((m): [string] => [m])),
+      ...cases('explainPlaybackError', explainPlaybackError, [[null], ...messages.map((m): [string] => [m])] as [string | null][]),
+      ...cases('alternatives', alternatives, files.map((f): [Source, Source[], string[]] => [f, files, ['https://cdn.test/c.mp4']])),
+      ...cases('recovery', recovery, files.flatMap((f) => [[], ['https://cdn.test/b.mkv'], ['x', 'y']].flatMap((failed) => ['Network timeout', '404', 'Playback could not open the file'].map((m): [Source, Source[], string[], string] => [f, files, failed, m])))),
+      ...cases('diagnostic', diagnostic, [['Android', files[0]!, '404 https://a.test/?token=1', 2, 61.9], ['Android', source('', '', ''), '', 1, 0]]),
+      ...cases('backStep', (menu: boolean, controls: boolean, playing: boolean, ended: boolean, isTV: boolean) => backStep({ menu, controls, playing, ended, isTV })?.replace('-', '_').toUpperCase() ?? null, on.flatMap((a) => on.flatMap((b) => on.flatMap((c) => on.flatMap((d) => on.map((e): [boolean, boolean, boolean, boolean, boolean] => [a, b, c, d, e])))))),
+      ...cases('hideDelay', (playing: boolean, busy: boolean, isTV: boolean, screenReader: boolean) => hideDelay({ playing, busy, isTV, screenReader }), on.flatMap((a) => on.flatMap((b) => on.flatMap((c) => on.map((d): [boolean, boolean, boolean, boolean] => [a, b, c, d]))))),
+      ...cases('needsScreen', (playing: boolean, loading: boolean, searching: boolean, paused: boolean, ended: boolean) => needsScreen({ playing, status: loading ? 'loading' : 'readyToPlay', searching, paused, ended }), on.flatMap((a) => on.flatMap((b) => on.flatMap((c) => on.flatMap((d) => on.map((e): [boolean, boolean, boolean, boolean, boolean] => [a, b, c, d, e])))))),
+      ...cases('resolveEpisode', episode, [[seasons, 0, 0, null], [seasons, 0, 1, null], [seasons, 1, 0, null], [seasons, 0, 0, 41], [seasons, 0, 5, 999], [seasons, 7, 0, null], [[], 0, 0, 11], [seasons, 3, 0, 0]]),
+    ]);
+  });
+
+  it('subtitles', async () => {
+    const bytes = (...parts: (string | number[])[]) => Buffer.concat(parts.map((p) => (typeof p === 'string' ? Buffer.from(p, 'utf8') : Buffer.from(p)))).toString('base64');
+    const decode = (base64: string) => decodeSubtitleBytes(new Uint8Array(Buffer.from(base64, 'base64')));
+    const srt = '\uFEFF1\r\n00:00:01,500 --> 00:00:04,000\r\n<i>سلام</i> {\\an8}دنیا\r\n\u202Bخط دو\u202C\r\n\r\n2\r\n00:00:03,5 --> 00:00:05,25\r\n-- <font color="#fff">هی</font>\r\n\r\n9\r\n0:00:00.1 --> 00:01.05\r\nزود\r\n\r\n3\r\n00:00:09,000 --> 00:00:08,000\r\nوارونه\r\n\r\n4\r\n00:00:10,000 --> 00:00:11,000\r\n<b></b>\r\n\r\n';
+    const vtt = 'WEBVTT\n\nNOTE x\n\n01:02.500 --> 01:04.000 align:start\n5 < 6 و 7 > 3\n01:03.000 --> 100:00:00.000\nبلند\n01:03.000 --> 100:00:00.000\nبلند\n';
+    const cues = [...parseSubtitles(srt), ...parseSubtitles(vtt)];
+    const t = (id: string, language: string, label = '', o: Partial<TrackInfo> = {}): TrackInfo => ({ id, language, label, ...o });
+    const tracks = [t('0', 'eng', 'English'), t('1', 'per', 'Track 2'), t('2', 'und', 'x', { name: 'Farsi SDH', isDefault: true }), t('3', 'fa', ''), t('4', 'enm', ' '), t('5', '', 'زیرنویس فارسی')];
+    const film = { quality: '1080p', url: 'https://a.test/x.mkv' };
+    const plan = (input: Partial<ProbeInput>) => {
+      const i: ProbeInput = { source: film, enabled: true, autoProbe: true, hasEmbeddedTracks: false, tracksKnown: true, saved: {}, probedFor: null, ...input };
+      const full = i.source && source(i.source.quality ?? '', i.source.url);
+      return { fn: 'planSidecar', args: [full, i.enabled, i.autoProbe, i.hasEmbeddedTracks, i.tracksKnown, i.saved, i.probedFor], out: planSidecar(i).replace('-', '_').toUpperCase() };
+    };
+    const lines: Line[] = [
+      { time: 57841, text: '\u202B« خوب زندگی کردن -\n\u202Bیه یارویی »', duration: 5738 }, { time: 63579, text: '« انتقام »', duration: 1324 }, { time: 64903, text: '<i>« آلمان »</i>', duration: 3153, group: true },
+      { time: 66000, text: 'بی‌زمان' }, { time: 67000, text: new Uint8Array([0xd3, 0xe1, 0xc7, 0xe3]) }, { time: 90000, text: '  ' }, { time: 95000, text: 'آخر' },
+    ];
+    const many: Line[] = Array.from({ length: 45 }, (_, i) => ({ time: (i + 1) * 10_000, text: `خط ${i}`, duration: i % 3 ? 1000 : undefined }));
+    const packed = el(0xae, u(0xd7, 4), u(0x83, 0x11), s(0x86, 'S_TEXT/UTF8'), el(0x6d80, [0]));
+    const second = el(0xae, u(0xd7, 5), u(0x83, 0x11), s(0x86, 'S_TEXT/UTF8'), s(0x22b59d, 'fa-IR'), u(0x88, 0), u(0x55aa, 1));
+    /** One request at a time, so that their order is a rule too. */
+    const mkv = async (base64: string, from: number) => {
+      const file = new Uint8Array(Buffer.from(base64, 'base64'));
+      const asked: number[][] = [];
+      const read = async (a: number, b: number) => {
+        asked.push([a, b]);
+        return file.slice(a, b + 1);
+      };
+      const index = await readMkvIndex(read);
+      if (typeof index !== 'object') return { index, asked };
+      const reports: number[] = [];
+      const read1 = await readMkvTrack(read, index, index.tracks[0]!, { from, concurrency: 1, onProgress: (c) => reports.push(c.length) });
+      return { index, asked, reports, cues: read1 };
+    };
+    const files: [string, number][] = [
+      [{ lines, name: ' ValaMovie.Com ' }, 0], [{ lines, extraTrack: packed }, 64], [{ lines, extraTrack: second }, 1000], [{ lines: many }, 200], [{ lines, cueSubtitles: false }, 0], [{ lines, codec: 'S_HDMV/PGS' }, 0],
+      [{ codec: 'S_TEXT/ASS', lines: [{ time: 2000, text: '0,0,Default,,0,0,0,,{\\an8}سطر اول\\Nسطر, دوم', duration: 900 }] }, 0],
+    ].map(([o, from]) => [Buffer.from(buildMkv(o as Parameters<typeof buildMkv>[0])).toString('base64'), from as number]);
+    files.push([bytes([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]), 0], [bytes([0x1a, 0x45, 0xdf, 0xa3]), 0], [bytes(), 0]);
+    golden('subtitles', [
+      ...cases('decodeSubtitle', decode, [bytes(''), bytes('سلام'), bytes([0xef, 0xbb, 0xbf], 'سلام'), bytes(Array.from({ length: 256 }, (_, i) => i)), bytes([0xff, 0xfe, 0x33, 0x06, 0x31]), bytes([0xfe, 0xff, 0x06, 0x33, 0x00, 0x0a]), bytes([0xd3, 0xe1, 0xc7, 0xe3, 0x20, 0xed, 0xdf]), bytes('x', [0xe2, 0x80])].map((b): [string] => [b])),
+      ...cases('linesFromText', (text: string, ass: boolean) => linesFromText(text, ass ? 'ass' : 'srt'), [['Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,سلام\\Nدنیا', true], ['0,0,Default,,0,0,0,,a, b\\nc', true], ['کوتاه, متن', true], [' a \r\n\n<b>b</b>\\N', false]]),
+      ...cases('parseSubtitles', parseSubtitles, [[srt], [vtt], [''], ['1\n2\n'], [srt.replaceAll('\r\n', '\r')], ['۰۰:۰۰:۰۱,۰۰۰ --> ۰۰:۰۰:۰۲,۰۰۰\nx']]),
+      ...[-1, 0.1, 1, 1.05, 1.5, 3.5, 3.99, 4, 5, 5.25, 62.4, 62.5, 63, 64, 400000].flatMap((at) => [...cases('cuesAt', cuesAt, [[cues, at]]), ...cases('nextCueChange', nextCueChange, [[cues, at]])]),
+      ...cases('hasBurntSubtitle', (x: Source) => subtitleHint(x) === 'hard', [[source('1080 HardSub')], [source('720', 'https://a.test/x.hardsub.mkv')], [source('720 SoftSub')]]),
+      ...cases('isPersian', isPersianTrack, tracks.map((x): [TrackInfo] => [x])),
+      ...cases('trackLabel', trackLabel, tracks.map((x): [TrackInfo] => [x])),
+      ...cases('pickTrack', (...a: Parameters<typeof pickTrack>) => pickTrack(...a)?.id ?? null, [[tracks, 'fa', ''], [tracks, 'en', ''], [tracks, 'auto', ''], [tracks, 'fa', 'eng'], [tracks, 'fa', 'ko'], [[tracks[0]!, tracks[4]!], 'fa', ''], [tracks.slice(3), 'en', ''], [tracks.slice(0, 2), 'fa', ''], [[], 'fa', '']]),
+      ...cases('subtitleLink', subtitleLinkFrom, [['https://a.test/x.srt'], ['  http://a.test/s.php?id=1 سلام '], ['HTTPS://a.b'.toLowerCase() + '/'], ['ftp://a.test/x'], ['a.test/x.srt'], ['https://localhost/x'], ['']]),
+      ...cases('withoutDeadLink', withoutDeadLink, [[{ url: 'https://a' }, 'https://a'], [{ url: 'https://a' }, 'https://b'], [{ url: 'https://a' }, null], [{}, 'https://a']]),
+      plan({}), plan({ source: null }), plan({ source: { url: '' } }), plan({ enabled: false }), plan({ source: { ...film, quality: 'HardSub' }, saved: { url: 'https://a' } }), plan({ saved: { off: true, url: 'https://a' } }), plan({ saved: { url: 'https://a' }, autoProbe: false }), plan({ autoProbe: false }), plan({ probedFor: film.url }), plan({ tracksKnown: false }), plan({ hasEmbeddedTracks: true }),
+      ...cases('sidecarNames', sidecarCandidates, [['https://a.test/Movie.2024.1080p.mkv?t=1#x'], ['https://a.test/get/file'], ['https://a.test/Movie.Name.2024 long'], ['x']]),
+      ...cases('subtitleKey', (type: string | null, id: number, episode: number | null) => subtitleKey(type ?? undefined, id, episode ?? undefined), [['movie', 5, null], ['serie', 5, 7], ['serie', 5, 0], ['movie', 0, null], [null, 5, null]]),
+      ...cases('stepLift', (v: number, by: number) => stepLift(v as SubtitleLift, by as 1 | -1), [...SUBTITLE_LIFTS, 15].flatMap((v) => [[v, 1], [v, -1]] as [number, number][])),
+      ...cases('lift', (latin: boolean, v: number) => { setDigitStyle(latin ? 'en' : 'fa'); try { return liftLabel(v as SubtitleLift); } finally { setDigitStyle('fa'); } }, [[false, 0], [false, 20], [true, 40]]),
+      ...cases('liftBy', (v: number, height: number) => liftPx(v as SubtitleLift, height), [[0, 360], [10, 361], [30, 545]]),
+      ...(await Promise.all(files.map(async (args) => ({ fn: 'readMkv', args, out: await mkv(...args) })))),
+    ]);
   });
 });

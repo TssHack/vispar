@@ -13,6 +13,7 @@ class PagesTest {
         when (it) {
             is Page.Tabs -> it.tab.name
             is Page.Title -> "${it.kind.key}${it.title}"
+            is Page.Player -> "play${it.title}/${it.episode}"
         }
     }
 
@@ -37,6 +38,35 @@ class PagesTest {
         val once = start.open(ContentType.MOVIE, 5)
         assertSame(once, once.open(ContentType.MOVIE, 5))
         assertEquals(3, once.open(ContentType.SERIE, 5).stack.size)
+    }
+
+    @Test
+    fun `the next episode takes the place of the one before, and back leads to the series`() {
+        val what = PlayContext(ContentType.SERIE, 5, "Dark", 0, 1)
+        val first = start.open(ContentType.SERIE, 5).play(what, Source(7, "720p", "mkv", "https://a.test/2.mkv"))
+        assertEquals("https://a.test/2.mkv", (first.top as Page.Player).url)
+        val next = first.play(what.copy(episode = 2), episodeId = 9)
+        assertEquals(listOf("HOME", "serie5", "play5/2"), next.shape())
+        assertEquals(first.top.id, next.top.id)
+        assertEquals(null, (next.top as Page.Player).url)
+        assertEquals(listOf("HOME", "serie5"), next.back().shape())
+        // Android may end the app behind the player.
+        assertEquals(next, StoreJson.decodeFromString(Pages.serializer(), StoreJson.encodeToString(Pages.serializer(), next)))
+    }
+
+    @Test
+    fun `links lead to a title or a file, and other text nowhere`() {
+        fun follow(vararg path: String, query: Map<String, String> = emptyMap()) = start.follow(path.toList(), query::get)
+        assertEquals(listOf("HOME", "movie5"), follow("movie", "5")?.shape())
+        assertEquals(listOf("HOME", "serie5"), follow("series", "5")?.shape())
+        val url = "https://a.test/1.mp4"
+        assertEquals(Page.Player(1, ContentType.MOVIE, 0, "Smoke", url = url), follow("player", query = mapOf("url" to url, "title" to "Smoke"))?.top)
+        assertEquals(
+            Page.Player(1, ContentType.SERIE, 5, "Dark", 0, 2, 9),
+            follow("player", query = mapOf("type" to "serie", "id" to "5", "s" to "0", "e" to "2", "ep" to "9", "title" to "Dark"))?.top,
+        )
+        for (nowhere in listOf(follow(), follow("movie"), follow("movie", "x"), follow("other", "5"), follow("player"))) assertEquals(null, nowhere)
+        assertEquals(null, follow("player", query = mapOf("url" to "file:///data/data/com.fazli.vispar/databases/RKStorage")))
     }
 
     @Test

@@ -126,7 +126,7 @@ fun TitleScreen(app: VisparApp, page: Page.Title, claim: FocusClaim, links: Link
         }
         is Load.Done -> {
             val poster = now.value
-            if (poster != null) TitlePage(app, poster, claim, links) else NotFound(claim, links)
+            if (poster != null) TitlePage(app, poster, claim, links) else NotFound("این مورد پیدا نشد", "شاید حذف شده باشد یا لینک اشتباه است.", links, Modifier.claims(claim, START))
         }
     }
 }
@@ -139,13 +139,13 @@ private fun Placeholder(links: Links, content: @Composable () -> Unit) = Box(Mod
 }
 
 @Composable
-private fun NotFound(claim: FocusClaim, links: Links) = Column(
+fun NotFound(title: String, body: String, links: Links, button: Modifier) = Column(
     Modifier.fillMaxSize().background(colors.bg),
     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
-    EmptyState("این مورد پیدا نشد", "شاید حذف شده باشد یا لینک اشتباه است.")
-    Button(links.home, Modifier.claims(claim, START), text = "بازگشت به خانه", look = ButtonLook.SURFACE)
+    EmptyState(title, body)
+    Button(links.home, button, text = "بازگشت به خانه", look = ButtonLook.SURFACE)
 }
 
 /** Not on TVs, where the remote has a key for it. */
@@ -292,7 +292,7 @@ private fun seriesPart(app: VisparApp, show: Poster, library: Library, m: TitleM
     fun context(s: Int, e: Int) = PlayContext(show.type, show.id, show.title, s, e)
     fun play(s: Int, e: Int) {
         val episode = seasons.getOrNull(s)?.episodes?.getOrNull(e) ?: return
-        val source = pickSource(episode.sources, app.settings.value.value.defaultQuality)
+        val source = app.fileFor(show.type, show.id, episode.sources)
         if (source != null) links.play(source, context(s, e)) else app.toaster.show("برای این قسمت لینکی ثبت نشده", Icons.ALERT)
     }
     val next = nextUp(seasons, last)

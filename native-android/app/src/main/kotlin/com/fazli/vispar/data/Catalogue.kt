@@ -117,7 +117,11 @@ class Catalogue(client: OkHttpClient, endpoints: List<Endpoint>) {
         val client = http.newBuilder().callTimeout(timeoutMs, TimeUnit.MILLISECONDS).build()
         val call = client.newCall(Request.Builder().url(url).header("Accept", "application/json").build())
         // Messages never carry the address: it holds the key.
-        val response = call.await()
+        val response = try {
+            call.await()
+        } catch (e: IOException) {
+            throw e.asError()
+        }
         // Closing it may read from the network too.
         return withContext(Dispatchers.IO) {
             response.use {
@@ -134,10 +138,10 @@ class Catalogue(client: OkHttpClient, endpoints: List<Endpoint>) {
 
 private fun IOException.asError() = CatalogueError(if (this is InterruptedIOException) CatalogueError.TIMEOUT else "network")
 
-private suspend fun Call.await(): Response = suspendCancellableCoroutine { waiting ->
+internal suspend fun Call.await(): Response = suspendCancellableCoroutine { waiting ->
     waiting.invokeOnCancellation { cancel() }
     enqueue(object : Callback {
-        override fun onFailure(call: Call, e: IOException) = waiting.resumeWithException(e.asError())
+        override fun onFailure(call: Call, e: IOException) = waiting.resumeWithException(e)
         override fun onResponse(call: Call, response: Response) = waiting.resume(response) { _, late, _ -> late.close() }
     })
 }

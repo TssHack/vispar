@@ -2,6 +2,7 @@ package com.fazli.vispar.ui
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.view.animation.AnimationUtils
 import androidx.activity.compose.BackHandler
@@ -25,7 +26,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
@@ -83,10 +86,16 @@ private fun share(context: Context, poster: Poster) {
     runCatching { context.startActivity(Intent.createChooser(send, null)) }
 }
 
-/** The pages of the app, on top of each other. */
+/** The pages of the app, on top of each other. `link`: one to open now. */
 @Composable
-fun Shell(app: VisparApp) {
+fun Shell(app: VisparApp, link: Uri?, onFollowed: () -> Unit) {
     var pages by rememberSaveable(stateSaver = PagesSaver) { mutableStateOf(Pages()) }
+    LaunchedEffect(link) {
+        // Links without "//" have no parts to ask for.
+        if (link == null) return@LaunchedEffect
+        if (link.isHierarchical) pages.follow(listOfNotNull(link.host) + link.pathSegments, link::getQueryParameter)?.let { pages = it }
+        onFollowed()
+    }
     val claims = remember { HashMap<Pair<Int, Tab?>, FocusClaim>() }
     fun claim(page: Page) = claims.getOrPut(page.id to (page as? Page.Tabs)?.tab) { FocusClaim() }
     val back = {
@@ -97,7 +106,7 @@ fun Shell(app: VisparApp) {
 
     val context = LocalContext.current
     val links = remember(context) {
-        // The player and the other apps follow in the order of docs/android-native.md.
+        // The other apps follow in the order of docs/android-native.md.
         val later = { what: String -> app.toaster.show("$what در این نسخه‌ی آزمایشی هنوز آماده نیست", Icons.INFO) }
         Links(
             open = { pages = pages.open(it.type, it.id, it.title) },
@@ -105,16 +114,22 @@ fun Shell(app: VisparApp) {
             back = back,
             home = { pages = pages.home() },
             share = { share(context, it) },
-            play = { _, _ -> later("پخش") },
+            play = { source, what -> pages = pages.play(what, source) },
             playWith = { _, _ -> later("پخش با برنامه‌های دیگر") },
-            resume = { later("پخش") },
+            resume = { p ->
+                val at = p.episode
+                pages = pages.play(PlayContext(p.poster.type, p.poster.id, p.poster.title, at?.seasonIndex, at?.episodeIndex), episodeId = at?.episodeId)
+            },
             download = { _, _ -> later("دانلود") },
         )
     }
 
     val kept = rememberSaveableStateHolder()
     Box(Modifier.fillMaxSize().background(colors.bg)) {
-        PageTransitions(pages.top.id) { id ->
+        // Like every page of a TV, the player fades in and out.
+        val fading = remember { HashSet<Int>() }
+        pages.top.let { if (it is Page.Player) fading += it.id }
+        PageTransitions(pages.top.id, fading) { id ->
             // A page that was closed is still drawn while it leaves.
             val last = remember { arrayOf(pages.find(id)) }
             val page = pages.find(id)?.also { last[0] = it } ?: last[0] ?: return@PageTransitions
@@ -127,11 +142,15 @@ fun Shell(app: VisparApp) {
                     }
                 }
             }
+            val onTop = id == pages.top.id
             kept.SaveableStateProvider(id) {
-                Box(Modifier.fillMaxSize().inert(id != pages.top.id)) {
-                    when (page) {
-                        is Page.Tabs -> TabsPage(app, page, claim(page), links, { pages = pages.select(id, it) }, { pages = pages.genreTaken(id) })
-                        is Page.Title -> TitleScreen(app, page, claim(page), links)
+                CompositionLocalProvider(LocalOnTop provides onTop) {
+                    Box(Modifier.fillMaxSize().inert(!onTop)) {
+                        when (page) {
+                            is Page.Tabs -> TabsPage(app, page, claim(page), links, { pages = pages.select(id, it) }, { pages = pages.genreTaken(id) })
+                            is Page.Title -> TitleScreen(app, page, claim(page), links)
+                            is Page.Player -> PlayerScreen(app, page, onTop, links)
+                        }
                     }
                 }
                 claim(page).StartOverIfGone()
@@ -189,7 +208,7 @@ private val SlowAtEnds = Easing { (cos((it + 1) * PI) / 2 + 0.5).toFloat() }
 
 /** The movements of the Expo app: those of the pages of Android itself, before and since version 13, and a fade on TVs. */
 @Composable
-private fun PageTransitions(top: Int, page: @Composable (Int) -> Unit) {
+private fun PageTransitions(top: Int, fading: Set<Int>, page: @Composable (Int) -> Unit) {
     val still = reducedMotion
     val tv = window.isTv
     val context = LocalContext.current
@@ -203,7 +222,7 @@ private fun PageTransitions(top: Int, page: @Composable (Int) -> Unit) {
             val opens = targetState > initialState
             val (enter, exit) = when {
                 still -> EnterTransition.None to ExitTransition.None
-                tv -> fadeIn(tween(150)) to fadeOut(tween(150))
+                tv || initialState in fading || targetState in fading -> fadeIn(tween(150)) to fadeOut(tween(150))
                 slide != null && opens -> slideInHorizontally(tween(450, easing = slide)) { it / 10 } + fadeIn(tween(83, 50, LinearEasing)) to slideOutHorizontally(tween(450, easing = slide)) { -it / 10 }
                 slide != null -> slideInHorizontally(tween(450, easing = slide)) { -it / 10 } to slideOutHorizontally(tween(450, easing = slide)) { it / 10 } + fadeOut(tween(83, 35, LinearEasing))
                 opens -> scaleIn(tween(200, easing = SlowAtEnds), 0.85f) + fadeIn(tween(100, 100, SlowAtEnds)) to scaleOut(tween(200, easing = SlowAtEnds), 1.15f) + fadeOut(tween(100, 100, SlowAtEnds), 0.4f)

@@ -1,7 +1,9 @@
 package com.fazli.vispar
 
 import android.database.ContentObserver
+import android.content.Intent
 import android.graphics.Color as AndroidColor
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -14,7 +16,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,10 +31,20 @@ import com.fazli.vispar.ui.VisparTheme
 import com.fazli.vispar.ui.colors
 
 class MainActivity : ComponentActivity() {
+    /** A link that opened the app, until its page is there. */
+    private var link by mutableStateOf<Uri?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Opened again by Android, the pages are kept and the link is an old one.
+        if (savedInstanceState == null) link = intent.data
         setContent { Root(application as VisparApp) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.data?.let { link = it }
     }
 
     @Composable
@@ -45,6 +56,8 @@ class MainActivity : ComponentActivity() {
             app.settings.load()
             app.library.load()
             app.recent.load()
+            app.playback.load()
+            app.subtitles.load()
             theme = app.themePreference()
             app.movies.start()
             app.series.start()
@@ -62,13 +75,14 @@ class MainActivity : ComponentActivity() {
         val still = deviceStill()
         VisparTheme(known, settings, layout, still) {
             val dark = colors.dark
-            SideEffect {
+            // Once for each theme: the player has its own say about the bars while it is open.
+            LaunchedEffect(dark) {
                 val style = if (dark) SystemBarStyle.dark(AndroidColor.TRANSPARENT) else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 // The thin veil Android puts behind the three buttons, as in the Expo app.
                 if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = true
             }
-            Shell(app)
+            Shell(app, link) { link = null }
         }
     }
 

@@ -2,6 +2,8 @@ package com.fazli.vispar.core
 
 import kotlinx.serialization.Serializable
 
+private val WEB = Regex("^https?://", RegexOption.IGNORE_CASE)
+
 enum class Tab(val label: String, val longLabel: String = label) {
     HOME("خانه"),
     MOVIES("فیلم", "فیلم‌ها"),
@@ -23,6 +25,22 @@ sealed interface Page {
     /** `name`: Android may end the app while it is out of sight, and with it all that the lists have read. */
     @Serializable
     data class Title(override val id: Int, val kind: ContentType, val title: Long, val name: String = "") : Page {
+        val key get() = TitleKey(kind, title, name)
+    }
+
+    /** The player. `title` is 0 for a file that belongs to none. Without an `url` the usual file is taken once they are known. `episodeId`: finds the episode after the catalogue has moved it. */
+    @Serializable
+    data class Player(
+        override val id: Int,
+        val kind: ContentType,
+        val title: Long,
+        val name: String = "",
+        val season: Int? = null,
+        val episode: Int? = null,
+        val episodeId: Long? = null,
+        val url: String? = null,
+        val quality: String = "",
+    ) : Page {
         val key get() = TitleKey(kind, title, name)
     }
 }
@@ -47,6 +65,30 @@ data class Pages(val stack: List<Page> = listOf(Page.Tabs(0)), private val count
         val now = top
         // A second tap while the page is on its way.
         return if (now is Page.Title && now.kind == type && now.title == title) this else push { Page.Title(it, type, title, name) }
+    }
+
+    /** Plays a title. An open player goes on with the other one on the same page, so "back" leads to where it was opened. */
+    fun play(what: PlayContext, file: Source? = null, episodeId: Long? = null): Pages {
+        fun page(id: Int) = Page.Player(id, what.type, what.id, what.title, what.season, what.episode, episodeId, file?.url, file?.quality.orEmpty())
+        val now = top
+        return if (now is Page.Player) copy(stack = stack.dropLast(1) + page(now.id)) else push(::page)
+    }
+
+    /** A link such as vispar://movie/5, in its parts, or null when it leads nowhere. Anyone can write one. */
+    fun follow(path: List<String>, query: (String) -> String?): Pages? {
+        val type = when (path.firstOrNull()) {
+            "movie" -> ContentType.MOVIE
+            "series" -> ContentType.SERIE
+            else -> null
+        }
+        if (type != null) return path.getOrNull(1)?.toLongOrNull()?.takeIf { it > 0 }?.let { open(type, it) }
+        if (path.firstOrNull() != "player") return null
+        val url = query("url")?.takeIf { WEB.containsMatchIn(it) }
+        // Without a title there is only the file.
+        val title = ContentType.of(query("type").orEmpty())?.let { kind -> query("id")?.toLongOrNull()?.takeIf { it > 0 }?.let { kind to it } }
+        if (url == null && title == null) return null
+        val what = PlayContext(title?.first ?: ContentType.MOVIE, title?.second ?: 0, query("title").orEmpty(), query("s")?.toIntOrNull(), query("e")?.toIntOrNull())
+        return play(what, url?.let { Source(0, query("q").orEmpty(), "", it) }, query("ep")?.toLongOrNull())
     }
 
     /** The list of one genre: films from a film, series from a series. */
