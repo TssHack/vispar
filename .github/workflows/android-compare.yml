@@ -10,6 +10,11 @@ on:
       kotlin:
         description: Run ID of "Android (Kotlin)"; empty leaves it out
         required: false
+      part:
+        description: Only this part
+        type: choice
+        options: [all, lists, titles, search, player]
+        default: all
   pull_request:
     paths: ['.github/workflows/android-compare.yml', 'e2e/native/**']
 
@@ -26,7 +31,7 @@ jobs:
         device: [phone, tv]
         # Apart, because the emulator of a TV rarely lasts for both.
         theme: [dark, light]
-        part: [lists, titles, search, player]
+        part: ${{ fromJSON((!inputs.part || inputs.part == 'all') && '["lists","titles","search","player"]' || format('["{0}"]', inputs.part)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
