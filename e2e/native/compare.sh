@@ -17,8 +17,8 @@ shot() {
   return 1
 }
 if [ "${PART:-lists}" = wide ]; then
-  adb shell wm size 2560x1600
-  adb shell wm density 320
+  adb shell wm size 1280x800
+  adb shell wm density 160
   sleep 5
 fi
 size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
@@ -319,7 +319,10 @@ become_tv() {
     # Asks for a second one too, which a device with 64 bits only does not have.
     start || true"
   timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+  # Its home page wants a part of the system that TVs do not have. The system would stop and start without end.
+  adb shell pm disable com.android.launcher3
   sleep 20
+  adb logcat -b crash -c || true
   adb shell pm list features | grep leanback
 }
 
@@ -336,10 +339,13 @@ own_server() {
   mkdir "$answers"
   echo ok >"$answers/mode"
   send "$([ "${PART:-lists}" = start ] && echo 1.0.0 || echo 9.9.0)" false
+  # Now and then the machine has a server of its own there.
+  sudo fuser -k 443/tcp || true
   # shellcheck disable=SC2024 # The log is ours, only the port is not.
   sudo "$(command -v node)" "$(dirname "$0")/server.mjs" "$dir/key.pem" "$dir/cert.pem" "$answers" >"$shots/server.log" 2>&1 &
   adb root || true
   sleep 5
+  curl -sk --max-time 10 --connect-to '::127.0.0.1:443' https://api.github.com/repos/ | grep -q tag_name
   timeout 60 adb wait-for-device
   if [ "${DEVICE:-phone}" = tv ]; then become_tv; fi
   adb push "$dir/ca.pem" "/data/local/tmp/$hash.0" >/dev/null
