@@ -13,6 +13,8 @@ export type Notice = {
   url: string | null;
   button: string | null;
   notify: boolean;
+  /** The Android app in Kotlin opens it over the page. Elsewhere it is a card like any other. */
+  popup: boolean;
   platforms: string[] | null;
   minVersion: string | null;
   maxVersion: string | null;
@@ -52,6 +54,7 @@ function parseNotice(o: Record<string, unknown>): Notice | null {
     url: opens,
     button: opens ? text(o.button) || null : null,
     notify: o.notify === true,
+    popup: o.popup === true,
     platforms: Array.isArray(o.platforms) ? o.platforms.map(text) : null,
     minVersion: versions[0]!,
     maxVersion: versions[1]!,

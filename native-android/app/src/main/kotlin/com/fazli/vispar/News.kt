@@ -72,6 +72,9 @@ class News(private val app: VisparApp, private val catalogue: Catalogue, storage
         }
         val newMovies = movies.filter { it.id !in known.movie }
         val newSeries = series.filter { it.id !in known.serie }
+        // The list can name a series before any of its episodes is there.
+        val ready = if (!known.seeded) emptyList() else coroutineScope { newSeries.take(MAX_LOOKUPS).map { async { it.takeIf { (count(it.id) ?: 0) > 0 } } }.awaitAll().filterNotNull() }
+        // From here on nothing waits: stopped in between, these titles would never be told about.
         seen.update { s ->
             s.copy(
                 movie = remember(known.movie, movies.map { it.id }, KEEP),
@@ -81,14 +84,12 @@ class News(private val app: VisparApp, private val catalogue: Catalogue, storage
             )
         }
         if (!known.seeded) return@withLock
-        // The list can name a series before any of its episodes is there.
-        val ready = coroutineScope { newSeries.take(MAX_LOOKUPS).map { async { it.takeIf { (count(it.id) ?: 0) > 0 } } }.awaitAll().filterNotNull() }
         val lead = (if (newMovies.size >= ready.size) newMovies else ready).firstOrNull() ?: return@withLock
         val what = listOfNotNull(
             newMovies.size.takeIf { it > 0 }?.let { "${numbers.num(it)} فیلم" },
             ready.size.takeIf { it > 0 }?.let { "${numbers.num(it)} سریال" },
         )
-        app.notifier.show("${what.joinToString(" و ")} جدید در ویسپار", (newMovies + ready).take(3).joinToString("، ") { it.title }, page(lead))
+        app.notifier.show(Kind.NEWS, "${what.joinToString(" و ")} جدید در ویسپار", (newMovies + ready).take(3).joinToString("، ") { it.title }, page(lead))
     }
 
     /** A few series at a time. The first look at each only records how many episodes it has. */
@@ -116,11 +117,14 @@ class News(private val app: VisparApp, private val catalogue: Catalogue, storage
         // A series that cannot be read gives its place to the next one.
         val turns = watched.associate { "$it" to now }
         seen.update { it.copy(episodes = next, lastEpisodeCheck = now, episodeChecks = (known.episodeChecks + turns).filterKeys { id -> id.toLongOrNull() in names }) }
-        for (one in fresh) {
+        fresh.forEachIndexed { i, one ->
             app.notifier.show(
+                Kind.EPISODES,
                 "قسمت جدید «${names[one.id] ?: "سریال"}»",
                 "${numbers.num(one.added)} قسمت جدید اضافه شد؛ حالا ${numbers.num(one.total)} قسمت دارد.",
                 "/series/${one.id}",
+                // One of them is enough to be noticed.
+                quiet = i > 0,
             )
         }
     }

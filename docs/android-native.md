@@ -70,6 +70,12 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
   player instead of playing without sound. In a sample of 204 files of the catalogue, one had such a sound.
 - A failure says what went wrong: no network, a refusal, a missing file, or a format that the device cannot play.
 - Pulling out the headphones pauses the film.
+- Notifications also come while the app is closed: Android starts a small job about every three hours, when there is a
+  network. In the Expo app they only come while it is open. A new version is announced that way too, once.
+- Messages and new episodes have channels of their own and show themselves on the screen; of several episodes only the
+  first one does. New titles stay a silent line. Who has silenced the channel of the Expo app stays undisturbed.
+- From Android 13 on the app asks once whether it may send notifications, and the settings say when it may not.
+- A message of the server with `popup` opens over the page. The Expo app shows it as a card on the home page.
 - Updates of the code without a new APK do not exist in the Kotlin app, and neither do their card and their bar.
 - The date of a new version is a Persian one, as on the web. The Expo app shows a Gregorian date in Persian words on
   Android.
