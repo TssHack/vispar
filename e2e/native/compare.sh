@@ -16,6 +16,11 @@ shot() {
   done
   return 1
 }
+if [ "${PART:-lists}" = wide ]; then
+  adb shell wm size 2560x1600
+  adb shell wm density 320
+  sleep 5
+fi
 size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
 width=${size%x*}
 height=${size#*x}
@@ -501,6 +506,33 @@ news() {
   send 9.9.0 false
 }
 
+# A tablet held sideways: the bar at the top, its search field, and the columns of the pages.
+wide() {
+  shot "$1-1-home"
+  tap_label 'فیلم‌ها'
+  sleep 6
+  shot "$1-2-films"
+  tap_label 'جستجوی فیلم و سریال'
+  sleep 2
+  adb shell input text dune
+  sleep 1
+  shot "$1-3-typed"
+  adb shell input keyevent KEYCODE_ENTER
+  sleep 8
+  shot "$1-4-found"
+  tap_label 'کتابخانه'
+  sleep 3
+  shot "$1-5-library"
+  tap_label 'تنظیمات'
+  sleep 3
+  shot "$1-6-settings"
+  swipe_up
+  shot "$1-7-further"
+  follow "vispar://movie/99999999"
+  sleep 8
+  shot "$1-8-nowhere"
+}
+
 stream='https%3A%2F%2Ftest-streams.mux.dev%2Fx36xhzz%2Fx36xhzz.m3u8'
 
 # Opens a file in the player by its address, which must be encoded.
@@ -685,6 +717,8 @@ for app in expo kotlin; do
       settings "$app-$theme-settings"
     elif [ "${PART:-lists}" = apps ]; then
       apps "$app-$theme-apps"
+    elif [ "${PART:-lists}" = wide ]; then
+      wide "$app-$theme-wide"
     elif [ "${PART:-lists}" = start ]; then
       start "$app-$theme-start"
     elif [ "${PART:-lists}" = news ]; then

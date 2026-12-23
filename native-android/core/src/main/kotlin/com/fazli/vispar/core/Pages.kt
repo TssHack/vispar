@@ -18,9 +18,9 @@ sealed interface Page {
     /** Pages opened later have higher numbers. */
     val id: Int
 
-    /** The tabs. `genre`: chosen on another page, on its way to the list. */
+    /** The tabs. `asked`: a genre chosen on another page, or words to search for, on their way to the list. */
     @Serializable
-    data class Tabs(override val id: Int, val tab: Tab = Tab.HOME, val genre: String? = null) : Page
+    data class Tabs(override val id: Int, val tab: Tab = Tab.HOME, val asked: String? = null) : Page
 
     /** `name`: Android may end the app while it is out of sight, and with it all that the lists have read. */
     @Serializable
@@ -59,7 +59,7 @@ data class Pages(val stack: List<Page> = listOf(Page.Tabs(0)), private val count
 
     private fun change(id: Int, run: (Page.Tabs) -> Page.Tabs) = copy(stack = stack.map { if (it is Page.Tabs && it.id == id) run(it) else it })
 
-    fun select(id: Int, tab: Tab) = change(id) { it.copy(tab = tab, genre = null) }
+    fun select(id: Int, tab: Tab) = change(id) { it.copy(tab = tab, asked = null) }
 
     fun open(type: ContentType, title: Long, name: String = ""): Pages {
         val now = top
@@ -92,6 +92,7 @@ data class Pages(val stack: List<Page> = listOf(Page.Tabs(0)), private val count
             "settings" -> Tab.SETTINGS
             else -> null
         }
+        if (tab == Tab.SEARCH) return query("q")?.let(::search) ?: show(tab, null)
         if (tab != null) return show(tab, query("genre")?.takeIf { it.isNotEmpty() && tab == Tab.MOVIES })
         if (path.firstOrNull() != "player") return null
         val url = query("url")?.takeIf { WEB.containsMatchIn(it) }
@@ -105,14 +106,17 @@ data class Pages(val stack: List<Page> = listOf(Page.Tabs(0)), private val count
     /** The list of one genre: films from a film, series from a series. */
     fun genre(type: ContentType, genre: String): Pages = show(if (type == ContentType.SERIE) Tab.SERIES else Tab.MOVIES, genre)
 
+    /** The search page with these words, which may be none. */
+    fun search(words: String): Pages = show(Tab.SEARCH, words)
+
     /** On the tabs that are open, or else on new ones. */
-    private fun show(tab: Tab, genre: String?): Pages {
+    private fun show(tab: Tab, asked: String?): Pages {
         val now = top
-        return if (now is Page.Tabs) change(now.id) { it.copy(tab = tab, genre = genre) } else push { Page.Tabs(it, tab, genre) }
+        return if (now is Page.Tabs) change(now.id) { it.copy(tab = tab, asked = asked) } else push { Page.Tabs(it, tab, asked) }
     }
 
-    /** The list has the genre now. */
-    fun genreTaken(id: Int) = change(id) { it.copy(genre = null) }
+    /** The list has it now. */
+    fun taken(id: Int) = change(id) { it.copy(asked = null) }
 
     /** From a title that does not exist. */
     fun home() = Pages(stack.dropLast(1) + Page.Tabs(count), count + 1)

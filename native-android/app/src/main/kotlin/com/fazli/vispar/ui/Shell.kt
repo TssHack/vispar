@@ -193,7 +193,7 @@ fun Shell(app: VisparApp, outside: Outside, link: Uri?, onPlaying: (Boolean) -> 
                         CompositionLocalProvider(LocalOnTop provides onTop) {
                             Box(Modifier.fillMaxSize().inert(!onTop)) {
                                 when (page) {
-                                    is Page.Tabs -> TabsPage(app, page, claim(page), links, { pages = pages.select(id, it) }, { pages = pages.genreTaken(id) })
+                                    is Page.Tabs -> TabsPage(app, page, claim(page), links, { pages = pages.select(id, it) }, { pages = pages.search(it) }, { pages = pages.taken(id) })
                                     is Page.Title -> TitleScreen(app, page, claim(page), links)
                                     is Page.Player -> PlayerScreen(app, page, onTop, links)
                                 }
@@ -219,18 +219,18 @@ private fun Modifier.inert(leaving: Boolean) = this
     .onPreviewKeyEvent { leaving && it.key != Key.Back }
 
 @Composable
-private fun TabsPage(app: VisparApp, page: Page.Tabs, claim: FocusClaim, links: Links, select: (Tab) -> Unit, genreTaken: () -> Unit) {
+private fun TabsPage(app: VisparApp, page: Page.Tabs, claim: FocusClaim, links: Links, select: (Tab) -> Unit, search: (String) -> Unit, taken: () -> Unit) {
     val kept = rememberSaveableStateHolder()
     // One content that moves: turning a tablet or a phone puts it in another frame, with its filters and its place.
     val content = remember {
-        movableContentOf { page: Page.Tabs, claim: FocusClaim, select: (Tab) -> Unit, genreTaken: () -> Unit ->
+        movableContentOf { page: Page.Tabs, claim: FocusClaim, select: (Tab) -> Unit, taken: () -> Unit ->
             val tab = page.tab
             kept.SaveableStateProvider(tab) {
                 when (tab) {
                     Tab.HOME -> HomeScreen(app, links, claim, select)
-                    Tab.MOVIES -> CatalogScreen(app, ContentType.MOVIE, tab.longLabel, claim, page.genre, genreTaken, links.open)
-                    Tab.SERIES -> CatalogScreen(app, ContentType.SERIE, tab.longLabel, claim, page.genre, genreTaken, links.open)
-                    Tab.SEARCH -> SearchScreen(app, claim, links.open)
+                    Tab.MOVIES -> CatalogScreen(app, ContentType.MOVIE, tab.longLabel, claim, page.asked, taken, links.open)
+                    Tab.SERIES -> CatalogScreen(app, ContentType.SERIE, tab.longLabel, claim, page.asked, taken, links.open)
+                    Tab.SEARCH -> SearchScreen(app, claim, page.asked, taken, links.open)
                     Tab.LIBRARY -> LibraryScreen(app, claim, links)
                     Tab.SETTINGS -> SettingsScreen(app, claim, links.outside)
                 }
@@ -240,14 +240,14 @@ private fun TabsPage(app: VisparApp, page: Page.Tabs, claim: FocusClaim, links: 
     when {
         window.isTv -> Row(Modifier.fillMaxSize().background(colors.bg)) {
             SideRail(page.tab, select)
-            Box(Modifier.weight(1f)) { content(page, claim, select, genreTaken) }
+            Box(Modifier.weight(1f)) { content(page, claim, select, taken) }
         }
         window.isWide -> Column(Modifier.fillMaxSize().background(colors.bg)) {
-            TopNav(page.tab, select, Modifier.padding(top = statusBar))
-            Box(Modifier.weight(1f)) { content(page, claim, select, genreTaken) }
+            TopNav(page.tab, select, search, Modifier.padding(top = statusBar))
+            Box(Modifier.weight(1f)) { content(page, claim, select, taken) }
         }
         else -> Column(Modifier.fillMaxSize().background(colors.bg)) {
-            Box(Modifier.weight(1f)) { content(page, claim, select, genreTaken) }
+            Box(Modifier.weight(1f)) { content(page, claim, select, taken) }
             BottomNav(page.tab, select)
         }
     }

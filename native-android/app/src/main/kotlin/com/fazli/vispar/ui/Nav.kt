@@ -17,12 +17,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.fazli.vispar.core.SIDE_RAIL_WIDTH
 import com.fazli.vispar.core.Tab
@@ -66,7 +81,7 @@ fun BottomNav(current: Tab, onSelect: (Tab) -> Unit) {
 
 /** Tablets held sideways and other wide windows. */
 @Composable
-fun TopNav(current: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
+fun TopNav(current: Tab, onSelect: (Tab) -> Unit, onSearch: (String) -> Unit, modifier: Modifier = Modifier) {
     val line = colors.line
     Row(
         Modifier
@@ -79,7 +94,7 @@ fun TopNav(current: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier)
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Focusable({ onSelect(Tab.HOME) }, ringRadius = 12.dp, label = "خانه") { Logo(34) }
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (tab in listOf(Tab.HOME, Tab.MOVIES, Tab.SERIES, Tab.LIBRARY)) {
                 val active = tab == current
                 Focusable(
@@ -92,9 +107,45 @@ fun TopNav(current: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier)
                 ) { Txt(tab.longLabel, size = 15f, weight = if (active) 700 else 600, color = if (active) colors.text else colors.text2) }
             }
         }
-        // The search field itself comes with the search page.
-        IconButton(Icons.SEARCH, "جستجو", 46) { onSelect(Tab.SEARCH) }
-        IconButton(Icons.SETTINGS, "تنظیمات", 46) { onSelect(Tab.SETTINGS) }
+        Row(Modifier.weight(1f), Arrangement.spacedBy(10.dp, Alignment.End), Alignment.CenterVertically) {
+            SearchBox(onSearch, Modifier.weight(1f, fill = false).width(380.dp))
+            IconButton(Icons.SETTINGS, "تنظیمات", 46) { onSelect(Tab.SETTINGS) }
+        }
+    }
+}
+
+/** Opens the search page with what is written here. */
+@Composable
+private fun SearchBox(onSearch: (String) -> Unit, modifier: Modifier) {
+    val field = rememberTextFieldState()
+    val focus = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        // The field draws no outline of its own, so focus shows on this border.
+        modifier.height(46.dp).background(colors.surface, shape).outline(if (focused) colors.accent else colors.line, shape).padding(horizontal = 15.dp),
+        Arrangement.spacedBy(10.dp),
+        Alignment.CenterVertically,
+    ) {
+        Icon(Icons.SEARCH, 18, colors.muted)
+        BasicTextField(
+            field,
+            Modifier.weight(1f).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = "جستجوی فیلم و سریال" },
+            textStyle = letters(14f),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            cursorBrush = SolidColor(colors.accent),
+            keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Search),
+            onKeyboardAction = {
+                focus.clearFocus()
+                onSearch(field.text.toString())
+            },
+            decorator = { letters ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (field.text.isEmpty()) Txt("جستجوی فیلم و سریال", Modifier.fillMaxWidth(), size = 14f, color = colors.muted, maxLines = 1)
+                    letters()
+                }
+            },
+        )
     }
 }
 

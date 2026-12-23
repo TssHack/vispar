@@ -62,6 +62,9 @@ class PagesTest {
         assertEquals(listOf("SERIES"), follow("series")?.shape())
         assertEquals(Page.Tabs(0, Tab.MOVIES, "درام"), follow("movies", query = mapOf("genre" to "درام"))?.top)
         assertEquals(listOf("SETTINGS"), follow("settings")?.shape())
+        assertEquals(Page.Tabs(0, Tab.SEARCH), follow("search")?.top)
+        assertEquals(Page.Tabs(0, Tab.SEARCH, "dune"), follow("search", query = mapOf("q" to "dune"))?.top)
+        assertEquals(start.search("dune"), start.search("x").search("dune"))
         assertEquals(listOf("HOME", "movie5", "HOME"), start.open(ContentType.MOVIE, 5).follow(listOf("")) { null }?.shape())
         val url = "https://a.test/1.mp4"
         assertEquals(Page.Player(1, ContentType.MOVIE, 0, "Smoke", url = url), follow("player", query = mapOf("url" to url, "title" to "Smoke"))?.top)
@@ -77,7 +80,7 @@ class PagesTest {
     fun `a genre of a title opens its list on top, and back leads home and then to the title`() {
         val list = start.open(ContentType.SERIE, 5).genre(ContentType.SERIE, "درام")
         assertEquals(listOf("HOME", "serie5", "SERIES"), list.shape())
-        assertEquals("درام", (list.top as Page.Tabs).genre)
+        assertEquals("درام", (list.top as Page.Tabs).asked)
         assertEquals(listOf("HOME", "serie5", "HOME"), list.back().shape())
         assertEquals(listOf("HOME", "serie5"), list.back().back().shape())
     }
@@ -87,9 +90,9 @@ class PagesTest {
         val list = start.genre(ContentType.MOVIE, "درام")
         assertEquals(listOf("MOVIES"), list.shape())
         assertEquals(0, list.top.id)
-        assertEquals(null, (list.genreTaken(0).top as Page.Tabs).genre)
+        assertEquals(null, (list.taken(0).top as Page.Tabs).asked)
         // Left before the list took it: it does not come back later.
-        assertEquals(null, (list.back().top as Page.Tabs).genre)
+        assertEquals(null, (list.back().top as Page.Tabs).asked)
     }
 
     @Test

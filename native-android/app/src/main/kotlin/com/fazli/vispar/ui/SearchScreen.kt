@@ -77,12 +77,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
 private const val FIELD = "field"
 private val NotAsked = MutableStateFlow<Load<List<Poster>>>(Load.Loading)
 
+/** `asked`: words written somewhere else, taken over once. */
 @Composable
-fun SearchScreen(app: VisparApp, claim: FocusClaim, onOpen: (Poster) -> Unit) {
+fun SearchScreen(app: VisparApp, claim: FocusClaim, asked: String?, onAsked: () -> Unit, onOpen: (Poster) -> Unit) {
     val library by app.library.value.collectAsStateWithLifecycle()
     val settings by app.settings.value.collectAsStateWithLifecycle()
     val recent by app.recent.value.collectAsStateWithLifecycle()
     val field = rememberTextFieldState()
+    // The keyboard comes up by itself only the first time, and neither on a TV nor for words that are written already.
+    val tv = window.isTv
+    var met by rememberSaveable { mutableStateOf(tv || !asked.isNullOrEmpty()) }
+    LaunchedEffect(asked) {
+        if (asked == null) return@LaunchedEffect
+        field.setTextAndPlaceCursorAtEnd(asked)
+        onAsked()
+    }
     val query = field.text.toString()
     // Null: both kinds.
     var only by rememberSaveable { mutableStateOf<ContentType?>(null) }
@@ -121,7 +130,7 @@ fun SearchScreen(app: VisparApp, claim: FocusClaim, onOpen: (Poster) -> Unit) {
             showType = true,
             empty = { EmptyState(if (ready) "نتیجه‌ای برای «$typed» پیدا نشد" else "دست‌کم دو حرف بنویسید") },
         ) {
-            SearchField(field, claim, tap) { app.rememberSearch(query) }
+            SearchField(field, claim, tap, !met, { met = true }) { app.rememberSearch(query) }
             if (!ready && recent.isNotEmpty()) {
                 RecentSearches(
                     recent,
@@ -192,17 +201,15 @@ private fun Modifier.closesKeyboard(tap: KeyboardTap): Modifier {
 }
 
 @Composable
-private fun SearchField(field: TextFieldState, claim: FocusClaim, tap: KeyboardTap, onDone: () -> Unit) {
+private fun SearchField(field: TextFieldState, claim: FocusClaim, tap: KeyboardTap, first: Boolean, onFirst: () -> Unit, onDone: () -> Unit) {
     val written = field.text.isNotEmpty()
     val tv = window.isTv
     val focus = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
     val ask = remember { FocusRequester() }
-    // The keyboard comes up by itself only the first time, and never on a TV.
-    var met by rememberSaveable { mutableStateOf(tv) }
     LaunchedEffect(Unit) {
-        if (!met) runCatching { ask.requestFocus() }
-        met = true
+        if (first) runCatching { ask.requestFocus() }
+        onFirst()
     }
     // The remote passes over the field without a keyboard. The centre button opens it, as in any other field of a TV.
     val keyboard = LocalSoftwareKeyboardController.current
