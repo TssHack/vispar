@@ -55,6 +55,21 @@ class PagesTest {
     }
 
     @Test
+    fun `links lead to a title or a file, and other text nowhere`() {
+        fun follow(vararg path: String, query: Map<String, String> = emptyMap()) = start.follow(path.toList(), query::get)
+        assertEquals(listOf("HOME", "movie5"), follow("movie", "5")?.shape())
+        assertEquals(listOf("HOME", "serie5"), follow("series", "5")?.shape())
+        val url = "https://a.test/1.mp4"
+        assertEquals(Page.Player(1, ContentType.MOVIE, 0, "Smoke", url = url), follow("player", query = mapOf("url" to url, "title" to "Smoke"))?.top)
+        assertEquals(
+            Page.Player(1, ContentType.SERIE, 5, "Dark", 0, 2, 9),
+            follow("player", query = mapOf("type" to "serie", "id" to "5", "s" to "0", "e" to "2", "ep" to "9", "title" to "Dark"))?.top,
+        )
+        for (nowhere in listOf(follow(), follow("movie"), follow("movie", "x"), follow("other", "5"), follow("player"))) assertEquals(null, nowhere)
+        assertEquals(null, follow("player", query = mapOf("url" to "file:///data/data/com.fazli.vispar/databases/RKStorage")))
+    }
+
+    @Test
     fun `a genre of a title opens its list on top, and back leads home and then to the title`() {
         val list = start.open(ContentType.SERIE, 5).genre(ContentType.SERIE, "درام")
         assertEquals(listOf("HOME", "serie5", "SERIES"), list.shape())

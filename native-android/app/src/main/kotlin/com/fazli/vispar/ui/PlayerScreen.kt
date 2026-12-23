@@ -41,7 +41,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
@@ -107,6 +106,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -185,7 +185,7 @@ private class Film(private val app: VisparApp, private val page: Page.Player, pr
     private var audioSettled = wantedAudio == null
 
     /** Where the position is kept. A trailer has none: it would take the place of the film's. */
-    val key: String? get() = if (attempt == null || isTrailer(attempt.source)) null else progressKey(page.kind, page.title, found.episode?.episodeId)
+    val key: String? get() = if (attempt == null || page.title == 0L || isTrailer(attempt.source)) null else progressKey(page.kind, page.title, found.episode?.episodeId)
     val placed get() = page.kind == ContentType.MOVIE || found.episode != null
 
     /** Runs as long as the film is on the screen. */
@@ -249,7 +249,9 @@ private class Film(private val app: VisparApp, private val page: Page.Player, pr
         remember { it.copy(audio = describeAudio(described(track))) }
     }
 
-    private fun remember(change: (PlaybackChoice) -> PlaybackChoice) = app.playback.update { it.remember(progressKey(page.kind, page.title), change) }
+    private fun remember(change: (PlaybackChoice) -> PlaybackChoice) {
+        if (page.title != 0L) app.playback.update { it.remember(progressKey(page.kind, page.title), change) }
+    }
 
     fun rate(rate: Double) {
         decoder.rate(rate)
@@ -393,7 +395,8 @@ private fun screenReader(): Boolean {
 /** One film or episode: looks up its files and plays one after the other until one works. */
 @Composable
 private fun Session(app: VisparApp, page: Page.Player, onTop: Boolean, links: Links, frame: Frame) {
-    val title by remember { app.titles.of(page.key) }.collectAsState()
+    // A link can lead to a file that belongs to no title.
+    val title by remember { if (page.title == 0L) MutableStateFlow(Load.Done(null, 0)) else app.titles.of(page.key) }.collectAsState()
     val episode = page.kind == ContentType.SERIE && page.season != null && page.episode != null
     val seasons = if (episode) remember { app.seasons.of(page.title) }.collectAsState().value else null
     val kept = remember { app.library.value.value.find(page.kind, page.title)?.poster() }

@@ -2,6 +2,7 @@ package com.fazli.vispar.ui
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.view.animation.AnimationUtils
 import androidx.activity.compose.BackHandler
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
@@ -83,10 +85,16 @@ private fun share(context: Context, poster: Poster) {
     runCatching { context.startActivity(Intent.createChooser(send, null)) }
 }
 
-/** The pages of the app, on top of each other. */
+/** The pages of the app, on top of each other. `link`: one to open now. */
 @Composable
-fun Shell(app: VisparApp) {
+fun Shell(app: VisparApp, link: Uri?, onFollowed: () -> Unit) {
     var pages by rememberSaveable(stateSaver = PagesSaver) { mutableStateOf(Pages()) }
+    LaunchedEffect(link) {
+        // Links without "//" have no parts to ask for.
+        if (link == null) return@LaunchedEffect
+        if (link.isHierarchical) pages.follow(listOfNotNull(link.host) + link.pathSegments, link::getQueryParameter)?.let { pages = it }
+        onFollowed()
+    }
     val claims = remember { HashMap<Pair<Int, Tab?>, FocusClaim>() }
     fun claim(page: Page) = claims.getOrPut(page.id to (page as? Page.Tabs)?.tab) { FocusClaim() }
     val back = {
