@@ -23,6 +23,9 @@ val StoreJson = Json {
 interface KeyValueStore {
     suspend fun get(key: String): String?
     suspend fun set(key: String, value: String)
+
+    /** Runs work that takes a while with a long library, where it holds nobody up. */
+    suspend fun <T> apart(run: () -> T): T = run()
 }
 
 private const val WRITE_DELAY_MS = 150L
@@ -79,9 +82,9 @@ class Stored<T>(
         } catch (_: Exception) {
             return false
         }
-        val json = text?.let { runCatching { StoreJson.parseToJsonElement(it) }.getOrNull() }
+        val json = text?.let { store.apart { runCatching { StoreJson.parseToJsonElement(it) }.getOrNull() } }
         if (text != null && json == null && !put("$key.damaged", text)) return false
-        val saved = json?.let(read) ?: first
+        val saved = json?.let { store.apart { read(it) } } ?: first
         synchronized(lock) {
             state.value = early.orEmpty().fold(saved) { value, change -> change(value) }
             early = null
@@ -101,8 +104,9 @@ class Stored<T>(
 
     private suspend fun save() = io.withLock {
         if (!loadLocked()) return@withLock
-        val json = write(state.value, stored)
-        if (put(key, json.toString())) stored = json
+        val now = state.value
+        val (json, text) = store.apart { write(now, stored).let { it to it.toString() } }
+        if (put(key, text)) stored = json
     }
 
     /** Writes a waiting change now, for when the app goes to the background. */
