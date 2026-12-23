@@ -1,5 +1,6 @@
 package com.fazli.vispar.data
 
+import android.util.Log
 import com.fazli.vispar.core.ContentType
 import com.fazli.vispar.core.Endpoint
 import com.fazli.vispar.core.Poster
@@ -109,6 +110,11 @@ class Catalogue(client: OkHttpClient, endpoints: List<Endpoint>, private val onU
                 if (e.status != 404 && !extra) rotation.failed(server)
                 if (last && !extra && e.unreachable) onUnreachable()
                 if (last) throw e
+            } catch (e: RuntimeException) {
+                // An answer nobody has thought of. The page then offers another try instead of waiting for ever.
+                Log.e("Vispar", "unexpected answer", e)
+                if (!extra) rotation.failed(server)
+                if (last) throw CatalogueError("invalid response")
             }
         }
         throw CatalogueError(CatalogueError.NETWORK)

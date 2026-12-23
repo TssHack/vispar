@@ -6,8 +6,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -108,6 +113,8 @@ fun CatalogGrid(
         }.distinctUntilChanged().collect { (near) -> if (near) reached?.onReached?.invoke() }
     }
 
+    // The page reaches below the keyboard: without this room its last rows could not be brought above it.
+    val keyboard = WindowInsets.ime.exclude(WindowInsets.navigationBars).asPaddingValues().calculateBottomPadding()
     val page = @Composable {
         LazyVerticalGrid(
             columns = remember(m) { Cells(m.columns, m.cell) },
@@ -117,7 +124,7 @@ fun CatalogGrid(
                 start = window.gutter.dp,
                 end = window.gutter.dp,
                 top = 14.dp + if (phone) statusBar else 0.dp,
-                bottom = 32.dp,
+                bottom = 32.dp + keyboard,
             ),
             verticalArrangement = Arrangement.spacedBy((m.gap + 8).dp),
             horizontalArrangement = Arrangement.spacedBy(m.gap.dp),

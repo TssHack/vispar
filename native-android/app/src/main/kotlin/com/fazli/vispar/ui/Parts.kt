@@ -110,7 +110,8 @@ fun Txt(
     underline: Boolean = false,
 ) {
     val lineHeight = (size * line).roundToInt().sp
-    val lines = remember { intArrayOf(0) }
+    // Counted anew for other words and another width: a row that asks for the height first would keep the old one.
+    val lines = remember(text, window.width) { intArrayOf(0) }
     // Compose adds room when a line is lower than the letters of the font can be. React Native does not.
     val exact = modifier.layout { words, limits ->
         val placed = words.measure(limits)
@@ -355,8 +356,9 @@ fun Tag(text: String) = Box(Modifier.background(Color(0xFFF2B544).copy(alpha = 0
 
 @Composable
 fun Skeleton(modifier: Modifier, radius: Dp) {
-    val alpha = if (reducedMotion) 1f else rememberInfiniteTransition(label = "loading").animateFloat(0.5f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "loading").value
-    Box(modifier.alpha(alpha).background(colors.surface2, RoundedCornerShape(radius)))
+    // Read only while drawing: a page full of these would otherwise be composed again with every frame.
+    val pulse = if (reducedMotion) null else rememberInfiniteTransition(label = "loading").animateFloat(0.5f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "loading")
+    Box(modifier.graphicsLayer { alpha = pulse?.value ?: 1f }.background(colors.surface2, RoundedCornerShape(radius)))
 }
 
 @Composable
