@@ -37,7 +37,6 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
@@ -45,7 +44,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
 import com.fazli.vispar.Outside
 import com.fazli.vispar.VisparApp
 import com.fazli.vispar.core.AppKind
@@ -82,6 +80,7 @@ class Links(
     val resume: (Progress) -> Unit,
     /** `ask`: whatever the settings say. */
     val download: (Source, title: String, ask: Boolean) -> Unit,
+    val outside: Outside,
 )
 
 private val PagesSaver = Saver<Pages, String>(
@@ -150,6 +149,7 @@ fun Shell(app: VisparApp, link: Uri?, onFollowed: () -> Unit) {
                     is Handler.App -> outside.open(to.app, source.url, title)
                 }
             },
+            outside = outside,
         )
     }
 
@@ -214,8 +214,7 @@ private fun TabsPage(app: VisparApp, page: Page.Tabs, claim: FocusClaim, links: 
                     Tab.SERIES -> CatalogScreen(app, ContentType.SERIE, tab.longLabel, claim, page.genre, genreTaken, links.open)
                     Tab.SEARCH -> SearchScreen(app, claim, links.open)
                     Tab.LIBRARY -> LibraryScreen(app, claim, links)
-                    // It follows in the order of docs/android-native.md.
-                    Tab.SETTINGS -> Box(Modifier.fillMaxSize().background(colors.bg), contentAlignment = Alignment.Center) { Txt(tab.longLabel, size = 18f, weight = 800, align = TextAlign.Center) }
+                    Tab.SETTINGS -> SettingsScreen(app, claim, links.outside)
                 }
             }
         }

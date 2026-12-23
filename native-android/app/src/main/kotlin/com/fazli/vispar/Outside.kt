@@ -66,6 +66,11 @@ class Outside(private val context: Context, private val toaster: Toaster) {
         if (!start(page(url))) toaster.show("باز کردن لینک ممکن نشد", Icons.ALERT)
     }
 
+    /** A web address. Some TV boxes have no browser: the address is shown instead, long enough to type it on another device. */
+    fun browse(url: String) {
+        if (!start(page(url))) toaster.show("مرورگری پیدا نشد. این نشانی را در دستگاه دیگری باز کنید:\n${url.removePrefix("https://")}", Icons.ALERT, 12_000)
+    }
+
     fun share(url: String, title: String) {
         start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url).putExtra(Intent.EXTRA_SUBJECT, title), null))
     }
@@ -78,3 +83,10 @@ class Outside(private val context: Context, private val toaster: Toaster) {
 fun copy(context: Context, text: String): Boolean = runCatching {
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, text))
 }.isSuccess
+
+/** The text on the clipboard, which an app may read only while it is in front; null when that is refused. */
+fun paste(context: Context): String? = try {
+    context.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+} catch (_: SecurityException) {
+    null
+}

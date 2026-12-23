@@ -51,14 +51,14 @@ class MainActivity : ComponentActivity() {
     private fun Root(app: VisparApp) {
         val settings by app.settings.value.collectAsStateWithLifecycle()
         // Nothing is drawn before the theme is known, or the wrong one would flash.
-        var theme by remember { mutableStateOf<String?>(null) }
+        val theme by app.theme.collectAsStateWithLifecycle()
         LaunchedEffect(Unit) {
             app.settings.load()
             app.library.load()
             app.recent.load()
             app.playback.load()
             app.subtitles.load()
-            theme = app.themePreference()
+            app.loadTheme()
             app.movies.start()
             app.series.start()
         }

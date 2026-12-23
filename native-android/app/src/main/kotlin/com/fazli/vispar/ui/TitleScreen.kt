@@ -2,7 +2,6 @@ package com.fazli.vispar.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -37,23 +35,15 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -85,28 +75,10 @@ import com.fazli.vispar.core.similarTo
 import com.fazli.vispar.core.titleMetrics
 import com.fazli.vispar.core.withFavorite
 import com.fazli.vispar.data.Load
-import kotlinx.coroutines.launch
 
 /** Places of the remote besides the play button. */
 private const val LIST = "list"
 private const val RETRY = "retry"
-
-/** Text has nothing the remote could stop on. Where no control follows, up and down move the page itself. */
-@Composable
-private fun Modifier.scrollsPastControls(list: LazyListState): Modifier {
-    if (!window.isTv) return this
-    val focus = LocalFocusManager.current
-    val scope = rememberCoroutineScope()
-    return onKeyEvent {
-        val down = it.key == Key.DirectionDown
-        if (it.type != KeyEventType.KeyDown || !down && it.key != Key.DirectionUp) return@onKeyEvent false
-        if (focus.moveFocus(if (down) FocusDirection.Down else FocusDirection.Up)) return@onKeyEvent true
-        if (!(if (down) list.canScrollForward else list.canScrollBackward)) return@onKeyEvent false
-        val half = list.layoutInfo.viewportSize.height / 2f
-        scope.launch { list.animateScrollBy(if (down) half else -half) }
-        true
-    }
-}
 
 /** The page of a film or a series. */
 @Composable

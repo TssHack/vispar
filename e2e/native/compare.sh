@@ -248,6 +248,54 @@ apps() {
   shot "$1-7-over-film"
 }
 
+# Every section from the top to the end, then a few choices that show at once.
+settings() {
+  # The picture of the home page before this shows what the other app chose; from here on both start the same.
+  adb shell pm clear $package >/dev/null
+  adb shell monkey -p $package -c "$([ "${DEVICE:-phone}" = tv ] && echo android.intent.category.LEANBACK_LAUNCHER || echo android.intent.category.LAUNCHER)" 1 >/dev/null
+  sleep 25
+  if [ "${DEVICE:-phone}" = tv ]; then
+    keys RIGHT UP UP UP UP UP UP DOWN DOWN DOWN DOWN DOWN CENTER
+    sleep 4
+    shot "$1-1-top"
+    for part in 2 3 4 5 6 7 8; do
+      keys DOWN DOWN DOWN DOWN DOWN
+      sleep 1
+      shot "$1-$part"
+    done
+    return
+  fi
+  tap_label 'تنظیمات'
+  sleep 4
+  shot "$1-1-top"
+  for part in 2 3 4 5 6 7; do
+    swipe_up
+    shot "$1-$part"
+  done
+  tap_label 'کپی پشتیبان'
+  sleep 1
+  shot "$1-8-nothing"
+  sleep 3
+  tap_label 'پاک کردن تاریخچه'
+  sleep 2
+  shot "$1-9-question"
+  tap_label 'انصراف'
+  sleep 1
+  for _ in 1 2 3 4 5 6 7; do adb shell input swipe $((width / 2)) $((height / 4)) $((width / 2)) $((height * 3 / 4)) 300; sleep 1; done
+  sleep 2
+  tap_label 'رنگ فیروزه'
+  tap_label 'انگلیسی 123'
+  tap_label 'تم روشن'
+  sleep 3
+  shot "$1-10-changed"
+  # What was chosen must be there after a restart.
+  adb shell am force-stop $package
+  sleep 2
+  adb shell monkey -p $package -c android.intent.category.LAUNCHER 1 >/dev/null
+  sleep 15
+  shot "$1-11-kept"
+}
+
 stream='https%3A%2F%2Ftest-streams.mux.dev%2Fx36xhzz%2Fx36xhzz.m3u8'
 
 # Opens a file in the player by its address, which must be encoded.
@@ -421,6 +469,8 @@ for app in expo kotlin; do
       search "$app-$theme-search"
     elif [ "${PART:-lists}" = player ]; then
       player "$app-$theme-player"
+    elif [ "${PART:-lists}" = settings ]; then
+      settings "$app-$theme-settings"
     elif [ "${PART:-lists}" = apps ]; then
       apps "$app-$theme-apps"
     elif [ "${PART:-lists}" = watch ]; then
