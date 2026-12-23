@@ -72,7 +72,7 @@ fun CrashScreen(details: String, onAgain: () -> Unit) {
             BasicText("مشکلی پیش آمد", style = TextStyle(Bright, 22.sp, FontWeight.ExtraBold, textAlign = TextAlign.Center))
             BasicText(
                 "ویسپار دفعه‌ی قبل ناگهان بسته شد. دوباره امتحان کنید؛ اگر تکرار شد، جزئیات را کپی کنید و گزارش دهید.",
-                style = TextStyle(Color(0xFFC9C5D3), 14.sp, lineHeight = 24.sp, textAlign = TextAlign.Center),
+                style = TextStyle(Color(0xFFC9C5D3), 14.sp, lineHeight = 24.sp, textAlign = TextAlign.Center, textDirection = TextDirection.Rtl),
             )
             BasicText(
                 details.lines().take(4).joinToString("\n"),

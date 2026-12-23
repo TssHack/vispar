@@ -75,6 +75,8 @@ class MainActivity : ComponentActivity() {
         // Not followed yet: the start may take a while.
         savedInstanceState?.getString(LINK)?.let { link = Uri.parse(it) }
         crash = savedInstanceState?.getString(CRASH) ?: (application as VisparApp).crashes.take()
+        // Its page is dark in every theme.
+        if (crash != null) SystemBarStyle.dark(AndroidColor.TRANSPARENT).let { enableEdgeToEdge(it, it) }
         setContent {
             val details = crash
             if (details == null) Root(application as VisparApp) else CrashScreen(details) { crash = null }
