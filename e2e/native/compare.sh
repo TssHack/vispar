@@ -828,6 +828,8 @@ window() {
   shot "$1-6-timer-episode"
   tap_label 'پایان این قسمت'
   button play
+  # Until the controls are gone: a tap would only hide them.
+  sleep 6
   controls
   tap_wide 945 737
   sleep 25
