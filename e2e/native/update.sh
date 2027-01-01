@@ -11,12 +11,23 @@ package=com.fazli.vispar
 
 start() { adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
 
+# In the middle of the line of a button that was found.
+press() {
+  local left top right bottom
+  read -r left top right bottom <<<"$(grep -oE 'bounds="[^"]+"' <<<"$1" | grep -oE '[0-9]+' | tr '\n' ' ')"
+  adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
+}
+
 # The screen as text. It fails while something moves, and the emulator drops a connection now and then.
 screen() {
+  local all skip
   # Without this a failed read would show the screen before it, which may be the other app.
   timeout 20 adb shell rm -f /sdcard/window.xml || return 0
   timeout 20 adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
-  timeout 20 adb exec-out cat /sdcard/window.xml 2>/dev/null | sed 's|>|>\n|g' || true
+  all=$(timeout 20 adb exec-out cat /sdcard/window.xml 2>/dev/null | sed 's|>|>\n|g' || true)
+  # The released app finds newer releases by itself and offers them over its pages, at any moment.
+  skip=$(grep -m1 'content-desc="رد شدن از این نسخه"' <<<"$all" || true)
+  if [ -n "$skip" ]; then press "$skip" >&2; else echo "$all"; fi
 }
 
 # Waits until a line of the screen matches, and prints it.
@@ -36,10 +47,9 @@ wait_for() {
 
 # Presses the button of the slide on screen.
 save_title() {
-  local button left top right bottom
+  local button
   button=$(wait_for 'content-desc="افزودن به لیست من"')
-  read -r left top right bottom <<<"$(grep -oE 'bounds="[^"]+"' <<<"$button" | grep -oE '[0-9]+' | tr '\n' ' ')"
-  adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
+  press "$button"
 }
 
 # The card of the saved title says that it is in the list. Its row is somewhere below the slider.
