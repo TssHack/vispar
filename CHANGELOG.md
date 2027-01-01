@@ -4,6 +4,10 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Fixed
+
+- **Android: the server is found again by itself** after the network changes or a VPN is turned on or off. The app could go on saying that the server is out of reach until it was opened again.
+
 ## [2.8.0] - 2026-12-24
 
 ### Changed

@@ -530,6 +530,29 @@ wide() {
   shot "$1-8-nowhere"
 }
 
+# Every connection that is open dies without a word, as after a change of the network. New ones work.
+stall() {
+  adb root || true
+  sleep 5
+  timeout 60 adb wait-for-device
+  # Local ports of what is connected to port 443, in hex.
+  local port
+  for port in $(adb shell cat /proc/net/tcp /proc/net/tcp6 | tr -d '\r' | awk '$4 == "01" && $3 ~ /:01BB$/ { sub(/.*:/, "", $2); print $2 }' | sort -u); do
+    echo "cut: $((16#$port))"
+    for table in iptables ip6tables; do
+      adb shell "$table -I OUTPUT -p tcp --sport $((16#$port)) -j DROP; $table -I INPUT -p tcp --dport $((16#$port)) -j DROP"
+    done
+  done
+  follow 'vispar://series/36609'
+  for second in 10 25 40 55; do
+    sleep 14
+    shot "$1-1-after-$second"
+  done
+  adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
+  adb exec-out cat /sdcard/window.xml >"$shots/$1.xml"
+  grep -q 'قسمت ۱' "$shots/$1.xml"
+}
+
 stream='https%3A%2F%2Ftest-streams.mux.dev%2Fx36xhzz%2Fx36xhzz.m3u8'
 
 # Opens a file in the player by its address, which must be encoded.
@@ -720,6 +743,8 @@ for app in expo kotlin; do
       start "$app-$theme-start"
     elif [ "${PART:-lists}" = news ]; then
       news "$app-$theme-news"
+    elif [ "${PART:-lists}" = stall ]; then
+      stall "$app-$theme-stall" || failed=1
     elif [ "${PART:-lists}" = watch ]; then
       watch "$app-$theme-watch"
     elif [ "${DEVICE:-phone}" = tv ]; then
@@ -770,5 +795,5 @@ for app in expo kotlin; do
     adb uninstall "$package" >/dev/null
   done
 done
-# A crash of either app fails the run, after all the pictures are taken.
-! find "$shots" -name '*-crash.log' -size +0 | grep -q .
+# A crash of either app, or a page that did not come, fails the run, after all the pictures are taken.
+[ -z "${failed:-}" ] && ! find "$shots" -name '*-crash.log' -size +0 | grep -q .
