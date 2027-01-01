@@ -692,6 +692,170 @@ player() {
   shot "$1-9-other-kind"
 }
 
+# What the system knows of the film: "active 3 75 Title", with 2 for paused, 3 for playing and 6 for loading, and the seconds.
+told() {
+  timeout 20 adb shell dumpsys media_session | tr -d '\r' | awk -v package="$package" '
+    /^ *Vispar com\.fazli/ { ours = 1 }
+    ours && /active=/ { active = /active=true/ ? "active" : "off" }
+    ours && /state=PlaybackState/ {
+      match($0, /state=[A-Z]*\(?[0-9]+/); state = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", state)
+      match($0, /position=[0-9]+/); at = int(substr($0, RSTART + 9, RLENGTH - 9) / 1000)
+    }
+    ours && /description=/ { sub(/.*description=/, ""); title = $0; exit }
+    END { print (active ? active : "none"), state, at, title }'
+}
+
+small() {
+  timeout 20 adb shell dumpsys activity activities | grep -qiE "$package.*(mode=pinned|windowingMode=pinned)|mode=pinned.*$package"
+}
+
+# Notes what the system says and whether that is right. The pictures come first, so the run fails at its end.
+wrong=0
+expect() {
+  local now place=large
+  now=$(told)
+  if small; then place=small; fi
+  if [[ "$place $now" =~ $2 ]]; then
+    echo "ok     $1: $place $now"
+  else
+    echo "WRONG  $1: $place $now (not $2)"
+    wrong=$((wrong + 1))
+  fi >>"$shots/told.txt"
+  tail -1 "$shots/told.txt"
+}
+
+button() {
+  adb shell cmd media_session dispatch "$1"
+  sleep 2
+}
+
+home() {
+  adb shell input keyevent KEYCODE_HOME
+  sleep 5
+}
+
+# The app comes back to the front as it was left.
+back_to_app() {
+  adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1 >/dev/null
+  sleep 5
+}
+
+# Opens a line of the menu of a paused film.
+menu() {
+  controls
+  tap_label 'گزینه‌های بیشتر'
+  sleep 2
+  tap_label "$1"
+  sleep 2
+}
+
+# The buttons of headphones and the small window, only in the Kotlin app. The film is a public one, as in watch().
+window() {
+  local series="vispar://player?type=serie&id=36609&s=0&e=0&title=Series&url=$stream"
+  play "$stream"
+  sleep 25
+  expect 'plays' 'large active 3'
+  button pause
+  expect 'the button pauses' 'large active 2'
+  button fast-forward
+  button fast-forward
+  expect 'the button goes on' 'large active 2 ([3-9][0-9]|1[0-9][0-9]) '
+  menu 'تایمر خواب'
+  shot "$1-1-timer"
+  tap_label '۳۰ دقیقه'
+  sleep 1
+  controls
+  tap_label 'گزینه‌های بیشتر'
+  sleep 2
+  shot "$1-2-more"
+  adb shell input keyevent KEYCODE_BACK
+  sleep 1
+  home
+  expect 'a paused film does not shrink' 'large off 2'
+  button play
+  expect 'and does not play unseen' 'large off 2'
+  back_to_app
+  button play
+  expect 'plays again' 'large active 3'
+  home
+  shot "$1-3-small"
+  expect 'shrinks and goes on' 'small active 3'
+  sleep 4
+  shot "$1-3-small-later"
+  button pause
+  expect 'pauses there' 'small active 2'
+  button play
+  expect 'plays there' 'small active 3'
+  adb shell input keyevent KEYCODE_SLEEP
+  sleep 4
+  expect 'the dark screen pauses' '(active|off) 2'
+  adb shell input keyevent KEYCODE_WAKEUP
+  adb shell input keyevent 82
+  sleep 3
+  button play
+  back_to_app
+  shot "$1-4-large"
+  expect 'grows again' 'large active 3'
+  button pause
+  menu 'پنجره‌ی کوچک'
+  sleep 3
+  shot "$1-5-by-menu"
+  expect 'the menu shrinks a paused film' 'small active 2'
+  back_to_app
+  adb shell input keyevent KEYCODE_BACK
+  sleep 4
+  button play
+  expect 'nothing plays once the player is left' 'large none'
+
+  follow "$series"
+  sleep 25
+  expect 'an episode' 'large active 3 .*Series|large active 3'
+  button pause
+  menu 'تایمر خواب'
+  shot "$1-6-timer-episode"
+  tap_label 'پایان این قسمت'
+  button play
+  controls
+  tap_wide 945 737
+  sleep 25
+  shot "$1-7-ended"
+  expect 'the timer keeps the next one away' 'large active 2'
+  first=$(told | cut -d' ' -f4-)
+  button play
+  sleep 8
+  controls
+  tap_wide 945 737
+  sleep 1
+  home
+  shot "$1-8-small-end"
+  sleep 25
+  shot "$1-9-small-next"
+  expect 'the next one comes in the small window' 'small active'
+  if [ "$first" = "$(told | cut -d' ' -f4-)" ]; then echo "WRONG  still $first" | tee -a "$shots/told.txt"; wrong=$((wrong + 1)); fi
+  return $((wrong > 0))
+}
+
+# Waits until the timer has run out. The film is shorter than that, so it is taken back now and then.
+asleep() {
+  play "$stream"
+  sleep 20
+  button pause
+  menu 'تایمر خواب'
+  tap_label '۱۵ دقیقه'
+  button play
+  home
+  expect 'plays in the small window' 'small active 3'
+  for _ in 1 2; do
+    sleep 400
+    expect 'still plays' 'small active 3'
+    for _ in $(seq 25); do adb shell cmd media_session dispatch rewind; done
+  done
+  sleep 150
+  shot "$1-1-stopped"
+  expect 'the timer pauses' 'small active 2'
+  return $((wrong > 0))
+}
+
 if [[ "${PART:-lists}" =~ ^(news|start)$ ]]; then own_server; fi
 for app in expo kotlin; do
   [ -f "$apks/$app.apk" ] || continue
@@ -720,6 +884,10 @@ for app in expo kotlin; do
       start "$app-$theme-start"
     elif [ "${PART:-lists}" = news ]; then
       news "$app-$theme-news"
+    elif [ "${PART:-lists}" = window ]; then
+      window "$app-$theme-window" || failed=1
+    elif [ "${PART:-lists}" = asleep ]; then
+      asleep "$app-$theme-asleep" || failed=1
     elif [ "${PART:-lists}" = watch ]; then
       watch "$app-$theme-watch"
     elif [ "${DEVICE:-phone}" = tv ]; then
@@ -770,5 +938,5 @@ for app in expo kotlin; do
     adb uninstall "$package" >/dev/null
   done
 done
-# A crash of either app fails the run, after all the pictures are taken.
-! find "$shots" -name '*-crash.log' -size +0 | grep -q .
+# A crash of either app, or a wrong answer, fails the run, after all the pictures are taken.
+[ -z "${failed:-}" ] && ! find "$shots" -name '*-crash.log' -size +0 | grep -q .

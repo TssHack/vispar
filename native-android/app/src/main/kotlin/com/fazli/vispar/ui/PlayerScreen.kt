@@ -2,8 +2,10 @@ package com.fazli.vispar.ui
 
 import android.content.Context
 import android.content.pm.ActivityInfo
+import android.os.Build
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
@@ -35,6 +37,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -72,6 +75,7 @@ import com.fazli.vispar.core.Playback
 import com.fazli.vispar.core.PlaybackChoice
 import com.fazli.vispar.core.Poster
 import com.fazli.vispar.core.Resolved
+import com.fazli.vispar.core.Sleep
 import com.fazli.vispar.core.Source
 import com.fazli.vispar.core.StoreJson
 import com.fazli.vispar.core.SubtitleChoice
@@ -104,7 +108,10 @@ import com.fazli.vispar.core.subtitleLink
 import com.fazli.vispar.core.withProgress
 import com.fazli.vispar.data.Load
 import com.fazli.vispar.player.Engine
+import com.fazli.vispar.player.MediaButtons
+import com.fazli.vispar.player.Remote
 import com.fazli.vispar.player.SubtitleFiles
+import com.fazli.vispar.player.Told
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -127,6 +134,8 @@ private class Frame(full: Boolean, fit: String, private var left: Pair<String, A
 
     /** Someone is watching, so the screen must not go dark. */
     var watched by mutableStateOf(true)
+
+    var sleep by mutableStateOf<Sleep>(Sleep.Off)
 
     /** On the screen now. */
     var film: Film? = null
@@ -200,7 +209,7 @@ private const val SAVE_EVERY = 5
 
 /** One file on the screen: what has happened to it so far and what the viewer does with it. */
 @Stable
-private class Film(private val app: VisparApp, val page: Page.Player, private val attempt: Attempt?, val decoder: Decoder) {
+private class Film(private val app: VisparApp, private val frame: Frame, val page: Page.Player, private val attempt: Attempt?, val decoder: Decoder) {
     /** Both are known once the catalogue has answered. */
     var poster: Poster? = null
     var found = Resolved()
@@ -311,7 +320,8 @@ private class Film(private val app: VisparApp, val page: Page.Player, private va
         if (!started || decoder.duration.value == 0.0) return
         save()
         ended = true
-        if (found.next != null && app.settings.value.value.autoplayNext) countdown = 5
+        if (frame.sleep == Sleep.AtEnd) frame.sleep = Sleep.Off
+        else if (found.next != null && app.settings.value.value.autoplayNext) countdown = 5
     }
 
     private fun leaveEnd() {
@@ -353,6 +363,14 @@ private class Film(private val app: VisparApp, val page: Page.Player, private va
     fun pause() {
         wanted = false
         decoder.pause()
+    }
+
+    /** The sleep timer has run out. */
+    fun fallAsleep() {
+        if (ended && countdown == null || !ended && !wanted) return
+        countdown = null
+        pause()
+        app.toaster.show("تایمر خواب پخش را متوقف کرد", Icons.MOON)
     }
 
     /** `automatic`: after a failure, without the viewer. */
@@ -409,7 +427,16 @@ fun PlayerScreen(app: VisparApp, page: Page.Player, onTop: Boolean, links: Links
     val frame = rememberSaveable(saver = Frame.Keeper) { Frame(phone, app.settings.value.value.videoFit) }
     KeepScreenOn(frame.watched && onTop)
     SystemBars(frame.full, onTop)
-    key(page) { Session(app, page, onTop, links, frame) }
+    val context = LocalContext.current
+    val buttons = remember { MediaButtons(context) }
+    DisposableEffect(Unit) { onDispose { buttons.release() } }
+    LaunchedEffect(frame.sleep) {
+        val sleep = frame.sleep as? Sleep.After ?: return@LaunchedEffect
+        delay(sleep.at - SystemClock.elapsedRealtime())
+        frame.sleep = Sleep.Off
+        frame.film?.fallAsleep()
+    }
+    key(page) { Session(app, page, onTop, links, frame, buttons) }
 }
 
 /** A short pause or the change to another file does not let the screen go dark. */
@@ -473,7 +500,7 @@ private fun firstAttempt(app: VisparApp, page: Page.Player, found: Resolved): At
 
 /** One film or episode: looks up its files and plays one after the other until one works. */
 @Composable
-private fun Session(app: VisparApp, page: Page.Player, onTop: Boolean, links: Links, frame: Frame) {
+private fun Session(app: VisparApp, page: Page.Player, onTop: Boolean, links: Links, frame: Frame, buttons: MediaButtons) {
     // A link can lead to a file that belongs to no title.
     val title by remember { if (page.title == 0L) MutableStateFlow(Load.Done(null, 0)) else app.titles.of(page.key) }.collectAsState()
     val episode = page.kind == ContentType.SERIE && page.season != null && page.episode != null
@@ -512,7 +539,7 @@ private fun Session(app: VisparApp, page: Page.Player, onTop: Boolean, links: Li
             NotFound("لینک پخش نامعتبر است", "دوباره از صفحه‌ی فیلم امتحان کنید.", links, Modifier.takesFocus())
         }
         else -> key(tries, attempt == null) {
-            Stage(app, page, onTop, links, frame, poster, found, sources, request is Load.Loading, attempt) {
+            Stage(app, page, onTop, links, frame, buttons, poster, found, sources, request is Load.Loading, attempt) {
                 attempts[0] = it
                 tries++
             }
@@ -530,6 +557,7 @@ private fun Stage(
     onTop: Boolean,
     links: Links,
     frame: Frame,
+    buttons: MediaButtons,
     poster: Poster?,
     found: Resolved,
     sources: List<Source>,
@@ -544,12 +572,13 @@ private fun Stage(
     val settings by app.settings.value.collectAsState()
     val skip = settings.skipSeconds
     val source = attempt?.source
-    val foreground = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
+    val small = inSmallWindow()
+    val foreground = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(if (small) Lifecycle.State.STARTED else Lifecycle.State.RESUMED)
     val active = onTop && foreground
 
     val engine = remember { attempt?.let { Engine(context, it.position, paused = !active || !it.playing, stream = containerOf(it.source) == "m3u8") } }
     val decoder = remember { engine?.decoder ?: Decoder(Silence) }
-    val film = remember { Film(app, page, attempt, decoder) }
+    val film = remember { Film(app, frame, page, attempt, decoder) }
     DisposableEffect(film) {
         frame.film = film
         onDispose {}
@@ -572,17 +601,44 @@ private fun Stage(
     LaunchedEffect(active) { if (active && engine != null) film.watch() }
     LaunchedEffect(frame.fit) { engine?.fit(frame.fit) }
 
-    // It must not go on unseen, whatever took the viewer away.
-    val leave = {
-        film.save()
-        decoder.pause()
-    }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { leave() }
-    if (onTop) DisposableEffect(Unit) { onDispose { decoder.pause() } }
-
     val status by decoder.status.collectAsState()
     val playing by decoder.playing.collectAsState()
     val failed = status == PlayStatus.ERROR
+
+    // Leaving the app shrinks a film that plays.
+    val activity = LocalActivity.current
+    val shrinks = remember { !tv && engine != null && activity != null && knowsSmallWindow(context) }
+    val runs = shrinks && onTop && (playing || status == PlayStatus.LOADING && film.wanted)
+    val ratio = engine?.view?.ratio?.collectAsState()?.value ?: 0f
+    LaunchedEffect(runs, ratio, small, window.width, window.height) {
+        if (!shrinks) return@LaunchedEffect
+        // Once the picture is in its place.
+        withFrameNanos { }
+        activity?.prepareSmallWindow(ratio, runs, engine?.view?.picture.takeIf { !small })
+    }
+    DisposableEffect(Unit) {
+        // The next film says it again.
+        onDispose { if (shrinks) activity?.prepareSmallWindow(0f, auto = false, null) }
+    }
+    val shrink by rememberUpdatedState { activity?.openSmallWindow(ratio, runs, engine?.view?.picture) == true }
+    if (runs && Build.VERSION.SDK_INT < 31) DisposableEffect(activity) {
+        val leaves = Runnable { shrink() }
+        (activity as? ComponentActivity)?.addOnUserLeaveHintListener(leaves)
+        onDispose { (activity as? ComponentActivity)?.removeOnUserLeaveHintListener(leaves) }
+    }
+
+    // It must not go on unseen, whatever took the viewer away. Android pauses the app before it says that the
+    // window is a small one, and stops it at once when there is none.
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        film.save()
+        if (!runs && !small) decoder.pause()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        film.save()
+        decoder.pause()
+    }
+    if (onTop) DisposableEffect(Unit) { onDispose { decoder.pause() } }
+
     val watched = needsScreen(playing, loading = status == PlayStatus.LOADING, searching = source == null && searching, paused = !film.wanted, film.ended)
     LaunchedEffect(watched) { frame.watched = watched }
 
@@ -628,6 +684,7 @@ private fun Stage(
         visible = true
         pokes++
     }
+    LaunchedEffect(small) { if (small) menu = null else poke() }
     LaunchedEffect(pokes, playing, menu, scrubbing, reader) {
         visible = true
         delay(hideDelay(playing, menu != null || scrubbing, tv, reader)?.toLong() ?: return@LaunchedEffect)
@@ -666,6 +723,26 @@ private fun Stage(
         val next = found.next
         val file = next?.let { app.fileFor(page.kind, page.title, it.sources) }
         if (next != null && file != null) links.playHere(file, next.context) else app.toaster.show("برای قسمت بعد لینکی ثبت نشده", Icons.ALERT)
+    }
+    if (active && engine != null) {
+        val onward by rememberUpdatedState(goNext)
+        val jump by rememberUpdatedState(skip)
+        DisposableEffect(buttons) {
+            buttons.give(object : Remote {
+                override fun play() = film.play()
+                override fun pause() = film.pause()
+                override fun seekTo(seconds: Double) = film.seekTo(seconds)
+                override fun skip(side: Int) = film.seekBy(side * jump)
+                override fun next() = onward()
+            })
+            onDispose { buttons.give(null) }
+        }
+        val name = poster?.title ?: page.name
+        LaunchedEffect(name, found) {
+            combine(decoder.playing, decoder.status, decoder.time, decoder.duration, decoder.rate) { plays, state, time, length, rate ->
+                Told(name.ifEmpty { "ویسپار" }, found.subtitle, plays, state == PlayStatus.LOADING, time, length, rate, decoder.movable, found.next != null)
+            }.collect(buttons::tell)
+        }
     }
     LaunchedEffect(film.countdown, active) {
         val left = film.countdown ?: return@LaunchedEffect
@@ -769,19 +846,25 @@ private fun Stage(
     ) {
         if (engine != null) AndroidView({ engine.view }, Modifier.fillMaxSize())
         if (!shown.cues.isEmpty()) {
-            SubtitleLines(shown.cues, decoder, shown.shiftMs, settings.subtitleSize, settings.subtitleBackground, sizes.bottom + (96 + liftBy(settings.subtitleLift, sizes.height)).dp)
+            SubtitleLines(shown.cues, decoder, shown.shiftMs, settings.subtitleSize, settings.subtitleBackground, if (small) 6.dp else sizes.bottom + (96 + liftBy(settings.subtitleLift, sizes.height)).dp, small)
         }
         Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { tap(it.x > size.width / 2) } })
         flash?.let { SkipFlash(it, skip) }
 
-        if (retry != null || status == PlayStatus.LOADING && !visible) {
+        if (retry != null || status == PlayStatus.LOADING && (!visible || small)) {
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Wheel(colors.accent, large = true)
-                if (retry != null) Txt(if (retry.url == source?.url) "تلاش دوباره برای اتصال…" else "تغییر کیفیت به ${shortQuality(retry.quality)}", color = Color.White)
+                if (retry != null && !small) Txt(if (retry.url == source?.url) "تلاش دوباره برای اتصال…" else "تغییر کیفیت به ${shortQuality(retry.quality)}", color = Color.White)
             }
         }
         // A key goes to what has the remote. Without the controls nothing would, and it would be lost.
         if (tv && menu == null && film.resumeAt == null && !film.ended && (retry != null || !visible && !failed)) Box(Modifier.size(1.dp).takesFocus().focusable())
+
+        if (small) {
+            // Nothing in it can be touched: Android puts its own buttons over it.
+            if (failed && retry == null) Txt("پخش نشد", Modifier.align(Alignment.Center), color = Color.White)
+            return@Box
+        }
 
         val open = menu
         if (visible && open == null && !failed && !film.ended) {
@@ -862,17 +945,28 @@ private fun Stage(
                         close = { menu = null },
                     ),
                 )
+                PlayerMenu.SLEEP -> SleepRows(frame.sleep, page.kind == ContentType.SERIE) {
+                    frame.sleep = it
+                    menu = null
+                }
                 PlayerMenu.LOOK -> LookRows(settings, app.settings::update) { menu = PlayerMenu.SUBTITLES }
                 PlayerMenu.MORE -> MoreRows(
                     decoder,
                     source,
                     frame.fit,
+                    frame.sleep,
+                    page.kind == ContentType.SERIE,
                     MoreActions(
                         fit = { frame.fit = it },
                         audio = {
                             film.chooseAudio(it)
                             menu = null
                         },
+                        sleep = { menu = PlayerMenu.SLEEP },
+                        shrink = {
+                            menu = null
+                            if (!shrink()) app.toaster.show("پنجره‌ی کوچک در تنظیمات دستگاه برای ویسپار خاموش است", Icons.ALERT)
+                        }.takeIf { shrinks },
                         otherPlayer = {
                             menu = null
                             otherPlayer()

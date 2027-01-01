@@ -1,5 +1,6 @@
 package com.fazli.vispar.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import com.fazli.vispar.core.Decoder
 import com.fazli.vispar.core.EngineTrack
 import com.fazli.vispar.core.SUBTITLE_LIFTS
 import com.fazli.vispar.core.Settings
+import com.fazli.vispar.core.Sleep
 import com.fazli.vispar.core.Source
 import com.fazli.vispar.core.SubtitleStatus
 import com.fazli.vispar.core.SubtitleTrack
@@ -54,6 +56,7 @@ enum class PlayerMenu(val title: String) {
     SUBTITLES("زیرنویس"),
     SPEED("سرعت پخش"),
     LOOK("ظاهر زیرنویس"),
+    SLEEP("تایمر خواب"),
 }
 
 private val Quiet = Color(0xFFA7A3B3)
@@ -203,10 +206,37 @@ fun LookRows(settings: Settings, change: ((Settings) -> Settings) -> Unit, back:
     for (lift in SUBTITLE_LIFTS) MenuRow(format.lift(lift), { change { it.copy(subtitleLift = lift) } }, selected = settings.subtitleLift == lift)
 }
 
-class MoreActions(val fit: (String) -> Unit, val audio: (EngineTrack) -> Unit, val otherPlayer: () -> Unit, val download: () -> Unit, val copyLink: () -> Unit)
+@Composable
+fun SleepRows(sleep: Sleep, series: Boolean, onPick: (Sleep) -> Unit) {
+    val numbers = format
+    MenuRow("خاموش", { onPick(Sleep.Off) }, selected = sleep == Sleep.Off, first = sleep == Sleep.Off)
+    for (minutes in Sleep.CHOICES) {
+        val on = (sleep as? Sleep.After)?.minutes == minutes
+        MenuRow("${numbers.num(minutes)} دقیقه", { onPick(Sleep.after(minutes, SystemClock.elapsedRealtime())) }, if (on) sleepText(sleep, series) else null, on, first = on)
+    }
+    MenuRow(sleepText(Sleep.AtEnd, series), { onPick(Sleep.AtEnd) }, if (series) "قسمت بعد خودش شروع نمی‌شود" else null, sleep == Sleep.AtEnd, first = sleep == Sleep.AtEnd)
+}
 
 @Composable
-fun MoreRows(decoder: Decoder, source: Source?, fit: String, act: MoreActions) {
+private fun sleepText(sleep: Sleep, series: Boolean): String = when (sleep) {
+    Sleep.Off -> "خاموش"
+    Sleep.AtEnd -> if (series) "پایان این قسمت" else "پایان این فیلم"
+    is Sleep.After -> "تا ${format.num(sleep.left(SystemClock.elapsedRealtime()))} دقیقه‌ی دیگر"
+}
+
+class MoreActions(
+    val fit: (String) -> Unit,
+    val audio: (EngineTrack) -> Unit,
+    val sleep: () -> Unit,
+    /** Null on a device that does not know it. */
+    val shrink: (() -> Unit)?,
+    val otherPlayer: () -> Unit,
+    val download: () -> Unit,
+    val copyLink: () -> Unit,
+)
+
+@Composable
+fun MoreRows(decoder: Decoder, source: Source?, fit: String, sleep: Sleep, series: Boolean, act: MoreActions) {
     val audio by decoder.audio.collectAsState()
     val now = Fits.indexOfFirst { it.first == fit }.coerceAtLeast(0)
     MenuRow("نمای تصویر: ${Fits[now].second}", { act.fit(Fits[(now + 1) % Fits.size].first) }, "جا شدن، پر کردن صفحه یا کشیدن", first = true)
@@ -214,6 +244,9 @@ fun MoreRows(decoder: Decoder, source: Source?, fit: String, act: MoreActions) {
         Heading("زبان صدا")
         for (track in audio) MenuRow(track.name, { act.audio(track) }, track.language, track.selected)
     }
+    if (audio.size > 1) Heading("پخش")
+    MenuRow("تایمر خواب", act.sleep, sleepText(sleep, series))
+    if (act.shrink != null) MenuRow("پنجره‌ی کوچک", act.shrink, "روی برنامه‌های دیگر پخش می‌شود")
     if (source == null) return
     MenuRow("پخش با پلیر دیگر", act.otherPlayer, "VLC، MX Player و…")
     if (!isStreamOnly(source) && !window.isTv) MenuRow("دانلود این کیفیت", act.download, "با دانلودر دلخواه")
