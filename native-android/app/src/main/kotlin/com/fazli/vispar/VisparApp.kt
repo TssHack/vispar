@@ -76,14 +76,17 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
      */
     val http by lazy {
         OkHttpClient.Builder()
-            .pingInterval(7, TimeUnit.SECONDS)
+            .pingInterval(10, TimeUnit.SECONDS)
             // Those that wait for a connection must not keep the others from starting.
             .dispatcher(Dispatcher().apply { maxRequestsPerHost = 24 })
             .build()
     }
 
     /** A queue of their own: only five requests at a time go to one host, and a page must not wait behind its pictures. */
-    private val pictures by lazy { http.newBuilder().dispatcher(Dispatcher()).build() }
+    private val pictures by lazy {
+        // On a slow connection an answer to a ping waits behind the pictures. They have a limit for silence of their own.
+        http.newBuilder().pingInterval(0, TimeUnit.SECONDS).dispatcher(Dispatcher()).build()
+    }
     private val storage by lazy { RkStorage(this) }
 
     val settings by lazy { Stored("vispar.prefs", Settings(), storage, scope, ::readSettings, ::writeSettings) }

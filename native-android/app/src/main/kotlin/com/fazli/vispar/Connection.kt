@@ -102,10 +102,22 @@ class Connection(private val scope: CoroutineScope, private val http: OkHttpClie
 
     /** Asks for as long as the viewer sees the app: at once, and again and again while something is wrong. */
     suspend fun watch() {
-        while (true) {
-            check(quiet = true)
-            do delay(AGAIN_MS) while (state.value.status == NetStatus.ONLINE || state.value.status == NetStatus.CHECKING)
+        try {
+            while (true) {
+                check(quiet = true)
+                do delay(AGAIN_MS) while (state.value.status == NetStatus.ONLINE || state.value.status == NetStatus.CHECKING)
+            }
+        } finally {
+            hangUp()
         }
+    }
+
+    /**
+     * Closes the connections nobody uses, once the viewer is gone. They would cost battery, and after a while in a
+     * pocket they are dead without anybody knowing.
+     */
+    fun hangUp() {
+        scope.launch(Dispatchers.IO) { http.connectionPool.evictAll() }
     }
 
     /** A request failed in a way that looks like a lost connection. One server that fails does not prove it. */

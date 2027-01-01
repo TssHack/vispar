@@ -145,6 +145,6 @@ internal suspend fun Call.await(): Response = suspendCancellableCoroutine { wait
     waiting.invokeOnCancellation { cancel() }
     enqueue(object : Callback {
         override fun onFailure(call: Call, e: IOException) = waiting.resumeWithException(e)
-        override fun onResponse(call: Call, response: Response) = waiting.resume(response) { _, late, _ -> late.close() }
+        override fun onResponse(call: Call, response: Response) = waiting.resume(response) { _, late, _ -> late.closeElsewhere() }
     })
 }

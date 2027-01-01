@@ -5,30 +5,33 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
+
+private typealias Fate = suspend ((Boolean) -> Unit) -> String
 
 /** What happens to each connection, in the order in which they are opened. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TriesTest {
     private var opened = 0
-    private val dropped = mutableListOf<String>()
 
-    private suspend fun ask(vararg fates: suspend (() -> Unit) -> String) = tryBeside(4, 3_000, { dropped += it }) { through -> fates[opened++](through) }
+    /** How many questions the server got. */
+    private var asked = 0
 
-    private val swallowed: suspend (() -> Unit) -> String = { awaitCancellation() }
-    private fun answers(connectMs: Long, answerMs: Long, text: String): suspend (() -> Unit) -> String = { through ->
+    private suspend fun ask(vararg fates: Fate) = tryBeside(4, 3_000, {}) { connected -> fates[opened++](connected) }
+
+    private val swallowed: Fate = { awaitCancellation() }
+    private fun answers(connectMs: Long, answerMs: Long, text: String): Fate = { connected ->
         delay(connectMs)
-        through()
+        connected(true)
+        asked++
         delay(answerMs)
         text
     }
 
-    private fun TestScope.failure(end: Result<String>) = end.exceptionOrNull()?.message to currentTime
+    private suspend fun failure(vararg fates: Fate) = runCatching { ask(*fates) }.exceptionOrNull()?.message
 
     @Test
     fun `one connection is enough when it works, however slow the answer`() = runTest {
@@ -43,9 +46,9 @@ class TriesTest {
     }
 
     @Test
-    fun `a slow first connection still counts`() = runTest {
-        assertEquals("a", ask(answers(3_500, 100, "a"), swallowed))
-        assertEquals(2 to 3_600L, opened to currentTime)
+    fun `where every connection is slow the server is asked once`() = runTest {
+        assertEquals("a", ask(answers(7_000, 9_000, "a"), answers(7_000, 100, "b"), answers(7_000, 100, "c")))
+        assertEquals(listOf(3L, 1L, 16_000L), listOf(opened.toLong(), asked.toLong(), currentTime))
     }
 
     @Test
@@ -57,11 +60,28 @@ class TriesTest {
     }
 
     @Test
-    fun `a refusal is told at once, and so is a failure of a connection that was there`() = runTest {
-        assertEquals("refused" to 50L, failure(runCatching { ask({ delay(50); throw IOException("refused") }) }))
-        opened = 0
-        val broken: suspend (() -> Unit) -> String = { through -> through(); delay(100); throw IOException("broken") }
-        assertEquals("broken" to 3_150L, failure(runCatching { ask(swallowed, broken) }))
+    fun `a connection that is lost gets another one beside it`() = runTest {
+        // A shared one that was dead: the call goes on by itself, and its new connection is swallowed.
+        val dead: Fate = { connected ->
+            connected(true)
+            delay(12_000)
+            connected(false)
+            awaitCancellation()
+        }
+        assertEquals("b", ask(dead, answers(200, 300, "b")))
+        assertEquals(2 to 15_500L, opened to currentTime)
+    }
+
+    @Test
+    fun `a refusal is told at once`() = runTest {
+        assertEquals("refused", failure({ delay(50); throw IOException("refused") }))
+        assertEquals(50L, currentTime)
+    }
+
+    @Test
+    fun `a failure of the connection that was there counts`() = runTest {
+        assertEquals("broken", failure(swallowed, { connected -> connected(true); delay(100); throw IOException("broken") }))
+        assertEquals(3_100L, currentTime)
     }
 
     @Test
@@ -72,7 +92,10 @@ class TriesTest {
 
     @Test
     fun `an answer that comes too late is dropped`() = runTest {
-        assertEquals("a", ask(answers(3_100, 400, "a"), answers(100, 400, "b")))
-        assertTrue(dropped == listOf("b") || dropped.isEmpty())
+        val dropped = mutableListOf<String>()
+        // Both answers come in the same moment.
+        val fates = listOf<Fate>({ delay(3_500); "a" }, { delay(500); "b" })
+        assertEquals("a", tryBeside(4, 3_000, { dropped += it }) { connected -> fates[opened++](connected) })
+        assertEquals(listOf("b"), dropped)
     }
 }

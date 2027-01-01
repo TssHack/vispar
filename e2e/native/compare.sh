@@ -530,19 +530,22 @@ wide() {
   shot "$1-8-nowhere"
 }
 
-# Every connection that is open dies without a word, as after a change of the network. New ones work.
+# Every connection that is open dies without a word, as after a change of the network, and a third of the new ones
+# never come about.
 stall() {
   adb root || true
   sleep 5
   timeout 60 adb wait-for-device
   # Local ports of what is connected to port 443, in hex.
-  local port
+  local port cut=0
   for port in $(adb shell cat /proc/net/tcp /proc/net/tcp6 | tr -d '\r' | awk '$4 == "01" && $3 ~ /:01BB$/ { sub(/.*:/, "", $2); print $2 }' | sort -u); do
     echo "cut: $((16#$port))"
-    for table in iptables ip6tables; do
-      adb shell "$table -I OUTPUT -p tcp --sport $((16#$port)) -j DROP; $table -I INPUT -p tcp --dport $((16#$port)) -j DROP"
-    done
+    adb shell "iptables -I OUTPUT -p tcp --sport $((16#$port)) -j DROP && iptables -I INPUT -p tcp --dport $((16#$port)) -j DROP" || return 1
+    cut=$((cut + 1))
   done
+  ((cut > 0)) || { echo "::error::Nothing was connected"; return 1; }
+  # Android takes the ports of its own side from 32768 to 60999, by chance.
+  adb shell iptables -I OUTPUT -p tcp --dport 443 --sport 32768:42000 -j DROP || return 1
   follow 'vispar://series/36609'
   for second in 10 25 40 55; do
     sleep 14

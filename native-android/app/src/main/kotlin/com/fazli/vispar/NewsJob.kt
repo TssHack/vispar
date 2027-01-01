@@ -27,6 +27,7 @@ class NewsJob : JobService() {
             } catch (_: Exception) {
                 // The next time tries again.
             }
+            app.connection.hangUp()
             jobFinished(params, false)
         }
         return true

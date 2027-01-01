@@ -1,9 +1,8 @@
 package com.fazli.vispar.core
 
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -11,58 +10,71 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 
-private class End<T>(val value: T?, val error: Exception?, val through: Boolean)
+private class Try {
+    lateinit var job: Job
+    var connected = false
+    var running = true
+}
+
+/** One of `connected`, `value` and `error` is there. */
+private class News<T>(val of: Try, val connected: Boolean? = null, val value: T? = null, val error: Exception? = null)
 
 /**
- * For networks that swallow single connections without a word, while the next one works. A try says `through` once
- * it has a connection. As long as none has, another one starts beside the others every `everyMs`, up to `most`. The
- * first answer counts. A failure counts when that try had a connection, or when no other try is left.
- * `drop`: what to do with an answer that came too late.
+ * For networks that swallow single connections without a word, while the next one works. A try tells when it gets
+ * a connection and when it loses it. As long as none has one, another try starts beside the others every `everyMs`,
+ * up to `most`. Once one is connected the others are given up, so that a server that is only slow is asked once.
+ * The first answer counts, and a failure when no other try is left. `drop`: what to do with an answer that came too late.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-suspend fun <T : Any> tryBeside(most: Int, everyMs: Long, drop: (T) -> Unit, attempt: suspend (through: () -> Unit) -> T): T = coroutineScope {
-    val ends = Channel<End<T>>(Channel.UNLIMITED) { it.value?.let(drop) }
-    val connected = CompletableDeferred<Unit>()
-    var started = 0
-    var running = 0
+suspend fun <T : Any> tryBeside(most: Int, everyMs: Long, drop: (T) -> Unit, attempt: suspend (connected: (Boolean) -> Unit) -> T): T = coroutineScope {
+    val news = Channel<News<T>>(Channel.UNLIMITED) { it.value?.let(drop) }
+    val tries = ArrayList<Try>()
     fun start() {
-        started++
-        running++
-        launch {
-            val through = AtomicBoolean()
-            val end: End<T> = try {
-                End<T>(attempt {
-                    through.set(true)
-                    connected.complete(Unit)
-                }, null, true)
+        val one = Try()
+        tries += one
+        one.job = launch {
+            val end: News<T> = try {
+                // Told from any thread.
+                News(one, value = attempt { news.trySend(News(one, connected = it)) })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                End<T>(null, e, through.get())
+                News(one, error = e)
             }
-            ends.send(end)
+            news.send(end)
         }
     }
     start()
     try {
-        while (true) {
-            val end = if (connected.isCompleted || started == most) ends.receive() else select<End<T>?> {
-                ends.onReceive { it }
-                connected.onAwait { null }
-                onTimeout(everyMs) {
-                    start()
-                    null
+        var answer: T? = null
+        while (answer == null) {
+            val heard = if (tries.size == most || tries.any { it.running && it.connected }) news.receive() else select<News<T>?> {
+                news.onReceive { it }
+                onTimeout(everyMs) { null }
+            }
+            if (heard == null) {
+                start()
+                continue
+            }
+            val one = heard.of
+            // Given up before it could say this.
+            if (!one.running && heard.value == null) continue
+            if (heard.connected != null) {
+                one.connected = heard.connected
+                if (heard.connected) tries.filter { it.running && !it.connected }.forEach {
+                    it.running = false
+                    it.job.cancel()
                 }
             }
-            if (end == null) continue
-            running--
-            end.value?.let { return@coroutineScope it }
-            if (end.through || running == 0) throw end.error!!
+            if (heard.error != null) {
+                one.running = false
+                if (tries.none { it.running }) throw heard.error
+            }
+            answer = heard.value
         }
-        @Suppress("UNREACHABLE_CODE")
-        error("never")
+        answer
     } finally {
         coroutineContext.cancelChildren()
-        ends.cancel()
+        news.cancel()
     }
 }
