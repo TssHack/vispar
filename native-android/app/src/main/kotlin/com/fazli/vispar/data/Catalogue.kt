@@ -14,14 +14,12 @@ import com.fazli.vispar.core.playablePosters
 import com.fazli.vispar.core.playableSeasons
 import java.io.IOException
 import java.io.InterruptedIOException
-import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -50,13 +48,7 @@ private const val TIMEOUT_MS = 30_000L
 private const val FIRST_TIMEOUT_MS = 6_000L
 
 /** `onUnreachable`: no server could be reached for something the viewer waits for. */
-class Catalogue(client: OkHttpClient, endpoints: List<Endpoint>, private val onUnreachable: () -> Unit) {
-    /** Only the time of the whole call counts: OkHttp would give up on a slow server after 10 seconds. */
-    private val http = client.newBuilder()
-        .connectTimeout(0, TimeUnit.MILLISECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
-        .writeTimeout(0, TimeUnit.MILLISECONDS)
-        .build()
+class Catalogue(private val http: OkHttpClient, endpoints: List<Endpoint>, private val onUnreachable: () -> Unit) {
     private val rotation = Rotation(endpoints)
 
     suspend fun page(type: ContentType, page: Int): List<Poster> =
@@ -126,12 +118,10 @@ class Catalogue(client: OkHttpClient, endpoints: List<Endpoint>, private val onU
             if (server.key.isNotEmpty()) addPathSegment(server.key)
             if (slash) addPathSegment("")
         }.build()
-        val client = http.newBuilder().callTimeout(timeoutMs, TimeUnit.MILLISECONDS).build()
-        val call = client.newCall(Request.Builder().url(url).header("Accept", "application/json").build())
+        val request = Request.Builder().url(url).header("Accept", "application/json").build()
         // Messages never carry the address: it holds the key.
         val response = try {
-            // The client has the same limit, but it cannot cut a search for the address short.
-            withTimeoutOrNull(timeoutMs) { call.await() } ?: throw CatalogueError(CatalogueError.TIMEOUT)
+            http.answer(request, timeoutMs) ?: throw CatalogueError(CatalogueError.TIMEOUT)
         } catch (e: IOException) {
             throw e.asError()
         }

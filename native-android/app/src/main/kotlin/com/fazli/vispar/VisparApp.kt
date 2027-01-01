@@ -74,7 +74,13 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
      * The requests to one server share a connection. One that died without a word (another network, a VPN) would
      * swallow them all, because only whole calls have a time limit here: the pings find it, and a new one takes over.
      */
-    val http by lazy { OkHttpClient.Builder().pingInterval(10, TimeUnit.SECONDS).build() }
+    val http by lazy {
+        OkHttpClient.Builder()
+            .pingInterval(7, TimeUnit.SECONDS)
+            // Those that wait for a connection must not keep the others from starting.
+            .dispatcher(Dispatcher().apply { maxRequestsPerHost = 24 })
+            .build()
+    }
 
     /** A queue of their own: only five requests at a time go to one host, and a page must not wait behind its pictures. */
     private val pictures by lazy { http.newBuilder().dispatcher(Dispatcher()).build() }

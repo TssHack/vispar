@@ -7,6 +7,7 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 ### Fixed
 
 - **Android: the server is found again by itself** after the network changes or a VPN is turned on or off. The app could go on saying that the server is out of reach until it was opened again.
+- **Android: a faster start on shaky networks.** When a connection does not come about within three seconds, another one is tried beside it instead of waiting for half a minute ([#294](https://github.com/TssHack/vispar/issues/294)).
 
 ## [2.8.0] - 2026-12-24
 

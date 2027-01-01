@@ -7,9 +7,8 @@ import com.fazli.vispar.core.ServerAnswer
 import com.fazli.vispar.core.isCutOff
 import com.fazli.vispar.core.shouldProbe
 import com.fazli.vispar.core.statusFor
-import com.fazli.vispar.data.await
+import com.fazli.vispar.data.answer
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,7 +22,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -127,20 +125,14 @@ class Connection(private val scope: CoroutineScope, private val http: OkHttpClie
         return if (code < 500) ServerAnswer.UP else ServerAnswer.DOWN
     }
 
-    /** The code of the answer, or null without one in time: a search for the address cannot be cut short, only left alone. */
-    private suspend fun code(url: String, ms: Long): Int? = withTimeoutOrNull(ms) {
-        val client = http.newBuilder()
-            .connectTimeout(0, TimeUnit.MILLISECONDS)
-            .readTimeout(0, TimeUnit.MILLISECONDS)
-            .callTimeout(ms, TimeUnit.MILLISECONDS)
-            .build()
-        try {
-            val response = client.newCall(Request.Builder().url(url).header("Accept", "application/json").build()).await()
+    /** The code of the answer, or null without one in time. */
+    private suspend fun code(url: String, ms: Long): Int? = try {
+        http.answer(Request.Builder().url(url).header("Accept", "application/json").build(), ms)?.let { response ->
             // Closing it may read from the network.
             withContext(NonCancellable + Dispatchers.IO) { response.use { it.code } }
-        } catch (_: IOException) {
-            null
         }
+    } catch (_: IOException) {
+        null
     }
 }
 
