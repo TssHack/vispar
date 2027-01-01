@@ -26,6 +26,7 @@ interface Remote {
 data class Told(
     val title: String,
     val subtitle: String,
+    /** Or it will, once enough of it is there: a button then means "pause". */
     val playing: Boolean,
     val waiting: Boolean,
     val time: Double,
@@ -107,11 +108,11 @@ class MediaButtons(context: Context) {
         var actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP
         if (now.movable) actions = actions or PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_REWIND or PlaybackState.ACTION_FAST_FORWARD
         if (now.next) actions = actions or PlaybackState.ACTION_SKIP_TO_NEXT
-        val state = if (now.waiting) PlaybackState.STATE_BUFFERING else if (now.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
+        val state = if (now.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
         session.setPlaybackState(
             PlaybackState.Builder()
                 .setActions(actions)
-                .setState(state, (now.time * 1000).roundToLong(), if (state == PlaybackState.STATE_PLAYING) now.rate.toFloat() else 0f, at)
+                .setState(state, (now.time * 1000).roundToLong(), if (now.playing && !now.waiting) now.rate.toFloat() else 0f, at)
                 .build(),
         )
     }

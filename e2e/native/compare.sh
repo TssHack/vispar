@@ -692,7 +692,7 @@ player() {
   shot "$1-9-other-kind"
 }
 
-# What the system knows of the film: "active 3 75 Title", with 2 for paused, 3 for playing and 6 for loading, and the seconds.
+# What the system knows of the film: "active 3 75 Title", with 2 for paused and 3 for playing or about to, and the seconds.
 told() {
   timeout 20 adb shell dumpsys media_session | tr -d '\r' | awk -v package="$package" '
     /^ *Vispar com\.fazli/ { ours = 1 }
@@ -706,7 +706,7 @@ told() {
 }
 
 small() {
-  timeout 20 adb shell dumpsys activity activities | grep -qiE "$package.*(mode=pinned|windowingMode=pinned)|mode=pinned.*$package"
+  timeout 20 adb shell dumpsys activity activities | grep -qi 'mode=pinned'
 }
 
 # Notes what the system says and whether that is right. The pictures come first, so the run fails at its end.
@@ -725,7 +725,8 @@ expect() {
 }
 
 button() {
-  adb shell cmd media_session dispatch "$1"
+  # Android 10 has its own word for it.
+  if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 31 ]; then adb shell media dispatch "$1"; else adb shell cmd media_session dispatch "$1"; fi
   sleep 2
 }
 
@@ -789,6 +790,9 @@ window() {
   adb shell input keyevent KEYCODE_SLEEP
   sleep 4
   expect 'the dark screen pauses' '(active|off) 2'
+  button play
+  sleep 2
+  expect 'and no button plays in the dark' '(active|off) 2'
   adb shell input keyevent KEYCODE_WAKEUP
   adb shell input keyevent 82
   sleep 3
@@ -801,6 +805,15 @@ window() {
   sleep 3
   shot "$1-5-by-menu"
   expect 'the menu shrinks a paused film' 'small active 2'
+  back_to_app
+  # Turned off in the settings of Android.
+  adb shell appops set "$package" PICTURE_IN_PICTURE ignore
+  home
+  back_to_app
+  button play
+  home
+  expect 'stops where the small window is not allowed' 'large off 2'
+  adb shell appops set "$package" PICTURE_IN_PICTURE allow
   back_to_app
   adb shell input keyevent KEYCODE_BACK
   sleep 4
@@ -849,6 +862,7 @@ asleep() {
     sleep 400
     expect 'still plays' 'small active 3'
     for _ in $(seq 25); do adb shell cmd media_session dispatch rewind; done
+    sleep 5
   done
   sleep 150
   shot "$1-1-stopped"

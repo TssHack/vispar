@@ -1,11 +1,13 @@
 package com.fazli.vispar.ui
 
 import android.app.Activity
+import android.app.AppOpsManager
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Build
+import android.os.Process
 import android.util.Rational
 import android.view.View
 import androidx.activity.ComponentActivity
@@ -39,6 +41,15 @@ fun inSmallWindow(): Boolean {
 
 /** Whether the device knows small windows that take the shape of a film. */
 fun knowsSmallWindow(context: Context): Boolean = Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+/** Whether the viewer has left it on for this app. */
+fun allowsSmallWindow(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < 26) return false
+    val ops = context.getSystemService(AppOpsManager::class.java)
+    val answer = if (Build.VERSION.SDK_INT >= 29) ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_PICTURE_IN_PICTURE, Process.myUid(), context.packageName)
+    else @Suppress("DEPRECATION") ops.checkOpNoThrow(AppOpsManager.OPSTR_PICTURE_IN_PICTURE, Process.myUid(), context.packageName)
+    return answer == AppOpsManager.MODE_ALLOWED
+}
 
 /** `ratio`: width by height, 0 while nobody knows. `auto`: Android opens it when the viewer leaves the app, from version 12 on. */
 @RequiresApi(26)

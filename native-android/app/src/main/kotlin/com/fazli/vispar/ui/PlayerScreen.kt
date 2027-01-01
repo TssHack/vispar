@@ -37,6 +37,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -362,13 +363,13 @@ private class Film(private val app: VisparApp, private val frame: Frame, val pag
 
     fun pause() {
         wanted = false
+        countdown = null
         decoder.pause()
     }
 
     /** The sleep timer has run out. */
     fun fallAsleep() {
         if (ended && countdown == null || !ended && !wanted) return
-        countdown = null
         pause()
         app.toaster.show("تایمر خواب پخش را متوقف کرد", Icons.MOON)
     }
@@ -432,7 +433,8 @@ fun PlayerScreen(app: VisparApp, page: Page.Player, onTop: Boolean, links: Links
     DisposableEffect(Unit) { onDispose { buttons.release() } }
     LaunchedEffect(frame.sleep) {
         val sleep = frame.sleep as? Sleep.After ?: return@LaunchedEffect
-        delay(sleep.at - SystemClock.elapsedRealtime())
+        // In short steps: this clock goes on while the device sleeps, and a delay does not.
+        while (true) delay((sleep.at - SystemClock.elapsedRealtime()).takeIf { it > 0 }?.coerceAtMost(5_000) ?: break)
         frame.sleep = Sleep.Off
         frame.film?.fallAsleep()
     }
@@ -573,7 +575,10 @@ private fun Stage(
     val skip = settings.skipSeconds
     val source = attempt?.source
     val small = inSmallWindow()
-    val foreground = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(if (small) Lifecycle.State.STARTED else Lifecycle.State.RESUMED)
+    /** On its way into the small window, or under something that lets it be seen. */
+    var goesOn by remember { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val foreground = lifecycle.currentStateAsState().value.isAtLeast(if (small || goesOn) Lifecycle.State.STARTED else Lifecycle.State.RESUMED)
     val active = onTop && foreground
 
     val engine = remember { attempt?.let { Engine(context, it.position, paused = !active || !it.playing, stream = containerOf(it.source) == "m3u8") } }
@@ -608,7 +613,9 @@ private fun Stage(
     // Leaving the app shrinks a film that plays.
     val activity = LocalActivity.current
     val shrinks = remember { !tv && engine != null && activity != null && knowsSmallWindow(context) }
-    val runs = shrinks && onTop && (playing || status == PlayStatus.LOADING && film.wanted)
+    // It can be turned off in the settings of Android, and then the film must stop at once.
+    val allowed = remember(foreground) { shrinks && allowsSmallWindow(context) }
+    val runs = allowed && onTop && (playing || status == PlayStatus.LOADING && film.wanted)
     val ratio = engine?.view?.ratio?.collectAsState()?.value ?: 0f
     LaunchedEffect(runs, ratio, small, window.width, window.height) {
         if (!shrinks) return@LaunchedEffect
@@ -620,7 +627,11 @@ private fun Stage(
         // The next film says it again.
         onDispose { if (shrinks) activity?.prepareSmallWindow(0f, auto = false, null) }
     }
-    val shrink by rememberUpdatedState { activity?.openSmallWindow(ratio, runs, engine?.view?.picture) == true }
+    val shrink by rememberUpdatedState {
+        // Known before the pause that comes with it.
+        goesOn = activity?.openSmallWindow(ratio, runs, engine?.view?.picture) == true
+        goesOn
+    }
     if (runs && Build.VERSION.SDK_INT < 31) DisposableEffect(activity) {
         val leaves = Runnable { shrink() }
         (activity as? ComponentActivity)?.addOnUserLeaveHintListener(leaves)
@@ -631,9 +642,12 @@ private fun Stage(
     // window is a small one, and stops it at once when there is none.
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
         film.save()
-        if (!runs && !small) decoder.pause()
+        if (Build.VERSION.SDK_INT >= 31) goesOn = runs
+        if (!goesOn && !small) decoder.pause()
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { goesOn = false }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        goesOn = false
         film.save()
         decoder.pause()
     }
@@ -706,7 +720,8 @@ private fun Stage(
         film.resumed = true
         if (!decoder.movable) return@LaunchedEffect
         val last = app.library.value.value.progress[key]?.takeIf { it.resumable } ?: return@LaunchedEffect
-        if (app.settings.value.value.autoResume) {
+        // Nobody could answer in the small window, and the place would be lost.
+        if (app.settings.value.value.autoResume || small) {
             film.seekTo(last.position)
             app.toaster.show("ادامه از ${numbers.clock(last.position)}", Icons.HISTORY)
         } else {
@@ -729,7 +744,11 @@ private fun Stage(
         val jump by rememberUpdatedState(skip)
         DisposableEffect(buttons) {
             buttons.give(object : Remote {
-                override fun play() = film.play()
+                override fun play() {
+                    // The page may not know yet that the screen has gone dark.
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) film.play()
+                }
+
                 override fun pause() = film.pause()
                 override fun seekTo(seconds: Double) = film.seekTo(seconds)
                 override fun skip(side: Int) = film.seekBy(side * jump)
@@ -739,8 +758,12 @@ private fun Stage(
         }
         val name = poster?.title ?: page.name
         LaunchedEffect(name, found) {
-            combine(decoder.playing, decoder.status, decoder.time, decoder.duration, decoder.rate) { plays, state, time, length, rate ->
-                Told(name.ifEmpty { "ویسپار" }, found.subtitle, plays, state == PlayStatus.LOADING, time, length, rate, decoder.movable, found.next != null)
+            val state = combine(decoder.playing, decoder.status, snapshotFlow { film.wanted }) { plays, status, wanted ->
+                val waiting = status == PlayStatus.LOADING
+                (if (waiting) wanted else plays) to waiting
+            }
+            combine(state, decoder.time, decoder.duration, decoder.rate) { (plays, waiting), time, length, rate ->
+                Told(name.ifEmpty { "ویسپار" }, found.subtitle, plays, waiting, time, length, rate, decoder.movable, found.next != null)
             }.collect(buttons::tell)
         }
     }
@@ -905,7 +928,8 @@ private fun Stage(
 
         val here = PlayContext(page.kind, page.title, poster?.title ?: page.name, page.season, page.episode)
         fun otherPlayer() {
-            decoder.pause()
+            // Also while it still loads: it must not begin over the other app.
+            film.pause()
             if (source != null) links.playWith(source, here, false)
         }
         if (open != null) MenuPanel(open, sizes, { menu = null }) {

@@ -210,11 +210,12 @@ fun LookRows(settings: Settings, change: ((Settings) -> Settings) -> Unit, back:
 fun SleepRows(sleep: Sleep, series: Boolean, onPick: (Sleep) -> Unit) {
     val numbers = format
     MenuRow("خاموش", { onPick(Sleep.Off) }, selected = sleep == Sleep.Off, first = sleep == Sleep.Off)
+    // First, for it would be out of sight on a phone held sideways.
+    MenuRow(sleepText(Sleep.AtEnd, series), { onPick(Sleep.AtEnd) }, if (series) "قسمت بعد خودش شروع نمی‌شود" else null, sleep == Sleep.AtEnd, first = sleep == Sleep.AtEnd)
     for (minutes in Sleep.CHOICES) {
         val on = (sleep as? Sleep.After)?.minutes == minutes
         MenuRow("${numbers.num(minutes)} دقیقه", { onPick(Sleep.after(minutes, SystemClock.elapsedRealtime())) }, if (on) sleepText(sleep, series) else null, on, first = on)
     }
-    MenuRow(sleepText(Sleep.AtEnd, series), { onPick(Sleep.AtEnd) }, if (series) "قسمت بعد خودش شروع نمی‌شود" else null, sleep == Sleep.AtEnd, first = sleep == Sleep.AtEnd)
 }
 
 @Composable
