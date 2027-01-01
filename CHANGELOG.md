@@ -4,6 +4,8 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [2.9.0] - 2027-01-01
+
 ### Added
 
 - **Android: a small window.** A film goes on over other apps when you leave Vispar, and so do its next episodes. The menu of the player opens it too ([#292](https://github.com/TssHack/vispar/issues/292)).
