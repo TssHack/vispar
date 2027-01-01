@@ -345,9 +345,9 @@ fun BoxScope.SkipFlash(forward: Boolean, seconds: Int) = Column(
 /** The clock may run on by so many seconds after the decoder last told the time. */
 private const val AHEAD = 1.5
 
-/** The lines that are spoken now. They lie over the picture and under the buttons, and take no taps. */
+/** The lines that are spoken now. They lie over the picture and under the buttons, and take no taps. `small`: in a small window. */
 @Composable
-fun BoxScope.SubtitleLines(cues: Cues, decoder: Decoder, shiftMs: Int, size: String, background: String, bottom: Dp) {
+fun BoxScope.SubtitleLines(cues: Cues, decoder: Decoder, shiftMs: Int, size: String, background: String, bottom: Dp, small: Boolean) {
     val time by decoder.time.collectAsState()
     val playing by decoder.playing.collectAsState()
     val rate by decoder.rate.collectAsState()
@@ -367,7 +367,7 @@ fun BoxScope.SubtitleLines(cues: Cues, decoder: Decoder, shiftMs: Int, size: Str
     val lines = cues.at(now).flatMap { it.lines }
     if (lines.isEmpty()) return
 
-    val scale = if (window.isTv) 1.35f else 1f
+    val scale = if (window.isTv) 1.35f else if (small) 0.6f else 1f
     fun scaled(value: Int) = (value * scale).roundToInt()
     val letters = scaled(when (size) { "sm" -> 14; "lg" -> 24; else -> 18 })
     val room = scaled(when (background) { "none" -> 0; "solid" -> 9; else -> 6 })

@@ -4,6 +4,12 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Added
+
+- **Android: a small window.** A film goes on over other apps when you leave Vispar, and so do its next episodes. The menu of the player opens it too ([#292](https://github.com/TssHack/vispar/issues/292)).
+- **Android: the buttons of headphones, watches and cars** play, pause, jump and go to the next episode.
+- **Android: a sleep timer** in the menu of the player, for 15 to 90 minutes or the end of the episode.
+
 ### Fixed
 
 - **Android: the server is found again by itself** after the network changes or a VPN is turned on or off. The app could go on saying that the server is out of reach until it was opened again.

@@ -132,6 +132,9 @@ fun Shell(app: VisparApp, outside: Outside, link: Uri?, onPlaying: (Boolean) -> 
     // Asked before the first list opens, so that it opens in its order.
     LaunchedEffect(outside) { withContext(Dispatchers.IO) { outside.installed() } }
     var handing by remember { mutableStateOf<Handing?>(null) }
+    // It would cover the film in a small window, where nobody can close it.
+    val small = inSmallWindow()
+    LaunchedEffect(small) { if (small) handing = null }
     val links = remember(context) {
         val here = { source: Source, what: PlayContext -> pages = pages.play(what, source) }
         fun ask(source: Source, what: PlayContext, here: (() -> Unit)?) {

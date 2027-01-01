@@ -42,6 +42,7 @@ import com.fazli.vispar.ui.ToastHost
 import com.fazli.vispar.ui.UpdateSheet
 import com.fazli.vispar.ui.VisparTheme
 import com.fazli.vispar.ui.colors
+import com.fazli.vispar.ui.inSmallWindow
 import kotlinx.coroutines.launch
 
 private const val LINK = "link"
@@ -149,7 +150,8 @@ class MainActivity : ComponentActivity() {
             var playing by remember { mutableStateOf(false) }
             Box(Modifier.fillMaxSize()) {
                 if (start.over) Shell(app, outside, link, { playing = it }) { link = null } else StartScreen(app, outside)
-                ToastHost(app.toaster)
+                // There is no room for it in a small window.
+                if (!inSmallWindow()) ToastHost(app.toaster)
             }
             // One that is found while a film plays waits until the player is left.
             if (!start.over || !playing) UpdateSheet(app.updates, outside)

@@ -70,6 +70,12 @@ Ticked when it is in the Kotlin app, compared with the Expo app, and tested.
   player instead of playing without sound. In a sample of 204 files of the catalogue, one had such a sound.
 - A failure says what went wrong: no network, a refusal, a missing file, or a format that the device cannot play.
 - Pulling out the headphones pauses the film.
+- The buttons of headphones, watches and cars play, pause, jump and go to the next episode while the film is on the
+  screen. After that they do nothing: a film never plays unseen.
+- On phones and tablets from Android 8 on, a film that plays goes on in a small window when the viewer leaves the app,
+  next episodes included. The menu opens it too. It can be turned off for the app in the settings of Android.
+  Turning the screen off or closing the window pauses.
+- A sleep timer in the menu of the player pauses after 15 to 90 minutes, or keeps the next episode from starting.
 - Notifications also come while the app is closed: Android starts a small job about every three hours, when there is a
   network. In the Expo app they only come while it is open. A new version is announced that way too, once.
 - Messages and new episodes have channels of their own and show themselves on the screen; of several episodes only the

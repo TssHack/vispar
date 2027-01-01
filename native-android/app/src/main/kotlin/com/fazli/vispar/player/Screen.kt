@@ -19,6 +19,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import com.fazli.vispar.R
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** The picture, fitted into the page, and over it the subtitles that the page does not draw itself. */
 @OptIn(UnstableApi::class)
@@ -26,6 +27,9 @@ class Screen(context: Context) : FrameLayout(context) {
     /** Android puts it on the screen by itself, without a way through the app: less work, and all of its colours. */
     val picture = SurfaceView(context)
     val subtitles = SubtitleView(context)
+
+    /** Of the film, width by height. 0 until it is known. */
+    val ratio = MutableStateFlow(0f)
 
     private val frame = AspectRatioFrameLayout(context)
 
@@ -45,7 +49,9 @@ class Screen(context: Context) : FrameLayout(context) {
     }
 
     fun shape(size: VideoSize) {
-        if (size.width > 0 && size.height > 0) frame.setAspectRatio(size.width * size.pixelWidthHeightRatio / size.height)
+        if (size.width == 0 || size.height == 0) return
+        ratio.value = size.width * size.pixelWidthHeightRatio / size.height
+        frame.setAspectRatio(ratio.value)
     }
 
     fun uncover() {
