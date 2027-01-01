@@ -7,13 +7,10 @@ import com.fazli.vispar.core.ServerAnswer
 import com.fazli.vispar.core.isCutOff
 import com.fazli.vispar.core.shouldProbe
 import com.fazli.vispar.core.statusFor
-import com.fazli.vispar.data.await
+import com.fazli.vispar.data.Web
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
@@ -22,9 +19,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /** Small addresses with an empty answer. Any one of them means that there is internet. */
@@ -51,7 +45,7 @@ data class NetState(
 )
 
 /** Whether the internet and the catalogue can be reached. Used on the main thread. */
-class Connection(private val scope: CoroutineScope, private val http: OkHttpClient, private val endpoints: List<Endpoint>) {
+class Connection(private val scope: CoroutineScope, private val web: Web, private val endpoints: List<Endpoint>) {
     private val state = MutableStateFlow(NetState())
     val value = state.asStateFlow()
 
@@ -104,9 +98,13 @@ class Connection(private val scope: CoroutineScope, private val http: OkHttpClie
 
     /** Asks for as long as the viewer sees the app: at once, and again and again while something is wrong. */
     suspend fun watch() {
-        while (true) {
-            check(quiet = true)
-            do delay(AGAIN_MS) while (state.value.status == NetStatus.ONLINE || state.value.status == NetStatus.CHECKING)
+        try {
+            while (true) {
+                check(quiet = true)
+                do delay(AGAIN_MS) while (state.value.status == NetStatus.ONLINE || state.value.status == NetStatus.CHECKING)
+            }
+        } finally {
+            scope.launch { web.hangUp() }
         }
     }
 
@@ -127,20 +125,11 @@ class Connection(private val scope: CoroutineScope, private val http: OkHttpClie
         return if (code < 500) ServerAnswer.UP else ServerAnswer.DOWN
     }
 
-    /** The code of the answer, or null without one in time: a search for the address cannot be cut short, only left alone. */
-    private suspend fun code(url: String, ms: Long): Int? = withTimeoutOrNull(ms) {
-        val client = http.newBuilder()
-            .connectTimeout(0, TimeUnit.MILLISECONDS)
-            .readTimeout(0, TimeUnit.MILLISECONDS)
-            .callTimeout(ms, TimeUnit.MILLISECONDS)
-            .build()
-        try {
-            val response = client.newCall(Request.Builder().url(url).header("Accept", "application/json").build()).await()
-            // Closing it may read from the network.
-            withContext(NonCancellable + Dispatchers.IO) { response.use { it.code } }
-        } catch (_: IOException) {
-            null
-        }
+    /** The code of the answer, or null without one in time. */
+    private suspend fun code(url: String, ms: Long): Int? = try {
+        web.ask(Request.Builder().url(url).header("Accept", "application/json").build(), ms, text = false)?.code
+    } catch (_: IOException) {
+        null
     }
 }
 

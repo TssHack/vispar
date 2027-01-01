@@ -10,7 +10,6 @@ import com.fazli.vispar.core.offerUpdate
 import com.fazli.vispar.core.parseReleases
 import com.fazli.vispar.core.pickAsset
 import com.fazli.vispar.core.updateToShow
-import com.fazli.vispar.data.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -146,7 +145,7 @@ class Updates(private val app: VisparApp, private val storage: KeyValueStore) {
         val feed = app.scope.async { attempt { app.notices.read(force = true) } != null }
         // Kept whenever it comes, also when this check no longer waits for it.
         val releases = app.scope.async {
-            val list = attempt { parseReleases(app.http.json(RELEASES, timeoutMs, "vispar-App")) } ?: return@async false
+            val list = attempt { parseReleases(app.web.json(RELEASES, timeoutMs, "vispar-App")) } ?: return@async false
             github = list
             lastCheck = System.currentTimeMillis()
             renew()
