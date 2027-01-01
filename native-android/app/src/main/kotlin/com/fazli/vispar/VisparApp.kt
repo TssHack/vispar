@@ -42,8 +42,8 @@ import com.fazli.vispar.core.writeSubtitleChoices
 import com.fazli.vispar.data.Answers
 import com.fazli.vispar.data.Catalogue
 import com.fazli.vispar.data.PagedList
+import com.fazli.vispar.data.Web
 import com.fazli.vispar.ui.Toaster
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,23 +70,14 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, error -> Log.e("Vispar", "background work failed", error) })
     val crashes by lazy { Crashes(this) }
 
-    /**
-     * The requests to one server share a connection. One that died without a word (another network, a VPN) would
-     * swallow them all, because only whole calls have a time limit here: the pings find it, and a new one takes over.
-     */
     val http by lazy {
-        OkHttpClient.Builder()
-            .pingInterval(10, TimeUnit.SECONDS)
-            // Those that wait for a connection must not keep the others from starting.
-            .dispatcher(Dispatcher().apply { maxRequestsPerHost = 24 })
-            .build()
+        // Those that wait for a connection must not keep the others from starting.
+        OkHttpClient.Builder().dispatcher(Dispatcher().apply { maxRequestsPerHost = 24 }).build()
     }
+    val web by lazy { Web(http) }
 
     /** A queue of their own: only five requests at a time go to one host, and a page must not wait behind its pictures. */
-    private val pictures by lazy {
-        // On a slow connection an answer to a ping waits behind the pictures. They have a limit for silence of their own.
-        http.newBuilder().pingInterval(0, TimeUnit.SECONDS).dispatcher(Dispatcher()).build()
-    }
+    private val pictures by lazy { http.newBuilder().dispatcher(Dispatcher()).build() }
     private val storage by lazy { RkStorage(this) }
 
     val settings by lazy { Stored("vispar.prefs", Settings(), storage, scope, ::readSettings, ::writeSettings) }
@@ -124,8 +115,8 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
     fun rememberSearch(search: String) = recent.update { addRecent(it, search) }
 
     private val endpoints = endpointsFor(BuildConfig.API_BASE, BuildConfig.API_KEY, PUBLIC_API)
-    val connection by lazy { Connection(scope, http, endpoints) }
-    private val catalogue by lazy { Catalogue(http, endpoints) { connection.report() } }
+    val connection by lazy { Connection(scope, web, endpoints) }
+    private val catalogue by lazy { Catalogue(web, endpoints) { connection.report() } }
     val movies by lazy { PagedList(ContentType.MOVIE, catalogue, scope) }
     val series by lazy { PagedList(ContentType.SERIE, catalogue, scope) }
 

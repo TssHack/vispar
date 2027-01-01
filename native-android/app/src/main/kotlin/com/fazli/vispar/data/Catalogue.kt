@@ -26,7 +26,6 @@ import kotlinx.serialization.json.JsonObject
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 
@@ -48,7 +47,7 @@ private const val TIMEOUT_MS = 30_000L
 private const val FIRST_TIMEOUT_MS = 6_000L
 
 /** `onUnreachable`: no server could be reached for something the viewer waits for. */
-class Catalogue(private val http: OkHttpClient, endpoints: List<Endpoint>, private val onUnreachable: () -> Unit) {
+class Catalogue(private val web: Web, endpoints: List<Endpoint>, private val onUnreachable: () -> Unit) {
     private val rotation = Rotation(endpoints)
 
     suspend fun page(type: ContentType, page: Int): List<Poster> =
@@ -120,22 +119,13 @@ class Catalogue(private val http: OkHttpClient, endpoints: List<Endpoint>, priva
         }.build()
         val request = Request.Builder().url(url).header("Accept", "application/json").build()
         // Messages never carry the address: it holds the key.
-        val response = try {
-            http.answer(request, timeoutMs) ?: throw CatalogueError(CatalogueError.TIMEOUT)
+        val reply = try {
+            web.ask(request, timeoutMs) ?: throw CatalogueError(CatalogueError.TIMEOUT)
         } catch (e: IOException) {
             throw e.asError()
         }
-        // Closing it may read from the network too.
-        return withContext(Dispatchers.IO) {
-            response.use {
-                if (!it.isSuccessful) throw CatalogueError("HTTP ${it.code}", it.code)
-                try {
-                    it.body.string()
-                } catch (e: IOException) {
-                    throw e.asError()
-                }
-            }
-        }
+        if (reply.code !in 200..299) throw CatalogueError("HTTP ${reply.code}", reply.code)
+        return reply.text
     }
 }
 
@@ -145,6 +135,6 @@ internal suspend fun Call.await(): Response = suspendCancellableCoroutine { wait
     waiting.invokeOnCancellation { cancel() }
     enqueue(object : Callback {
         override fun onFailure(call: Call, e: IOException) = waiting.resumeWithException(e)
-        override fun onResponse(call: Call, response: Response) = waiting.resume(response) { _, late, _ -> late.closeElsewhere() }
+        override fun onResponse(call: Call, response: Response) = waiting.resume(response) { _, late, _ -> late.close() }
     })
 }
