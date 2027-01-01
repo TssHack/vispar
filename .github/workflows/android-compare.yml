@@ -13,7 +13,7 @@ on:
       part:
         description: Only this part
         type: choice
-        options: [all, lists, titles, search, player, watch, apps, settings, news, start, wide, window, asleep]
+        options: [all, lists, titles, search, player, watch, apps, settings, news, start, wide, window, asleep, stall]
         default: all
   pull_request:
     paths: ['.github/workflows/android-compare.yml', 'e2e/native/**']
@@ -46,6 +46,10 @@ jobs:
             part: news
           - device: tv
             part: start
+          - device: tv
+            part: stall
+          - theme: light
+            part: stall
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

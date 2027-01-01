@@ -42,6 +42,7 @@ import com.fazli.vispar.core.writeSubtitleChoices
 import com.fazli.vispar.data.Answers
 import com.fazli.vispar.data.Catalogue
 import com.fazli.vispar.data.PagedList
+import com.fazli.vispar.data.Web
 import com.fazli.vispar.ui.Toaster
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -68,7 +69,12 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
     /** Something unexpected in work behind the pages is written down, and the viewer goes on. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, error -> Log.e("Vispar", "background work failed", error) })
     val crashes by lazy { Crashes(this) }
-    val http by lazy { OkHttpClient() }
+
+    val http by lazy {
+        // Those that wait for a connection must not keep the others from starting.
+        OkHttpClient.Builder().dispatcher(Dispatcher().apply { maxRequestsPerHost = 24 }).build()
+    }
+    val web by lazy { Web(http) }
 
     /** A queue of their own: only five requests at a time go to one host, and a page must not wait behind its pictures. */
     private val pictures by lazy { http.newBuilder().dispatcher(Dispatcher()).build() }
@@ -109,8 +115,8 @@ class VisparApp : Application(), SingletonImageLoader.Factory {
     fun rememberSearch(search: String) = recent.update { addRecent(it, search) }
 
     private val endpoints = endpointsFor(BuildConfig.API_BASE, BuildConfig.API_KEY, PUBLIC_API)
-    val connection by lazy { Connection(scope, http, endpoints) }
-    private val catalogue by lazy { Catalogue(http, endpoints) { connection.report() } }
+    val connection by lazy { Connection(scope, web, endpoints) }
+    private val catalogue by lazy { Catalogue(web, endpoints) { connection.report() } }
     val movies by lazy { PagedList(ContentType.MOVIE, catalogue, scope) }
     val series by lazy { PagedList(ContentType.SERIE, catalogue, scope) }
 

@@ -10,6 +10,11 @@ All notable changes to Vispar. The format follows [Keep a Changelog](https://kee
 - **Android: the buttons of headphones, watches and cars** play, pause, jump and go to the next episode.
 - **Android: a sleep timer** in the menu of the player, for 15 to 90 minutes or the end of the episode.
 
+### Fixed
+
+- **Android: the server is found again by itself** after the network changes or a VPN is turned on or off. The app could go on saying that the server is out of reach until it was opened again.
+- **Android: a faster start on shaky networks.** When a connection does not come about within three seconds, another one is tried beside it instead of waiting for half a minute ([#294](https://github.com/TssHack/vispar/issues/294)).
+
 ## [2.8.0] - 2026-12-24
 
 ### Changed

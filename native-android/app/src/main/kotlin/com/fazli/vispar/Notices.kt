@@ -11,7 +11,6 @@ import com.fazli.vispar.core.noticesFor
 import com.fazli.vispar.core.parseFeed
 import com.fazli.vispar.core.readSeenNotices
 import com.fazli.vispar.core.remember
-import com.fazli.vispar.data.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -46,7 +45,7 @@ class Notices(private val app: VisparApp, storage: KeyValueStore) {
         // Not started before it is known here: it could end at once.
         val request = app.scope.async(start = CoroutineStart.LAZY) {
             try {
-                parseFeed(app.http.json("$server/notices", timeoutMs)).also {
+                parseFeed(app.web.json("$server/notices", timeoutMs)).also {
                     // Known first, or a message that was closed long ago would show for a moment.
                     seen.load()
                     state.value = it
